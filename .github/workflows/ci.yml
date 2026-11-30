@@ -66,6 +66,30 @@ jobs:
       - name: Graded product catalogue + product safety rules
         run: bun tests/products.test.ts
 
+      # Runs every check for a cat and for a dog. It was in `bun run test` but
+      # not here, so nothing held the pack's species parity on a push.
+      - name: Competitive upgrades (schedules, score, records, visit packages)
+        run: bun tests/competitive.test.ts
+
+      - name: Pet Medical ID (card, share link, printed QR code)
+        run: bun tests/medicalId.test.ts
+
+  database:
+    # Applies every migration to a throwaway Postgres and runs the SQL checks in
+    # supabase/tests/ against it: row-level security, grants and the functions
+    # the app calls. Nothing here touches a Supabase project.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Postgres server binaries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql postgresql-client
+
+      - name: Migrations and SQL checks
+        run: ./scripts/run-sql-checks.sh
+
   e2e:
     # Proves the app actually boots and the core journey advances in a browser —
     # the unit suites can all pass on a build that white-screens on launch.
@@ -96,7 +120,7 @@ jobs:
       - name: Build production authentication test app
         run: bun run e2e:build:production
 
-      - name: Production sign-in, recovery, and save retries
+      - name: Production sign-in, recovery, save retries, and Medical ID
         run: bunx playwright test --config playwright.production.config.ts
 
       - name: Upload failure traces

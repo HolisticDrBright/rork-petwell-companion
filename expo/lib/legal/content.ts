@@ -39,7 +39,7 @@ export const COPYRIGHT_LINE = "© 2026 Petwell. All rights reserved.";
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
-  lastUpdated: "November 20, 2026",
+  lastUpdated: "November 30, 2026",
   intro: [
     "Petwell helps you track and understand your pet's health. This policy explains what we collect, how it is used, who helps us process it, and the control you have. It is written to be read by a person, not just a lawyer.",
   ],
@@ -49,6 +49,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       paragraphs: [
         "Your account: Petwell requires an account, so we collect your email address and a password. The password is handled by our sign-in provider and is never visible to us in readable form.",
         "Your pet's records: pet profiles (name, species, breed, age, weight, conditions, allergies, and an optional photo), the logs you add (food, stool, skin, weight, activity, medications, symptoms), triage answers, reminders, and the photos, documents, and notes you choose to attach or scan. You decide what to enter.",
+        "Medical ID: if you fill in a pet's Medical ID, we store what you add to it: blood type, microchip number, the name, phone number, and address of your vet and emergency vet, a short note, and the names and phone numbers of up to four people to call. The conditions, allergies, medications, and vaccines shown on the card are read from the records you already keep in Petwell. If you list another person as a contact, make sure they are happy to have their number on the card.",
       ],
     },
     {
@@ -72,7 +73,8 @@ export const PRIVACY_POLICY: LegalDoc = {
       paragraphs: [
         "We use a small number of service providers that process data on our behalf: Supabase (database, file storage, sign-in, and server functions), Resend (delivery of account emails), Sentry (crash and performance diagnostics), RevenueCat together with Apple and Google (purchase status), and OpenAI (only if you turn on AI features — see below).",
         "When you look up a product by barcode, the barcode is sent to Open Pet Food Facts, a public product database, to identify it. Your account and your pet's records are not sent with it.",
-        "If you invite someone to a pet's Care Circle, that person can see the records you share for that pet until you remove them.",
+        "If you invite someone to a pet's Care Circle, that person can see the records you share for that pet until you remove them. Unless you turn it off for that person, this includes the pet's Medical ID and the contact numbers on it.",
+        "If you create a share link, anyone who has that link can read what it shows without a Petwell account, so send it only to people you want to see it. A vet-visit link shows a copy of the summary as it was when you made it and stops working after 30 days. A Medical ID link, which is also printed as a code on the wallet card, shows the card as it is at that moment, including the contact numbers on it, and keeps working until you turn it off. You can turn either kind of link off in the app at any time.",
         "Links to stores, hotlines, and reference sites open outside Petwell, and those sites' own privacy policies apply.",
       ],
     },
@@ -85,7 +87,7 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       title: "Storage & security",
       paragraphs: [
-        "Your data is stored in our backend (Supabase) and isolated to your account by row-level security, so other users cannot read your records unless you share a pet with them through Care Circle. Data travels between the app and our backend over encrypted connections (HTTPS).",
+        "Your data is stored in our backend (Supabase) and isolated to your account by row-level security, so other people cannot read your records unless you share a pet with them through Care Circle or give them a share link you created. Data travels between the app and our backend over encrypted connections (HTTPS).",
         "Scan photos are stored in your account by default so they appear in your pet's timeline. You can turn cloud storage of scan photos off, or delete the stored photos, in Settings.",
         "If an earlier version of Petwell saved records only on your device, they stay on that device until you export or delete them there.",
       ],
@@ -100,13 +102,13 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       title: "Your choices & rights",
       paragraphs: [
-        "In Settings you can: export all of your data as JSON (always free), turn cloud storage of scan photos on or off, delete stored scan images, delete your AI history, and delete your account and data. Reference catalog data (e.g. ingredient or protocol libraries) is not personal data and is not part of your export.",
+        "In Settings you can: export all of your data as JSON (always free), turn cloud storage of scan photos on or off, delete stored scan images, delete your AI history, and delete your account and data. You can turn off a share link where you created it, and change or end what someone in a pet's Care Circle can see. Reference catalog data (e.g. ingredient or protocol libraries) is not personal data and is not part of your export.",
       ],
     },
     {
       title: "Keeping and deleting your data",
       paragraphs: [
-        "We keep your account and your pet's records until you delete them or delete your account. To delete your account, open Settings → Delete account & data in the app and confirm. This permanently removes your account, pets, logs, scans, photos, documents, reports, reminders, and AI history from our backend.",
+        "We keep your account and your pet's records until you delete them or delete your account. To delete your account, open Settings → Delete account & data in the app and confirm. This permanently removes your account, pets, logs, scans, photos, documents, reports, reminders, Medical IDs, and AI history from our backend, and any share links you created stop working.",
         `If you cannot access the app, email ${SUPPORT_EMAIL} from the address on the account with the subject "Delete my account". We will delete the account within 30 days and confirm by email.`,
         "After deletion, routine backups and service logs can persist for up to 30 days before they are purged, and crash reports that are not linked to your account are kept by our diagnostics provider under its own retention schedule. Deleting your account does not cancel a subscription bought through Apple or Google — cancel that in your store account settings.",
       ],

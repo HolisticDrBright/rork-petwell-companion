@@ -17,6 +17,7 @@ import {
   Heart,
   HeartPulse,
   Home as HomeIcon,
+  IdCard,
   Leaf,
   MessageCircleQuestion,
   Pill,
@@ -65,6 +66,8 @@ function greeting(): string {
 
 type HubEntry = { label: string; sub: string; route: string; Icon: React.ComponentType<{ size?: number; color?: string }> };
 const HUB_ITEMS: HubEntry[] = [
+  // First, because it is the one tile someone may need in a hurry.
+  { label: "Medical ID", sub: "Emergency card", route: "/medical-id", Icon: IdCard },
   { label: "Health Score", sub: "8 system check-in", route: "/health-score", Icon: HeartPulse },
   { label: "Patterns", sub: "Watch from logs", route: "/patterns", Icon: Eye },
   { label: "Support plans", sub: "Food-first protocols", route: "/protocols", Icon: Leaf },

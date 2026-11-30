@@ -1,3 +1,4 @@
+import { shareLinkForExport } from "@/lib/medicalId";
 import { supabase } from "@/lib/supabase";
 import { privateDocumentDataUrl } from "@/services/vetVisitPackageService";
 
@@ -10,6 +11,19 @@ export const petExportService = {
     if (error) throw error;
     const records = data as ExportData;
     if (!records?.pet || records.pet.id !== petId) throw new Error("Couldn’t open the pet export.");
+    // The Medical ID was added after export_pet_data was written. Its stored
+    // fields are read alongside, so "export this pet" stays complete; the
+    // conditions, medications and vaccines on the card are already above,
+    // in the tables they live in. A failure here fails the export: a file that
+    // quietly left something out would be taken for the whole record.
+    const [medicalId, shareLink] = await Promise.all([
+      supabase.from("pet_medical_ids").select("*").eq("pet_id", petId),
+      supabase.rpc("pet_medical_id_link", { p_pet_id: petId }),
+    ]);
+    if (medicalId.error) throw medicalId.error;
+    if (shareLink.error) throw shareLink.error;
+    records.pet_medical_ids = medicalId.data;
+    records.medical_id_share_links = shareLinkForExport(shareLink.data);
     const photos: { document: string; image: string }[] = [];
     for (const row of records.document_uploads ?? []) {
       if (typeof row.storage_path === "string" && /^image\/(jpeg|png|webp)$/.test(String(row.mime_type))) {

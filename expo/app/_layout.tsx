@@ -15,10 +15,10 @@ import { PetProvider } from "@/providers/PetProvider";
 import { initNotificationLinkHandler } from "@/services/notificationsService";
 import { SubscriptionProvider } from "@/providers/SubscriptionProvider";
 
-// A shared link contains a bearer credential in its fragment. The viewer
-// deliberately starts without telemetry.
+// A shared link contains a bearer credential in its fragment. The viewers
+// (a vet-visit package, a Medical ID card) deliberately start without telemetry.
 const webPath = Platform.OS === "web" && typeof window !== "undefined" ? window.location?.pathname : undefined;
-if (!webPath || !/\/vet-visit-share\/?$/.test(webPath)) initSentry();
+if (!webPath || !/\/(vet-visit-share|medical-id-share)\/?$/.test(webPath)) initSentry();
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,6 +49,8 @@ function RootLayoutNav() {
       <Stack.Screen name="food-trust" options={{ title: "How we score food", presentation: "card" }} />
       <Stack.Screen name="vet-report" options={{ title: "Vet-ready summary", presentation: "modal" }} />
       <Stack.Screen name="vet-visit-share" options={{ title: "Petwell vet visit", presentation: "card" }} />
+      <Stack.Screen name="medical-id" options={{ title: "Medical ID", presentation: "card" }} />
+      <Stack.Screen name="medical-id-share" options={{ title: "Petwell Medical ID", presentation: "card" }} />
       <Stack.Screen name="ai-assistant" options={{ title: "Pet assistant", presentation: "card" }} />
       <Stack.Screen name="reminders" options={{ title: "Reminders", presentation: "card" }} />
       <Stack.Screen name="care-schedules" options={{ title: "Recurring schedules", presentation: "card" }} />

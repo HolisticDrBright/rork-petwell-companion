@@ -54,6 +54,10 @@ export type Database = {
       care_schedules: ReleaseTable<CareScheduleRow>;
       care_schedule_occurrences: ReleaseTable<{ id: string; schedule_id: string; scheduled_at: string }>;
       care_schedule_completions: ReleaseTable<{ id: string; occurrence_id: string; completed_by: string | null; completed_at: string }>;
+      pet_medical_ids: ReleaseTable<{
+        id: string; pet_id: string; blood_type: string | null; microchip_number: string | null; primary_vet: Json;
+        emergency_vet: Json; owner_contacts: Json; notes: string | null; updated_at: string;
+      }>;
       admin_review_actions: {
         Row: {
           action: string
@@ -3789,6 +3793,12 @@ export type Database = {
       create_vet_visit_package: { Args: { p_pet_id: string; p_summary: Json; p_days?: number }; Returns: Json };
       get_vet_visit_package: { Args: { p_token: string }; Returns: Json };
       revoke_vet_visit_package: { Args: { p_id: string }; Returns: undefined };
+      pet_medical_id: { Args: { p_pet_id: string }; Returns: Json };
+      save_pet_medical_id: { Args: { p_pet_id: string; p_fields: Json }; Returns: Json };
+      pet_medical_id_link: { Args: { p_pet_id: string }; Returns: Json };
+      share_pet_medical_id: { Args: { p_pet_id: string }; Returns: Json };
+      revoke_pet_medical_id_link: { Args: { p_pet_id: string }; Returns: undefined };
+      get_shared_pet_medical_id: { Args: { p_token: string }; Returns: Json };
       review_record_ingestion: { Args: { p_id: string; p_fields: Json; p_accept: boolean }; Returns: string | null };
       save_care_schedule: { Args: { p_pet_id: string; p_fields: Json; p_previous?: string }; Returns: string };
       list_care_schedule_occurrences: {

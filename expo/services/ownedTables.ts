@@ -5,12 +5,18 @@
  * without importing the Supabase client.
  *
  * When a migration adds a new owner-scoped table, add it here.
+ *
+ * Deliberately absent: pet_medical_id_links. It holds the live credential for
+ * a Medical ID share link and nothing the user wrote. An export file gets
+ * emailed and uploaded; a working link to the pet's emergency card should not
+ * travel inside it.
  */
 export const OWNED_TABLES = [
   "pet_profiles",
   "pet_conditions",
   "pet_allergies",
   "pet_medications",
+  "pet_medical_ids",
   "care_tasks",
   "care_schedules",
   "care_schedule_occurrences",

@@ -295,6 +295,70 @@ Key declarations:
   photos on or off, delete stored scan photos, delete AI history, delete account and
   data.
 
+### 5c. When a build includes the pet Medical ID
+
+**Not in the build named at the top of this file.** The Medical ID
+([`PETCUBE_COUNTER_PACK.md`](PETCUBE_COUNTER_PACK.md)) lets an owner type in people to
+call and their vets, which are data types the tables above do not have. Before a build
+that contains it is submitted, add the rows below to both forms and the entries to the
+privacy manifest, in the same release, so the three keep agreeing.
+
+**Apple — add to the table in 5a**
+
+| Apple data category | Collect | Linked | Purposes | What it is |
+| --- | --- | --- | --- | --- |
+| Contact Info → **Name** | Yes | Yes | App Functionality | Names of up to four people to call, and of the vet and emergency vet. Optional, typed by the owner, and may be about someone other than the user |
+| Contact Info → **Phone Number** | Yes | Yes | App Functionality | Phone numbers for the same people and clinics |
+| Contact Info → **Physical Address** | Yes | Yes | App Functionality | A clinic's address, if the owner adds one. It is not the user's own address; declaring it is the cautious reading |
+
+**Contacts stays No.** The app never reads the phone's address book; every name and
+number is typed by hand. Blood type, microchip number and the note are Other User
+Content, which is already declared.
+
+**Privacy manifest — add to `ios.privacyManifests.NSPrivacyCollectedDataTypes` in
+`expo/app.json`**, with the three entries still open from report row P1-6:
+
+```json
+{
+  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeName",
+  "NSPrivacyCollectedDataTypeLinked": true,
+  "NSPrivacyCollectedDataTypeTracking": false,
+  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+},
+{
+  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhoneNumber",
+  "NSPrivacyCollectedDataTypeLinked": true,
+  "NSPrivacyCollectedDataTypeTracking": false,
+  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+},
+{
+  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhysicalAddress",
+  "NSPrivacyCollectedDataTypeLinked": true,
+  "NSPrivacyCollectedDataTypeTracking": false,
+  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+}
+```
+
+**Google Play — add to the table in 5b**
+
+| Data type | Collected | Shared | Required or optional | Purpose |
+| --- | --- | --- | --- | --- |
+| Personal info → **Name** | Yes | No | Optional | App functionality |
+| Personal info → **Phone number** | Yes | No | Optional | App functionality |
+| Personal info → **Address** | Yes | No | Optional | App functionality — a clinic's address |
+
+**Shared stays No, with one thing to check on the day.** The card reaches another
+person only when the owner turns on a share link or invites someone to the Care Circle.
+Play's Data safety guidance has treated a transfer the user starts themselves as not
+being "sharing". That is written here from memory of the guidance, not from a page
+read while writing this, so read the form's wording when filing. If it does not say
+that, declare the three rows as shared.
+
+**The policy already says it.** The in-app Privacy Policy and the staged
+`web-legal/privacy.html` describe the Medical ID, who in a Care Circle sees it, and what
+a share link exposes. That text needs the same owner approval as the rest of the policy
+before the page is published.
+
 ---
 
 ## 6. URLs & contact

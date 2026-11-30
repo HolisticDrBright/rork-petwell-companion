@@ -42,7 +42,7 @@ export const SECTION_LABELS: Record<SectionKey, { label: string; note: string }>
   care_protocol: { label: "Care protocol & tasks", note: "Meds, feeding and walk checklist with tap-to-check-off" },
   feeding_plan: { label: "Feeding & nutrition plan", note: "Portions, treats allowed, food brand" },
   medication_details: { label: "Medication details", note: "Dose, timing and instructions" },
-  vet_emergency_contacts: { label: "Vet & emergency info", note: "Conditions, allergies and the emergency card" },
+  vet_emergency_contacts: { label: "Vet & emergency info", note: "The Medical ID card: conditions, allergies, vaccines, vets and your contact numbers" },
   medical_history: { label: "Medical history", note: "Vaccines, past visits and records" },
   symptom_photos: { label: "Symptom-photo archive", note: "Poop/skin/ear scan history" },
   wearable_vitals: { label: "Wearable & vitals data", note: "Coming later — reserved" },

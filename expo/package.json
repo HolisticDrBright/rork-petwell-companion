@@ -9,7 +9,7 @@
     "start-web-dev": "DEBUG=expo* expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "bun tests/safety.test.ts && bun tests/data.test.ts && bun tests/toxins.test.ts && bun tests/ai.test.ts && bun tests/dataMode.test.ts && bun tests/petEmptyState.test.ts && bun tests/symptomKb.test.ts && bun tests/insights.test.ts && bun tests/sharedCare.test.ts && bun tests/products.test.ts && bun tests/blockers.test.ts && bun ../supabase/tests/delete-account.test.ts && bun tests/authAndSaves.test.ts && bun tests/competitive.test.ts",
+    "test": "bun tests/safety.test.ts && bun tests/data.test.ts && bun tests/toxins.test.ts && bun tests/ai.test.ts && bun tests/dataMode.test.ts && bun tests/petEmptyState.test.ts && bun tests/symptomKb.test.ts && bun tests/insights.test.ts && bun tests/sharedCare.test.ts && bun tests/products.test.ts && bun tests/blockers.test.ts && bun ../supabase/tests/delete-account.test.ts && bun tests/authAndSaves.test.ts && bun tests/competitive.test.ts && bun tests/medicalId.test.ts",
     "test:safety": "bun tests/safety.test.ts",
     "test:data": "bun tests/data.test.ts",
     "test:toxins": "bun tests/toxins.test.ts",
@@ -34,7 +34,7 @@
     "review:apply-toxins": "bun scripts/apply-toxin-review.ts",
     "review:apply-kb": "bun scripts/apply-symptom-kb-review.ts",
     "test:products": "bun tests/products.test.ts",
-    "e2e:build:production": "EXPO_PUBLIC_APP_ENV=production EXPO_PUBLIC_SUPABASE_URL=https://petwell-test.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=test-publishable-key npx expo export --clear --platform web --output-dir dist-production"
+    "e2e:build:production": "EXPO_PUBLIC_APP_ENV=production EXPO_PUBLIC_SUPABASE_URL=https://petwell-test.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=test-publishable-key EXPO_PUBLIC_PETWELL_SHARE_WEB_URL=https://share.petwell-test.invalid npx expo export --clear --platform web --output-dir dist-production"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -68,6 +68,7 @@
     "expo-system-ui": "~6.0.9",
     "expo-web-browser": "~15.0.10",
     "lucide-react-native": "^0.475.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -89,6 +90,7 @@
     "@types/react": "~19.1.10",
     "eslint": "^9.31.0",
     "eslint-config-expo": "~10.0.0",
+    "jsqr": "1.4.0",
     "typescript": "~5.9.2"
   },
   "overrides": {

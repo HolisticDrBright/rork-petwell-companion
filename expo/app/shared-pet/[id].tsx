@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { EmergencyContacts } from "@/components/EmergencyContacts";
 import { CareScheduleChecklist } from "@/components/CareScheduleChecklist";
+import { SharedMedicalIdCard } from "@/components/MedicalIdCardView";
 import { Card, Pill, SectionTitle } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { getMode, getUserId } from "@/lib/backend";
@@ -308,6 +309,10 @@ export default function SharedPetScreen() {
         </>
       ) : null}
 
+      {/* Its own block: a sitter sees recurring schedules whenever the care
+          protocol is shared, whether or not emergency info is. */}
+      {sections?.care_protocol && active ? <CareScheduleChecklist petId={petId} canComplete={canLog} /> : null}
+
       {sections?.medication_details && meds.length > 0 ? (
         <>
           <View style={styles.sectionHead}>
@@ -341,26 +346,36 @@ export default function SharedPetScreen() {
         <>
           <View style={styles.sectionHead}>
             <AlertTriangle size={18} color={Colors.red600} />
-            <Text style={Fonts.h2}>Emergency card</Text>
+            <Text style={Fonts.h2}>Medical ID</Text>
           </View>
+          <SharedMedicalIdCard
+            petId={petId}
+            fallback={
+              // What this section showed before the Medical ID existed. Kept so a
+              // failed load never leaves a sitter with less than they had.
+              conditions.length > 0 || allergies.length > 0 ? (
+                <Card style={{ gap: Space.sm }}>
+                  {conditions.length > 0 ? (
+                    <View>
+                      <Text style={Fonts.small}>Conditions</Text>
+                      {conditions.map((c, i) => (
+                        <Text key={`c-${i}`} style={Fonts.body}>• {c.label}{c.detail ? ` — ${c.detail}` : ""}</Text>
+                      ))}
+                    </View>
+                  ) : null}
+                  {allergies.length > 0 ? (
+                    <View>
+                      <Text style={Fonts.small}>Allergies</Text>
+                      {allergies.map((a, i) => (
+                        <Text key={`a-${i}`} style={Fonts.body}>• {a.label}{a.detail ? ` — ${a.detail}` : ""}</Text>
+                      ))}
+                    </View>
+                  ) : null}
+                </Card>
+              ) : null
+            }
+          />
           <Card style={{ gap: Space.sm }}>
-            {conditions.length > 0 ? (
-              <View>
-                <Text style={Fonts.small}>Conditions</Text>
-                {conditions.map((c, i) => (
-                  <Text key={`c-${i}`} style={Fonts.body}>• {c.label}{c.detail ? ` — ${c.detail}` : ""}</Text>
-                ))}
-              </View>
-            ) : null}
-      {sections?.care_protocol && active ? <CareScheduleChecklist petId={petId} canComplete={canLog} /> : null}
-            {allergies.length > 0 ? (
-              <View>
-                <Text style={Fonts.small}>Allergies</Text>
-                {allergies.map((a, i) => (
-                  <Text key={`a-${i}`} style={Fonts.body}>• {a.label}{a.detail ? ` — ${a.detail}` : ""}</Text>
-                ))}
-              </View>
-            ) : null}
             <View style={styles.redFlagBox}>
               <Text style={styles.redFlagText}>{RED_FLAG_LINE}</Text>
             </View>
