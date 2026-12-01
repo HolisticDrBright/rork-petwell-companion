@@ -17,6 +17,61 @@ from the build prompt.
 
 ## Release setup
 
+### The database first
+
+A build from this branch is written against eight migrations that the launch-fix branch
+(`fix/commercial-readiness-blockers`) does not have: seven from the upgrade pack and one
+from this pack. Apply them in filename order, on a staging project first, before a
+build from this branch is uploaded. `main` is three further behind; those three are the
+launch fixes' own (`20261119231508`, `20261119233700`, `20261120003500`).
+
+| Migration | From | Without it |
+| --- | --- | --- |
+| `20261120020753_recurring_care_schedules` | Upgrade pack | Home says "Couldn’t load scheduled tasks." No recurring schedules |
+| `20261120021546_health_score_explanations` | Upgrade pack | The Health Score screen cannot save a score or read its history, so Home never shows a trend |
+| `20261120021902_vet_record_ingestion` | Upgrade pack | No import of vet documents |
+| `20261120022253_vetted_veterinary_sources` | Upgrade pack | Not traced for this document |
+| `20261120022255_vet_visit_packages` | Upgrade pack | No vet-visit share links |
+| `20261120023100_capability_disclosures_and_pet_export` | Upgrade pack | "Export pet records" fails: the function it calls is not there |
+| `20261120023900_atomic_vet_document_attachment` | Upgrade pack | Not traced for this document |
+| `20261130150000_pet_medical_id` | This pack, slice 1 | The Medical ID screen says "Couldn’t load the Medical ID". It is the first shortcut on Home |
+
+The "Without it" column for the upgrade pack is read from this pack's own screens and
+from the migration's contents. It is not a test of the upgrade pack on an older
+database, which this pack did not run.
+
+To see which of the eight a database has, run this in its SQL editor. It reads the
+schema and changes nothing:
+
+```sql
+select * from (values
+  ('20261120020753_recurring_care_schedules', to_regclass('public.care_schedules') is not null),
+  ('20261120021546_health_score_explanations', exists (select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'health_scores' and column_name = 'confidence')),
+  ('20261120021902_vet_record_ingestion', to_regclass('public.record_ingestions') is not null),
+  ('20261120022253_vetted_veterinary_sources', to_regclass('public.vet_sources') is not null),
+  ('20261120022255_vet_visit_packages', to_regclass('public.vet_visit_packages') is not null),
+  ('20261120023100_capability_disclosures_and_pet_export', to_regclass('public.capability_disclosures') is not null),
+  ('20261120023900_atomic_vet_document_attachment', to_regprocedure('public.attach_vet_document(uuid,text,text,integer)') is not null),
+  ('20261130150000_pet_medical_id', to_regclass('public.pet_medical_ids') is not null)
+) as t(migration, applied);
+```
+
+**If a build does arrive before its migration**, the features in the table above do
+not work, and nothing older breaks because of the Medical ID:
+
+- "Export all my data" still works. A table the server answers it does not have holds
+  nothing of the person's, so the export carries on and lists those tables in the file
+  under `notOnServer`. That covers the Medical ID's table and the upgrade pack's.
+- "Export pet records" still works on a server without the Medical ID, with no Medical
+  ID in the file. It does need the upgrade pack's `export_pet_data` function.
+- Only the server's "no such table" and "no such function" answers are read this way
+  (`PGRST205`, `PGRST202`, `42P01`, `42883`). A refusal, a dropped connection or a
+  server error still stops an export, because then there may be rows the file lacks.
+- `supabase/tests/export-tables.sql` checks that, with every migration applied, every
+  table the export reads exists, has the `id` column it is paged by, and has row-level
+  security on. So a missing table can only mean a server that is behind.
+
 ### Slice 1: Medical ID
 
 - Apply `supabase/migrations/20261130150000_pet_medical_id.sql` after the upgrade
@@ -24,10 +79,10 @@ from the build prompt.
   applies every migration to a throwaway local Postgres and runs the checks in
   `supabase/tests/`; CI runs it on every push. It does not touch a Supabase project and
   does not prove anything about Supabase Auth, Storage or Realtime.
-- Ship the migration before the app build. "Export all my data" and "Export pet
-  records" read the new table and fail without it. The Medical ID screen itself says it
-  could not load, and a sitter's view falls back to the conditions and allergies list
-  it showed before.
+- Ship the migration before the app build. Until the database has it, the Medical ID
+  screen says it could not load, and a sitter's view falls back to the conditions and
+  allergies list it showed before. Both exports keep working: see "The database first"
+  above.
 - Share links use the web viewer that vet-visit links use. The host that serves
   `/vet-visit-share` must also serve `/medical-id-share` with the same fallback to the
   web app. `EXPO_PUBLIC_PETWELL_SHARE_WEB_URL` is unchanged. A build without it still

@@ -1,6 +1,8 @@
 import { getUserId, requireUserId } from "@/lib/backend";
 import { supabase } from "@/lib/supabase";
 
+import { NOT_ON_SERVER_MEANING, collectOwnedRows } from "@/lib/dataExport";
+
 import { OWNED_TABLES } from "./ownedTables";
 
 /**
@@ -79,17 +81,14 @@ export const privacyService = {
       userId: uid ?? null,
     };
     if (!uid) return out;
-    for (const table of OWNED_TABLES) {
-      const entries: unknown[] = [];
-      const size = 500;
-      for (let offset = 0; ; offset += size) {
-        const { data, error } = await supabase.from(table).select("*").order("id").range(offset, offset + size - 1);
-        if (error) throw error;
-        entries.push(...data);
-        if (data.length < size) break;
-      }
-      out[table] = entries;
-    }
+    const { tables, notOnServer } = await collectOwnedRows(OWNED_TABLES,
+      (table, from, to) => supabase.from(table).select("*").order("id").range(from, to));
+    Object.assign(out, tables);
+    // A server that is behind this build of the app does not have every table
+    // on the list. It holds nothing of the person's in a table it does not
+    // have, so the export goes ahead, and the file names those tables rather
+    // than leaving a gap nobody can see.
+    if (notOnServer.length > 0) out.notOnServer = { tables: notOnServer, meaning: NOT_ON_SERVER_MEANING };
     return out;
   },
 

@@ -77,8 +77,10 @@ function standIn(species: Species) {
     cardReachable: true,
     /** False: the share-link lookup is unreachable. */
     sharedReachable: true,
-    /** False: a backend that does not have the Medical ID functions yet. */
+    /** False: a backend that does not have the Medical ID yet. Its table and its functions do not exist there. */
     released: true,
+    /** True: the Medical ID table is there and refuses to be read. */
+    tableRefuses: false,
     failNextSave: false,
     saves: [] as unknown[],
     cardReads: 0,
@@ -140,6 +142,10 @@ function standIn(species: Species) {
       if (path === "/rest/v1/pet_conditions" && who) return json([{ label: pet.condition, detail: null }]);
       // The stored row is the owner's alone; everyone else gets the card from the function.
       if (path === "/rest/v1/pet_medical_ids") {
+        if (!state.released) {
+          return json({ code: "PGRST205", details: null, hint: null, message: "Could not find the table 'public.pet_medical_ids' in the schema cache" }, 404);
+        }
+        if (state.tableRefuses) return refused();
         return json(who === "owner" && state.stored.updated_at
           ? [{ id: "f0000000-0000-4000-8000-000000000201", pet_id: PET_ID, ...state.stored }] : []);
       }
@@ -605,6 +611,70 @@ for (const species of ["cat", "dog"] as const) {
       await expect(dead).toBeVisible();
     }
     expect(state.sharedReads.length).toBe(readsBefore);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${species}: both exports still work on a server that does not have the Medical ID yet`, async ({ page, context }) => {
+    // A build can reach a phone before the database change it was written
+    // against. Getting your own records out must not depend on that order.
+    const { pet, state, serve } = standIn(species);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    state.released = false;
+    await serve(context);
+    await signIn(page, "owner");
+    await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText(pet.name);
+
+    const exportAll = async () => {
+      await page.goto("/settings");
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByText("Export all my data", { exact: true }).click()]);
+      await expect(page.getByText("Your data was downloaded as JSON.")).toBeVisible();
+      return JSON.parse(await readFile((await download.path())!, "utf8")) as Record<string, unknown>;
+    };
+
+    // "Export all my data" has every table the server does have, and says which it does not.
+    const behind = await exportAll();
+    expect(behind.pet_profiles).toEqual([expect.objectContaining({ id: PET_ID, name: pet.name, species })]);
+    expect(behind.pet_conditions).toEqual([{ label: pet.condition, detail: null }]);
+    expect(behind.timeline_events).toEqual([]);
+    expect(behind).not.toHaveProperty("pet_medical_ids");
+    expect(behind.notOnServer).toEqual({ tables: ["pet_medical_ids"], meaning: expect.stringMatching(/does not have these tables/) });
+
+    // "Export pet records" has the pet's records, and no Medical ID, because there is none to have.
+    await page.goto("/export-pet");
+    const [petFile] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
+    const exported = JSON.parse(await readFile((await petFile.path())!, "utf8")) as { records: Record<string, unknown> };
+    expect(exported.records.pet).toEqual(expect.objectContaining({ id: PET_ID, name: pet.name }));
+    expect(exported.records.pet_conditions).toEqual([{ label: pet.condition }]);
+    expect(exported.records.pet_medical_ids).toEqual([]);
+    expect(exported.records.medical_id_share_links).toEqual([]);
+
+    // The Medical ID itself does need the database. Until the server has it,
+    // its screen says it could not load; nothing else on the way there breaks.
+    await page.goto("/");
+    await page.getByRole("button", { name: "Medical ID", exact: true }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/medical-id$/);
+    await expect(page.getByText("Couldn’t load the Medical ID").filter({ visible: true })).toBeVisible({ timeout: 30_000 });
+
+    // Once the database has it, the next export has the table again and nothing to explain.
+    state.released = true;
+    const current = await exportAll();
+    expect(current.pet_medical_ids).toEqual([]);
+    expect(current).not.toHaveProperty("notOnServer");
+
+    // A table that is there and will not answer is a different thing. The export
+    // stops and says so; it does not hand over a file with a hole in it.
+    state.tableRefuses = true;
+    await page.goto("/settings");
+    let downloads = 0;
+    page.on("download", () => { downloads++; });
+    await page.getByText("Export all my data", { exact: true }).click();
+    await expect(page.getByText("Couldn't export right now — please try again.")).toBeVisible();
+    await page.goto("/export-pet");
+    await page.getByRole("button", { name: "Export JSON" }).click();
+    // The screen's one failure message, which is worded for a save.
+    await expect(page.getByRole("alert").filter({ visible: true })).toContainText("Couldn’t save.");
+    expect(downloads).toBe(0);
     expect(errors).toEqual([]);
   });
 

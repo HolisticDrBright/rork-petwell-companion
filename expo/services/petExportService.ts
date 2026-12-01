@@ -1,3 +1,4 @@
+import { isNotOnServer } from "@/lib/dataExport";
 import { shareLinkForExport } from "@/lib/medicalId";
 import { supabase } from "@/lib/supabase";
 import { privateDocumentDataUrl } from "@/services/vetVisitPackageService";
@@ -16,14 +17,18 @@ export const petExportService = {
     // conditions, medications and vaccines on the card are already above,
     // in the tables they live in. A failure here fails the export: a file that
     // quietly left something out would be taken for the whole record.
+    //
+    // One answer is not a failure: the server saying it has no Medical ID
+    // table or function at all. That is a server this build is ahead of. It
+    // holds no Medical ID for any pet, so there is none to leave out.
     const [medicalId, shareLink] = await Promise.all([
       supabase.from("pet_medical_ids").select("*").eq("pet_id", petId),
       supabase.rpc("pet_medical_id_link", { p_pet_id: petId }),
     ]);
-    if (medicalId.error) throw medicalId.error;
-    if (shareLink.error) throw shareLink.error;
-    records.pet_medical_ids = medicalId.data;
-    records.medical_id_share_links = shareLinkForExport(shareLink.data);
+    if (medicalId.error && !isNotOnServer(medicalId.error)) throw medicalId.error;
+    if (shareLink.error && !isNotOnServer(shareLink.error)) throw shareLink.error;
+    records.pet_medical_ids = medicalId.error ? [] : medicalId.data;
+    records.medical_id_share_links = shareLink.error ? [] : shareLinkForExport(shareLink.data);
     const photos: { document: string; image: string }[] = [];
     for (const row of records.document_uploads ?? []) {
       if (typeof row.storage_path === "string" && /^image\/(jpeg|png|webp)$/.test(String(row.mime_type))) {

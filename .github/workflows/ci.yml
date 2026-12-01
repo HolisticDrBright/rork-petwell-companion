@@ -79,6 +79,11 @@ jobs:
       - name: Home status line and closed feed allowlist
         run: bun tests/homeFeed.test.ts
 
+      # An app build can reach a phone before its database change. Getting your
+      # own records out must not depend on which of the two shipped first.
+      - name: Data exports on a server that is behind the app
+        run: bun tests/dataExport.test.ts
+
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in
     # supabase/tests/ against it: row-level security, grants and the functions
