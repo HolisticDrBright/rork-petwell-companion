@@ -130,15 +130,6 @@ export const TRENDS: Record<string, Record<string, number[]>> = {
   },
 };
 
-export const SMART_INSIGHT: Record<string, string> = {
-  buddy:
-    "Buddy's stool has been firmer for 4 of the last 5 logs since switching treats. Itching tends to rise 24–48h after chicken-based treats.",
-  luna:
-    "Luna's water intake is up ~15% this week. Worth noting at the kidney recheck — keep logging the water bowl.",
-  milo:
-    "Milo gained 3 lb this month — right on the growth curve for his age. Keep the current portion size.",
-};
-
 export const TIMELINE: Record<string, TimelineEntry[]> = {
   buddy: [
     { id: "t1", petId: "buddy", date: "2026-06-25", time: "8:10a", category: "stool", title: "Stool improved", detail: "Formed, score 4/5", value: 8 },

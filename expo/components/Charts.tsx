@@ -2,7 +2,7 @@ import React, { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
 
-import Colors, { Fonts, Radius, Space } from "@/constants/colors";
+import Colors, { Fonts } from "@/constants/colors";
 
 function buildPath(values: number[], width: number, height: number, pad: number): { line: string; area: string } {
   if (values.length === 0) return { line: "", area: "" };
@@ -65,25 +65,6 @@ export const LineChart = memo(function LineChart({
   );
 });
 
-export const Sparkline = memo(function Sparkline({
-  values,
-  color,
-  width = 64,
-  height = 28,
-}: {
-  values: number[];
-  color: string;
-  width?: number;
-  height?: number;
-}) {
-  const { line } = buildPath(values, width, height, 3);
-  return (
-    <Svg width={width} height={height}>
-      <Path d={line} stroke={color} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-});
-
 export const BarChart = memo(function BarChart({
   values,
   color = Colors.teal600,
@@ -123,50 +104,9 @@ export const BarChart = memo(function BarChart({
   );
 });
 
-export const MiniTrend = memo(function MiniTrend({
-  label,
-  values,
-  unit,
-  color,
-}: {
-  label: string;
-  values: number[];
-  unit?: string;
-  color: string;
-}) {
-  const last = values[values.length - 1];
-  const prev = values[values.length - 2] ?? last;
-  const up = last >= prev;
-  if (!values.length) return <View style={styles.miniCard}><Text style={styles.miniLabel}>{label}</Text><Text style={Fonts.small}>No observations yet</Text></View>;
-  return (
-    <View style={styles.miniCard}>
-      <Text style={styles.miniLabel}>{label}</Text>
-      <Sparkline values={values} color={color} />
-      <Text style={[styles.miniValue, { color }]}>
-        {Number.isInteger(last) ? last : last.toFixed(1)}
-        {unit ? <Text style={styles.miniUnit}>{unit}</Text> : null}
-        <Text style={styles.miniArrow}>{values.length < 2 || last === prev ? "" : up ? " ↑" : " ↓"}</Text>
-      </Text>
-    </View>
-  );
-});
-
 const styles = StyleSheet.create({
   barRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   barCol: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   bar: { width: "78%", borderRadius: 6 },
   barLabel: { ...Fonts.tiny, flex: 1, textAlign: "center", marginTop: 6 },
-  miniCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    padding: Space.sm,
-    width: 104,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
-  },
-  miniLabel: { ...Fonts.tiny, textTransform: "capitalize" },
-  miniValue: { fontSize: 16, fontWeight: "800" },
-  miniUnit: { fontSize: 11, fontWeight: "700" },
-  miniArrow: { fontSize: 12 },
 });

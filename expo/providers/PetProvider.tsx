@@ -10,7 +10,6 @@ import {
   INSIGHT_CARDS,
   PETS,
   REMINDERS,
-  SMART_INSIGHT,
   TIMELINE,
   TODAY_ISO,
   TRENDS,
@@ -425,9 +424,6 @@ export const [PetProvider, usePets] = createContextHook(() => {
   const derived = useMemo(
     () => ({
       trends: (trendKey ? TRENDS[trendKey] : undefined) ?? trendsFromLogs(timeline),
-      smartInsight:
-        (trendKey ? SMART_INSIGHT[trendKey] : undefined) ??
-        "Keep logging meals, symptoms, and activity — Petwell will surface patterns here as data builds.",
       insightCards: (trendKey ? INSIGHT_CARDS[trendKey] : undefined) ?? EMPTY_INSIGHTS,
       upcoming: (trendKey ? UPCOMING[trendKey] : undefined) ?? [],
     }),
@@ -474,7 +470,6 @@ export const [PetProvider, usePets] = createContextHook(() => {
       setPremium,
       completeOnboarding,
       trends: derived.trends,
-      smartInsight: derived.smartInsight,
       insightCards: derived.insightCards,
       timeline,
       upcoming: derived.upcoming,

@@ -1,4 +1,4 @@
-import { ChevronRight, Eye, HeartPulse, ShieldAlert } from "lucide-react-native";
+import { ChevronRight, Eye, ShieldAlert } from "lucide-react-native";
 import React, { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -11,7 +11,7 @@ import {
 } from "@/lib/integrative/patterns";
 
 /** Compact surfaces that render the real pattern detector + health score inline
- *  on Today and the Timeline, without disturbing the existing layout. */
+ *  on the Timeline, without disturbing the existing layout. */
 
 const BAND_COLOR: Record<ScoreBand, string> = {
   insufficient: Colors.inkFaint,
@@ -121,23 +121,6 @@ export const PatternsPreview = memo(function PatternsPreview({
   );
 });
 
-/** A tiny inline health-score badge (number + band) for headers/cards. */
-export const HealthScoreBadge = memo(function HealthScoreBadge({
-  overall,
-  band,
-}: {
-  overall: number | null;
-  band: ScoreBand;
-}) {
-  const color = BAND_COLOR[band];
-  return (
-    <View style={[styles.badge, { backgroundColor: color + "1A" }]}>
-      <HeartPulse size={13} color={color} />
-      <Text style={[styles.badgeText, { color }]}>{overall ?? "—"}</Text>
-    </View>
-  );
-});
-
 const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
@@ -170,6 +153,4 @@ const styles = StyleSheet.create({
   miniName: { ...Fonts.h3, fontSize: 14.5 },
   miniSys: { ...Fonts.small, color: Colors.teal700, marginTop: 1 },
   confDot: { width: 10, height: 10, borderRadius: 5 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.pill },
-  badgeText: { fontSize: 13, fontWeight: "800" },
 });
