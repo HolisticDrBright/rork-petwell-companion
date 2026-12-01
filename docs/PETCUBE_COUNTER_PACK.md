@@ -34,8 +34,10 @@ from the build prompt.
 - The link's token is in the URL fragment. Keep it out of analytics, logs and
   referrers on the viewer host. The viewer route starts without Sentry.
 - Verify on a physical iPhone and an Android phone: the wallet card through the print
-  and share sheet, printed at 100% scale and scanned with a phone camera; the call
-  links on the card; a share link opened signed out, then turned off.
+  and share sheet, printed at 100% scale, measured (each face should be 3⅜ inches, 86 mm,
+  wide) and scanned with a phone camera; the call links on the card; a share link opened
+  signed out, then turned off. The print size is the part of this slice a browser
+  cannot prove: see "Wallet card" below.
 - Before a build with the Medical ID is submitted, add the contact data types to both
   store privacy forms and the iOS privacy manifest. The rows and entries are in
   [`STORE_LISTING.md`](STORE_LISTING.md) §5c. The in-app Privacy Policy text already
@@ -81,10 +83,24 @@ makes a new link, and the old code stays dead. Deleting the pet or the account e
 link. Turning it on and off is written to `pet_access_log`.
 
 **Wallet card.** Two faces, each 3.375 × 2.125 inches, on one page: cut on the dashed
-line, fold on the dotted line. The card and the link are read again when Print is
-pressed, so the paper shows the pet as it is then, and prints that date. Lists are cut
-to fit and say how many items were left off. The QR code is on the card only while
-sharing is on.
+line, fold on the dotted line. The front is who to call: up to four contacts and both
+vets, each number set apart so a long name cannot push it off the line. The back is
+medications, conditions, allergies and vaccines beside the code. The card and the link
+are read again when Print is pressed, so the paper shows the pet as it is then, and
+prints that date. The QR code is on the card only while sharing is on.
+
+Every entry is one line, and the lists have a fixed budget (`WALLET_CARD_LINES`: three
+medications, two each of conditions, allergies and vaccines). A longer list prints
+"(3 of 9, scan for all)" beside its heading. A test draws the fullest card a pet can
+have and fails if anything leaves its face.
+
+The card is laid out in tenths of a printed inch, not CSS inches, because the two are
+not the same everywhere. `expo-print` on an iPhone renders a US Letter page 612 units
+wide, 72 to the inch, where a browser and Android's print service use 96; a card sized
+in CSS inches would print a third too large there and lose its second face off the
+sheet. The screen tells the card which it is on. This comes from reading the
+`expo-print` source and from rendering both scales in a browser. It has not been
+printed from a phone.
 
 **When the connection is bad.** A card already on screen stays there if a refresh
 fails, and says what time it was loaded. It is taken away only when the server answers

@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
 import jsQR from "jsqr";
+
+import { WALLET_CARD_LINES, medicalIdShareUrl, walletCardHtml, type MedicalIdCard } from "../../lib/medicalId";
 
 /**
  * Medical ID in the production web build, against a stand-in for the backend.
@@ -65,6 +67,9 @@ function standIn(species: Species) {
     },
     /** What the medication schedules and the profile say right now. */
     meds: [pet.scheduled] as Med[],
+    conditions: [{ label: pet.condition as string, detail: null as string | null }],
+    allergies: [] as { label: string; detail: string | null; severity: string | null }[],
+    vaccines: [{ name: "Rabies", date: "2026-03-01" as string | null, detail: null as string | null }],
     link: null as { id: string; token: string; created_at: string; expires_at: null } | null,
     linksMade: 0,
     sitterSections: { ...DEFAULT_SECTIONS },
@@ -88,11 +93,11 @@ function standIn(species: Species) {
     generated_at: new Date().toISOString(),
     pet: { name: pet.name, species, breed: pet.breed, age_years: 6, sex: "female", weight_lb: pet.weight },
     ...state.stored,
-    chronic_conditions: [{ label: pet.condition, detail: null }],
-    allergies: [],
+    chronic_conditions: state.conditions,
+    allergies: state.allergies,
     medications_shared: includeMeds,
     current_meds: includeMeds ? state.meds : [],
-    recent_vaccines: [{ name: "Rabies", date: "2026-03-01", detail: null }],
+    recent_vaccines: state.vaccines,
   });
 
   const token = (n: number) => (n.toString(16).padStart(2, "0") + "c0ffee").repeat(8);
@@ -228,11 +233,12 @@ async function countPrints(context: BrowserContext) {
  * the browser draw it at the size the card gives it, at a home printer's 300
  * dots per inch, and decode the pixels.
  */
-async function scanPrintedCode(printed: Page): Promise<string | null> {
-  const drawn = await printed.evaluate(async () => {
+async function scanPrintedCode(printed: Page, unitsPerInch = 96): Promise<string | null> {
+  const drawn = await printed.evaluate(async perInch => {
     const svg = document.querySelector("svg[data-qr]");
     if (!svg) return null;
-    const side = Math.round(svg.getBoundingClientRect().width * (300 / 96));
+    const inches = svg.getBoundingClientRect().width / perInch;
+    const side = Math.round(inches * 300);
     const image = new Image();
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
     await image.decode();
@@ -240,12 +246,52 @@ async function scanPrintedCode(printed: Page): Promise<string | null> {
     canvas.width = canvas.height = side;
     const pen = canvas.getContext("2d")!;
     pen.drawImage(image, 0, 0, side, side);
-    return { side, inches: svg.getBoundingClientRect().width / 96, pixels: Array.from(pen.getImageData(0, 0, side, side).data) };
-  });
+    return { side, inches, pixels: Array.from(pen.getImageData(0, 0, side, side).data) };
+  }, unitsPerInch);
   if (!drawn) return null;
   // Smaller than this and a phone camera starts to struggle with a code this dense.
   expect(drawn.inches).toBeGreaterThan(0.9);
   return jsQR(Uint8ClampedArray.from(drawn.pixels), drawn.side, drawn.side)?.data ?? null;
+}
+
+/**
+ * Pairs of text that are drawn on top of each other inside `root`. Every
+ * assertion about what a card says can pass while two lines sit in the same
+ * place and neither can be read; this is the check for that.
+ */
+async function overlappingText(root: Locator): Promise<string[]> {
+  return root.evaluate(element => {
+    const said = (node: Element) => (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 36);
+    const leaves = Array.from(element.querySelectorAll("*"))
+      .filter(node => Array.from(node.childNodes).some(child => child.nodeType === 3 && (child.textContent ?? "").trim() !== ""))
+      .map(node => ({ node, box: node.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.height > 0);
+    const clashes: string[] = [];
+    leaves.forEach((a, index) => leaves.slice(index + 1).forEach(b => {
+      if (a.node.contains(b.node) || b.node.contains(a.node)) return;
+      const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+      const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+      if (across > 1 && down > 1) clashes.push(`"${said(a.node)}" is drawn over "${said(b.node)}"`);
+    }));
+    return clashes;
+  });
+}
+
+/** How the printable card sits on its sheet: the size of each face, and anything that does not fit inside one. */
+async function measureWalletCard(sheet: Page) {
+  return sheet.evaluate(() => {
+    const faces = Array.from(document.querySelectorAll(".face")).map(face => {
+      const box = face.getBoundingClientRect();
+      const style = getComputedStyle(face);
+      const inner = { bottom: box.bottom - parseFloat(style.paddingBottom), right: box.right - parseFloat(style.paddingRight) };
+      const spilled = Array.from(face.querySelectorAll("*"))
+        .map(node => ({ node, part: node.getBoundingClientRect() }))
+        .filter(({ part }) => part.height > 0 && (part.bottom > inner.bottom + 0.5 || part.right > inner.right + 0.5))
+        .map(({ node }) => (node.textContent ?? node.tagName).trim().slice(0, 36));
+      return { width: box.width, height: box.height, right: box.right, spilled, lines: face.querySelectorAll(".line").length };
+    });
+    return { faces, page: window.innerWidth };
+  });
 }
 
 for (const species of ["cat", "dog"] as const) {
@@ -274,6 +320,7 @@ for (const species of ["cat", "dog"] as const) {
     await expect(card).toContainText("Not recorded");
     await expect(card).toContainText("No allergies recorded in Petwell");
     await expect(card).toContainText("No contacts added");
+    expect(await overlappingText(card)).toEqual([]);
 
     // Fill in what only the owner knows. The blood types offered are this species' own.
     await page.getByTestId("medical-id-edit").click();
@@ -306,6 +353,7 @@ for (const species of ["cat", "dog"] as const) {
     await expect(card).toContainText(pet.blood);
     await expect(card.getByRole("link", { name: "Call Dr. Rivera, 555-0100" })).toBeVisible();
     await expect(card.getByRole("link", { name: "Call Sam, 555-0111" })).toBeVisible();
+    expect(await overlappingText(card)).toEqual([]);
 
     // The medication schedule is changed somewhere else. Nothing on this screen
     // is edited, and the card has the new schedule the next time it is opened.
@@ -341,12 +389,14 @@ for (const species of ["cat", "dog"] as const) {
     const [printed] = await Promise.all([page.waitForEvent("popup"), page.getByTestId("medical-id-print").click()]);
     await expect(printed.locator("svg[data-qr]")).toBeVisible();
     const paper = printed.locator("body");
-    for (const expected of [pet.name, pet.rescheduledLine, SUPPLEMENT_LINE, pet.condition, pet.blood, "985112345678903", "Dr. Rivera · 555-0100", "Sam · Owner · 555-0111", "Rabies · 2026-03-01"]) {
+    for (const expected of [pet.name, pet.rescheduledLine, SUPPLEMENT_LINE, pet.condition, pet.blood, "985112345678903", "Dr. Rivera 555-0100", "Sam · Owner 555-0111", "Rabies · 2026-03-01"]) {
       await expect(paper).toContainText(expected);
     }
     await expect(paper).not.toContainText(pet.scheduledLine);
     await expect(paper).toContainText(/From Petwell records on [A-Z][a-z]{2} \d{1,2}, \d{4}\./);
     expect(await scanPrintedCode(printed)).toBe(shareUrl);
+    expect(await overlappingText(paper)).toEqual([]);
+    expect((await measureWalletCard(printed)).faces.map(face => face.spilled)).toEqual([[], []]);
     await expect.poll(() => printed.evaluate(() => (window as unknown as { printCalls: number }).printCalls)).toBe(1);
     await printed.close();
     await expect(card).toContainText(SUPPLEMENT_LINE);
@@ -365,6 +415,7 @@ for (const species of ["cat", "dog"] as const) {
     await expect(shared).toContainText(SUPPLEMENT_LINE);
     await expect(shared).toContainText(pet.blood);
     await expect(shared.getByRole("link", { name: "Call Sam, 555-0111" })).toBeVisible();
+    expect(await overlappingText(shared)).toEqual([]);
     await expect(visitor.getByText(`Shared by ${pet.name}’s owner through Petwell. This is the card as it is now.`)).toBeVisible();
     await expect(visitor.getByText("If this is an emergency")).toBeVisible();
     await expect(visitor.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
@@ -555,5 +606,136 @@ for (const species of ["cat", "dog"] as const) {
     }
     expect(state.sharedReads.length).toBe(readsBefore);
     expect(errors).toEqual([]);
+  });
+
+  test(`${species}: nothing on the card is drawn over anything else, on a small phone or a wide screen`, async ({ page, context, baseURL }) => {
+    // What a card says can be right while two of its lines sit in the same
+    // place. A full card on a narrow screen is where that happens: long lines
+    // wrap, and the sections stop being the same height.
+    const { pet, state, serve, token } = standIn(species);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    state.stored = {
+      blood_type: pet.blood, microchip_number: "985112345678903",
+      primary_vet: { name: "Dr. Rivera, Maple Street Veterinary Hospital", phone: "555-0100", address: "1 Maple Street, Springfield" },
+      emergency_vet: { name: "All Night Animal Emergency and Critical Care", phone: "555-0199" },
+      owner_contacts: [
+        { name: "Sam Lee", phone: "555-0111", relation: "Owner" }, { name: "Jo Park", phone: "555-0144", relation: "Neighbour two doors down" },
+        { name: "Alexandria Montgomery-Fitzgerald", phone: "+1 (555) 010-0155 ext. 12", relation: "Sister" }, { phone: "555-0166" },
+      ],
+      notes: "Nervous at the vet. Hides under the bed when unwell, and will not take tablets unless they are hidden in food.",
+      updated_at: "2026-11-29T10:00:00Z",
+    };
+    state.meds = [
+      pet.scheduled, SUPPLEMENT,
+      { name: "Gabapentin", amount: "Half a capsule", instructions: "Before travel or a vet visit, never on an empty stomach", schedule: "FREQ=DAILY", time: "18:00", source: "schedule" },
+      { name: "Omega-3 fish oil", amount: "1 pump", instructions: "Mixed into the evening meal", schedule: "With dinner", time: null, source: "profile" },
+    ];
+    state.conditions = [{ label: pet.condition, detail: null }, { label: "Chronic kidney disease", detail: "Stage 2, rechecked every six months" }, { label: "Dental disease", detail: null }];
+    state.allergies = [{ label: "Chicken", detail: "Vomiting within an hour", severity: "moderate" }];
+    state.vaccines = [{ name: "Rabies", date: "2026-03-01", detail: "Due 2027-03-01" }, { name: "Core combination booster", date: "2025-09-12", detail: null }];
+    state.link = { id: "f0000000-0000-4000-8000-000000000101", token: token(1), created_at: "2026-11-30T15:00:00Z", expires_at: null };
+    await serve(context);
+    await serveShareHost(context, baseURL!);
+
+    const card = page.getByTestId("medical-id-card");
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1280, height: 720 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto("about:blank");
+      await page.goto(`${SHARE_HOST}/medical-id-share#${state.link.token}`);
+      await expect(card).toContainText("Omega-3 fish oil");
+      await expect(card.getByRole("link", { name: "Call this number, 555-0166" })).toBeVisible();
+      expect(await overlappingText(card), `at ${viewport.width} wide`).toEqual([]);
+      // Every number can be tapped: none is squeezed off the side of the card.
+      const cardBox = (await card.boundingBox())!;
+      for (const number of ["555-0100", "555-0199", "555-0111", "555-0144", "+1 (555) 010-0155 ext. 12", "555-0166"]) {
+        const box = (await card.getByText(number, { exact: true }).boundingBox())!;
+        expect(box.x, `${number} at ${viewport.width} wide`).toBeGreaterThanOrEqual(cardBox.x);
+        expect(box.x + box.width, `${number} at ${viewport.width} wide`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`${species}: the wallet card fits its two faces at true size, on paper and from an iPhone`, async ({ page }) => {
+    // The printable card is a fixed size, so what a pet has must be made to fit
+    // it. This draws the card for a pet with everything at its limit, and for
+    // one with nothing, and looks at where the ink lands.
+    const long = (words: string, length: number) => words.repeat(Math.ceil(length / words.length)).slice(0, length).trim();
+    const pet = PETS[species];
+    const base: MedicalIdCard = {
+      version: 1, generated_at: "2026-11-30T15:00:00.000Z",
+      pet: { name: pet.name, species, breed: pet.breed, age_years: 6, sex: "female", weight_lb: pet.weight },
+      blood_type: null, microchip_number: null, primary_vet: {}, emergency_vet: {}, owner_contacts: [], notes: null, updated_at: null,
+      chronic_conditions: [], allergies: [], medications_shared: true, current_meds: [], recent_vaccines: [],
+    };
+    const fullest: MedicalIdCard = {
+      ...base,
+      pet: { ...base.pet, name: long("Sir Reginald Fluffington the Third ", 60), breed: long("Wirehaired pointing griffon cross ", 80) },
+      blood_type: long("DEA 1 negative, typed twice ", 40), microchip_number: "9".repeat(40),
+      primary_vet: { name: long("Maple Street Veterinary Hospital and Dental Clinic ", 120), phone: "+1 (555) 010-0100 ext. 4321, ask for the desk", address: long("1 Maple Street ", 240) },
+      emergency_vet: { name: long("All Night Animal Emergency and Critical Care ", 120), phone: "+1 (555) 010-0199 ext. 9" },
+      owner_contacts: Array.from({ length: 4 }, (_, i) => ({ name: long(`Contact number ${i + 1} with a long name `, 120), phone: `+1 (555) 010-01${i}${i} ext. 12345`, relation: long("Neighbour two doors down ", 60) })),
+      notes: long("Nervous at the vet and hides under the bed when unwell. ", 600),
+      chronic_conditions: Array.from({ length: 8 }, (_, i) => ({ label: long(`Condition ${i + 1} with a long description `, 70), detail: "Stage 2" })),
+      allergies: Array.from({ length: 8 }, (_, i) => ({ label: long(`Allergy ${i + 1} to a long-named ingredient `, 70), detail: null, severity: "moderate" })),
+      current_meds: Array.from({ length: 9 }, (_, i) => ({ name: long(`Medication ${i + 1} extended release `, 50), amount: "1 and a half tablets", instructions: long("With food, never on an empty stomach ", 80), schedule: "FREQ=HOURLY;INTERVAL=12", time: "07:30", source: "schedule" as const })),
+      recent_vaccines: Array.from({ length: 8 }, (_, i) => ({ name: long(`Vaccine ${i + 1} combination booster `, 60), date: "2026-03-01", detail: null })),
+    };
+    const typical: MedicalIdCard = {
+      ...base, blood_type: pet.blood, microchip_number: "985112345678903",
+      primary_vet: { name: "Dr. Rivera", phone: "555-0100" }, emergency_vet: { name: "All Night Animal ER", phone: "555-0199" },
+      owner_contacts: [{ name: "Sam", phone: "555-0111", relation: "Owner" }], notes: "Nervous at the vet",
+      chronic_conditions: [{ label: pet.condition, detail: null }], allergies: [{ label: "Chicken", detail: null, severity: "moderate" }],
+      current_meds: [pet.scheduled, SUPPLEMENT], recent_vaccines: [{ name: "Rabies", date: "2026-03-01", detail: null }],
+    };
+    const shareUrl = medicalIdShareUrl(new URL(SHARE_HOST), "0123456789abcdef".repeat(4))!;
+    const generatedAt = new Date("2026-11-30T15:00:00Z");
+
+    // 96 units to the inch is a browser and Android. 72 is the iPhone, whose PDF
+    // renderer gives a US Letter page 612 units of width: a card laid out in
+    // CSS inches there prints a third too large and runs off the sheet.
+    for (const unitsPerInch of [96, 72] as const) {
+      await page.setViewportSize({ width: 8.5 * unitsPerInch, height: 11 * unitsPerInch });
+      for (const [what, card, url] of [["fullest", fullest, shareUrl], ["fullest, sharing off", fullest, null], ["typical", typical, shareUrl], ["empty", base, null]] as const) {
+        const label = `${what} card at ${unitsPerInch} units per inch`;
+        await page.setContent(walletCardHtml(card, { shareUrl: url, generatedAt, unitsPerInch }));
+        const measured = await measureWalletCard(page);
+        expect(measured.faces.length, label).toBe(2);
+        for (const face of measured.faces) {
+          // A payment card: 3.375 by 2.125 inches.
+          expect(Math.abs(face.width / unitsPerInch - 3.375), label).toBeLessThan(0.01);
+          expect(Math.abs(face.height / unitsPerInch - 2.125), label).toBeLessThan(0.01);
+          expect(face.spilled, label).toEqual([]);
+          // Inside the sheet, clear of the quarter inch most home printers cannot reach.
+          expect(face.right, label).toBeLessThanOrEqual(measured.page - 0.25 * unitsPerInch);
+        }
+        expect(await overlappingText(page.locator("body")), label).toEqual([]);
+        if (url) expect(await scanPrintedCode(page, unitsPerInch), label).toBe(url);
+        else await expect(page.locator("svg[data-qr]"), label).toHaveCount(0);
+
+        const paper = page.locator(".sheet");
+        if (card === fullest) {
+          // Who to call is never cut: all four numbers are on the card, whole.
+          for (const contact of fullest.owner_contacts) await expect(paper.getByText(contact.phone!, { exact: true }), label).toBeVisible();
+          await expect(paper.getByText(fullest.primary_vet.phone!, { exact: true }), label).toBeVisible();
+          await expect(paper.getByText(fullest.emergency_vet.phone!, { exact: true }), label).toBeVisible();
+          // A list that was cut says so, and says where the rest is.
+          const rest = url ? "scan for all" : "see the app";
+          await expect(paper, label).toContainText(`Medications (${WALLET_CARD_LINES.medications} of 9, ${rest})`);
+          await expect(paper, label).toContainText(`Conditions (${WALLET_CARD_LINES.conditions} of 8, ${rest})`);
+          await expect(paper, label).toContainText(`Allergies (${WALLET_CARD_LINES.allergies} of 8, ${rest})`);
+          await expect(paper, label).toContainText(`Vaccines (${WALLET_CARD_LINES.vaccines} of 8, ${rest})`);
+          await expect(paper.getByText("Medication 1 extended release", { exact: false }).first(), label).toBeVisible();
+          await expect(paper, label).not.toContainText(`Medication ${WALLET_CARD_LINES.medications + 1} extended`);
+        }
+        if (card === typical) {
+          // Nothing was cut, so nothing says it was.
+          await expect(paper, label).not.toContainText(/\(\d+ of \d+,/);
+          await expect(paper, label).toContainText(pet.scheduledLine);
+        }
+        await expect(paper, label).toContainText("From Petwell records on Nov 30, 2026.");
+      }
+    }
   });
 }

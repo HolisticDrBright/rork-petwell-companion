@@ -282,81 +282,117 @@ export function isAccessRefusal(error: unknown): boolean {
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text);
 
 /**
- * A list cut to what fits on a wallet card. When items are left off, the card
- * says how many and where the rest are, so a short list is never mistaken for
- * the whole list.
+ * How many entries of each list the printed card shows. The two faces are a
+ * fixed size and every entry gets exactly one line, so these numbers are a
+ * budget, not a preference. The budget is checked by drawing the fullest card a
+ * pet can have (e2e: "the wallet card fits its two faces"): raise a number here
+ * and that test says whether there was room.
  */
-function fitted(items: string[], max: number, width: number, hasCode: boolean): string {
-  const shown = items.slice(0, max).map(item => `<div class="item">${h(clip(item, width))}</div>`).join("");
-  const hidden = items.length - max;
-  return hidden > 0 ? `${shown}<div class="more">+${hidden} more — ${hasCode ? "scan the code" : "see the Petwell app"}</div>` : shown;
+export const WALLET_CARD_LINES = { contacts: 4, conditions: 2, allergies: 2, medications: 3, vaccines: 2 } as const;
+
+export interface WalletCardOptions {
+  /** The share link to print as a code, or null when sharing is off. */
+  shareUrl: string | null;
+  generatedAt: Date;
+  /**
+   * CSS pixels per printed inch. 96 wherever CSS lengths are honest on paper: a
+   * browser, and Android's print service. 72 on an iPhone, whose PDF renderer
+   * lays a page out one CSS pixel to the point, so that a "3.375in" card comes
+   * out 4.5 inches wide and its second face runs off the sheet. Every length
+   * below is written against this number so the card is the same size either way.
+   */
+  unitsPerInch?: 72 | 96;
 }
 
 /**
  * The printable wallet card: two faces, each the size of a payment card
- * (3.375 × 2.125 in), side by side on one page so it prints at true size on
- * Letter or A4, to be cut out and folded.
+ * (3.375 × 2.125 in), side by side on one page, to be cut out and folded.
+ *
+ * The front is who to call: contacts and vets, each with its number set apart
+ * so a long name can never push it off the line. The back is what a vet needs:
+ * medications across the full width, then conditions, allergies and vaccines
+ * beside the code.
  *
  * Everything on it comes from the `card` passed in, so a reprint shows the pet
- * as it is at that moment, and says when that moment was.
+ * as it is at that moment, and says when that moment was. A list too long for
+ * the card says how many of its entries are shown and where the rest are, so a
+ * short list is never mistaken for the whole list.
  */
-export function walletCardHtml(card: MedicalIdCard, options: { shareUrl: string | null; generatedAt: Date }): string {
+export function walletCardHtml(card: MedicalIdCard, options: WalletCardOptions): string {
   const { pet } = card;
   const hasCode = !!options.shareUrl;
   const printed = printedDate(options.generatedAt);
+  const L = WALLET_CARD_LINES;
+  // One rem is a tenth of a printed inch, whatever the renderer thinks an inch is.
+  const perInch = options.unitsPerInch ?? 96;
+  const inch = (n: number) => `${+(n * 10).toFixed(3)}rem`;
+  const pt = (n: number) => `${+(n / 7.2).toFixed(3)}rem`;
+
   const field = (label: string, value: string | null) =>
-    `<div class="row"><span class="k">${h(label)}</span> ${value ? h(clip(value, 44)) : `<span class="none">${MEDICAL_ID_EMPTY.field}</span>`}</div>`;
-  const list = (label: string, items: string[], empty: string, max: number) =>
-    `<div class="row"><span class="k">${h(label)}</span>${items.length ? fitted(items, max, 52, hasCode) : `<div class="none">${h(empty)}</div>`}</div>`;
+    `<div class="row line"><span class="k">${h(label)}</span> ${value ? h(clip(value, 120)) : `<span class="none">${MEDICAL_ID_EMPTY.field}</span>`}</div>`;
+  const list = (label: string, items: string[], empty: string, max: number) => {
+    const cut = items.length > max ? ` <span class="cut">(${max} of ${items.length}, ${hasCode ? "scan for all" : "see the app"})</span>` : "";
+    return `<div class="row"><div class="line"><span class="k">${h(label)}</span>${cut}</div>${
+      items.length ? items.slice(0, max).map(item => `<div class="line item">${h(clip(item, 120))}</div>`).join("") : `<div class="item none">${h(empty)}</div>`}</div>`;
+  };
+  // A name that is cut short, then the number, which never is.
+  const reach = (lead: string, contact: MedicalIdContact, text: string) =>
+    `<div class="reach"><span class="line">${lead}${h(clip(text, 120))}</span>${contact.phone ? ` <span class="tel">${h(contact.phone)}</span>` : ""}</div>`;
 
+  const contacts = card.owner_contacts.filter(contact => contactLine(contact) !== "").slice(0, L.contacts);
+  const vets = ([["Vet", card.primary_vet], ["Emergency vet", card.emergency_vet]] as const).filter(([, vet]) => contactLine(vet) !== "");
   const medications = card.medications_shared
-    ? list("Medications", card.current_meds.map(medicationLine), MEDICAL_ID_EMPTY.meds, 4)
-    : `<div class="row"><span class="k">Medications</span><div class="none">${h(MEDICAL_ID_EMPTY.medsWithheld)}</div></div>`;
-  const vets = [["Vet", card.primary_vet], ["Emergency vet", card.emergency_vet]] as const;
-  const contacts = card.owner_contacts.map(contactLine).filter(Boolean);
-
+    ? list("Medications", card.current_meds.map(medicationLine), MEDICAL_ID_EMPTY.meds, L.medications)
+    : `<div class="row"><div class="line"><span class="k">Medications</span></div><div class="item none">${h(MEDICAL_ID_EMPTY.medsWithheld)}</div></div>`;
   const code = options.shareUrl
     ? `<div class="code">${qrSvg(options.shareUrl)}<div class="scan">Scan for the current card</div></div>`
     : `<div class="code nocode">Sharing is off, so this card has no code. Turn on the share link in Petwell to print one.</div>`;
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>${h(pet.name)} — Pet Medical ID</title><style>
-    @page{margin:.5in}*{box-sizing:border-box}
-    body{font:7pt/1.22 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#111;margin:0}
+    @page{margin:0}*{box-sizing:border-box}
+    html{font-size:${perInch / 10}px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    body{font:${pt(7)}/1.22 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#111;margin:${inch(0.4)}}
     .sheet{display:flex}
-    .face{width:3.375in;height:2.125in;border:.6pt dashed #777;padding:.09in .11in;overflow:hidden}
-    .face+.face{border-left:.6pt dotted #777}
-    .tag{font-size:5.6pt;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:#a3231a}
-    h1{font-size:11pt;line-height:1.1;margin:1pt 0 0}
-    .who{color:#333;margin-bottom:2pt}
-    .row{margin-top:2pt}.k{font-weight:700}.item{padding-left:5pt}
-    .none{color:#555;font-style:italic;padding-left:5pt}.row>span.none{padding-left:0}
-    .more{padding-left:5pt;color:#333;font-weight:700}
-    .back{display:flex;gap:.08in}.text{flex:1;min-width:0}
-    .code{width:.98in;flex:none;text-align:center}.code svg{width:.98in;height:.98in;display:block}
-    .scan{font-size:5.4pt;color:#333;margin-top:1pt}.nocode{font-size:5.6pt;color:#555;font-style:italic;text-align:left}
-    .foot{font-size:5.4pt;color:#444;margin-top:3pt}
-    .help{font:9pt/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#333;max-width:6.75in;margin-top:.25in}
+    .face{width:${inch(3.375)};height:${inch(2.125)};border:${pt(0.6)} dashed #777;padding:${inch(0.09)} ${inch(0.11)};overflow:hidden}
+    .face+.face{border-left:${pt(0.6)} dotted #777}
+    .line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tag{font-size:${pt(5.6)};letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:#a3231a}
+    h1{font-size:${pt(11)};line-height:1.1;margin:${pt(1)} 0 0}
+    .who{color:#333;margin-bottom:${pt(2)}}
+    .row{margin-top:${pt(2)}}.k{font-weight:700}.item{padding-left:${pt(5)}}
+    .cut{color:#333}.none{color:#555;font-style:italic}
+    .reach{display:flex;gap:${pt(4)};white-space:nowrap}.reach>.line{flex:0 1 auto;min-width:0}.tel{flex:none;font-weight:700}
+    .cols{display:flex;gap:${inch(0.08)}}.text{flex:1;min-width:0}
+    .code{width:${inch(0.98)};flex:none;text-align:center;margin-top:${pt(3)}}.code svg{width:${inch(0.98)};height:${inch(0.98)};display:block}
+    .scan{font-size:${pt(5.4)};color:#333;margin-top:${pt(1)}}.nocode{font-size:${pt(5.6)};color:#555;font-style:italic;text-align:left}
+    .foot{font-size:${pt(5.4)};color:#444;margin-top:${pt(3)}}
+    .help{font-size:${pt(9)};line-height:1.4;color:#333;max-width:${inch(6.75)};margin-top:${inch(0.25)}}
     </style></head><body>
     <div class="sheet">
       <div class="face">
         <div class="tag">Pet Medical ID</div>
-        <h1>${h(clip(pet.name, 32))}</h1>
-        <div class="who">${h(petSummaryLine(pet))}</div>
+        <h1 class="line">${h(clip(pet.name, 60))}</h1>
+        <div class="who line">${h(petSummaryLine(pet))}</div>
         ${field("Blood type", card.blood_type)}
         ${field("Microchip", card.microchip_number)}
-        ${list("Conditions", card.chronic_conditions.map(c => c.detail ? `${c.label} — ${c.detail}` : c.label), MEDICAL_ID_EMPTY.conditions, 3)}
-        ${list("Allergies", card.allergies.map(a => a.severity ? `${a.label} (${a.severity})` : a.label), MEDICAL_ID_EMPTY.allergies, 3)}
+        <div class="row"><div class="line"><span class="k">Contacts</span></div>${
+          contacts.length
+            ? contacts.map(contact => `<div class="item">${reach("", contact, [contact.name, contact.relation].filter(Boolean).join(" · "))}</div>`).join("")
+            : `<div class="item none">${MEDICAL_ID_EMPTY.contacts}</div>`}</div>
+        ${vets.map(([label, vet]) => `<div class="row">${reach(`<span class="k">${label}</span> `, vet, vet.name ?? "")}</div>`).join("")}
         ${card.notes ? field("Note", card.notes) : ""}
       </div>
-      <div class="face back">
-        <div class="text">
-          ${medications}
-          ${list("Vaccines", card.recent_vaccines.map(v => [v.name, v.date].filter(Boolean).join(" · ")), MEDICAL_ID_EMPTY.vaccines, 2)}
-          ${vets.map(([label, vet]) => contactLine(vet) ? field(label, [vet.name, vet.phone].filter(Boolean).join(" · ")) : "").join("")}
-          ${contacts.length ? list("Contacts", contacts, MEDICAL_ID_EMPTY.contacts, 2) : ""}
-          <div class="foot">From Petwell records on ${h(printed)}. Not veterinary advice.</div>
+      <div class="face">
+        ${medications}
+        <div class="cols">
+          <div class="text">
+            ${list("Conditions", card.chronic_conditions.map(c => c.detail ? `${c.label} — ${c.detail}` : c.label), MEDICAL_ID_EMPTY.conditions, L.conditions)}
+            ${list("Allergies", card.allergies.map(a => a.severity ? `${a.label} (${a.severity})` : a.label), MEDICAL_ID_EMPTY.allergies, L.allergies)}
+            ${list("Vaccines", card.recent_vaccines.map(v => [v.name, v.date].filter(Boolean).join(" · ")), MEDICAL_ID_EMPTY.vaccines, L.vaccines)}
+          </div>
+          ${code}
         </div>
-        ${code}
+        <div class="foot line">From Petwell records on ${h(printed)}. Not veterinary advice.</div>
       </div>
     </div>
     <p class="help">Cut along the dashed line and fold on the dotted line. This card shows what was recorded in Petwell on ${h(printed)}.${

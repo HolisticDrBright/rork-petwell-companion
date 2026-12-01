@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { FormScrollView } from "@/components/FormScrollView";
 import { MedicalIdCardView, StaleCardNote } from "@/components/MedicalIdCardView";
@@ -228,7 +228,9 @@ export default function MedicalIdScreen() {
     if (!fresh) throw new Error("print");
     query.setQueryData(medicalIdKey(id), fresh);
     query.setQueryData(medicalIdLinkKey(id), live);
-    const html = walletCardHtml(fresh, { shareUrl: live?.url ?? null, generatedAt: new Date() });
+    // An iPhone's PDF renderer counts 72 units to the inch where everything else
+    // counts 96. Told which, the card comes out the size of a payment card on both.
+    const html = walletCardHtml(fresh, { shareUrl: live?.url ?? null, generatedAt: new Date(), unitsPerInch: Platform.OS === "ios" ? 72 : 96 });
     if (await exportReportPdf(html, "petwell-medical-id") === "none") throw new Error("print");
   }, "Couldn’t open the printable card. Check your connection and try again.");
 

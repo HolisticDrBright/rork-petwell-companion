@@ -22,9 +22,10 @@ import { medicalIdKey, medicalIdService } from "@/services/medicalIdService";
  * the same layout of the same payload.
  */
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+/** `half` is for the two short fields that sit side by side; every other section is as tall as what is in it. */
+function Section({ label, children, half }: { label: string; children: React.ReactNode; half?: boolean }) {
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, half && styles.half]}>
       <Text style={Fonts.small}>{label}</Text>
       {children}
     </View>
@@ -41,7 +42,7 @@ function Contact({ contact }: { contact: MedicalIdContact }) {
   const text = [contact.name, contact.relation, contact.address].filter(Boolean).join(" · ");
   return (
     <View style={styles.contact}>
-      {text ? <Text style={[Fonts.body, { flex: 1 }]}>{text}</Text> : null}
+      {text ? <Text style={[Fonts.body, styles.contactText]}>{text}</Text> : null}
       {contact.phone ? (
         <Pressable
           accessibilityRole="link"
@@ -71,8 +72,8 @@ export const MedicalIdCardView = memo(function MedicalIdCardView({ card }: { car
       </View>
 
       <View style={styles.pair}>
-        <Section label="Blood type"><Text style={card.blood_type ? Fonts.body : styles.empty}>{card.blood_type ?? MEDICAL_ID_EMPTY.field}</Text></Section>
-        <Section label="Microchip"><Text selectable style={card.microchip_number ? Fonts.body : styles.empty}>{card.microchip_number ?? MEDICAL_ID_EMPTY.field}</Text></Section>
+        <Section half label="Blood type"><Text style={card.blood_type ? Fonts.body : styles.empty}>{card.blood_type ?? MEDICAL_ID_EMPTY.field}</Text></Section>
+        <Section half label="Microchip"><Text selectable style={card.microchip_number ? Fonts.body : styles.empty}>{card.microchip_number ?? MEDICAL_ID_EMPTY.field}</Text></Section>
       </View>
 
       <Section label="Conditions">
@@ -159,9 +160,15 @@ const styles = StyleSheet.create({
   card: { gap: Space.md },
   tag: { ...Fonts.tiny, color: Colors.red600 },
   pair: { flexDirection: "row", gap: Space.md },
-  section: { flex: 1, gap: 2 },
+  // No flex here: in a column, flex would give every section the same height and
+  // let a long one spill over the next.
+  section: { gap: Space.xs },
+  half: { flex: 1 },
   empty: { ...Fonts.bodySoft, fontStyle: "italic" },
+  // The name gives way before the number does: on a narrow screen the number
+  // drops to its own line rather than being squeezed or cut.
   contact: { flexDirection: "row", alignItems: "center", gap: Space.sm, flexWrap: "wrap" },
+  contactText: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   call: {
     flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: Space.sm,
     borderRadius: Radius.sm, backgroundColor: Colors.teal50,

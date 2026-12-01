@@ -24,6 +24,7 @@ import {
   isAccessRefusal,
   isMedicalIdCard,
   medicalIdShareUrl,
+  WALLET_CARD_LINES,
   medicationLine,
   shareLinkForExport,
   walletCardHtml,
@@ -162,8 +163,19 @@ const hostileHtml = walletCardHtml(hostile, { shareUrl: link, generatedAt: new D
 assert.ok(!hostileHtml.includes("<img src=x") && !hostileHtml.includes("<script>alert"), "user text is escaped");
 assert.ok(hostileHtml.includes("&lt;img src=x"));
 assert.ok(hostileHtml.includes("Medication 1") && !hostileHtml.includes("Medication 9"), "a long list is cut to fit a wallet card");
-assert.ok(/\+\d+ more/.test(hostileHtml) && hostileHtml.includes("scan the code"), "and says how many are missing and where to find them");
+assert.ok(hostileHtml.includes(`(${WALLET_CARD_LINES.medications} of 9, scan for all)`), "and says how many are shown and where the rest are");
+assert.ok(walletCardHtml(hostile, { shareUrl: null, generatedAt: new Date("2026-11-30T15:00:00Z") }).includes(`(${WALLET_CARD_LINES.medications} of 9, see the app)`),
+  "with no code to scan, it points at the app instead");
+assert.ok(!walletCardHtml(sample("dog"), { shareUrl: link, generatedAt: new Date() }).includes(" of 2,"), "a list that fits says nothing about being cut");
 assert.equal(scan(hostileHtml), link);
+
+// The card is the same size whatever the print renderer thinks an inch is.
+const onPaper = walletCardHtml(sample("cat"), { shareUrl: link, generatedAt: new Date("2026-11-30T15:00:00Z") });
+const fromIphone = walletCardHtml(sample("cat"), { shareUrl: link, generatedAt: new Date("2026-11-30T15:00:00Z"), unitsPerInch: 72 });
+assert.ok(onPaper.includes("html{font-size:9.6px") && fromIphone.includes("html{font-size:7.2px"), "one rem is a tenth of an inch on either");
+assert.equal(onPaper.replace("font-size:9.6px", ""), fromIphone.replace("font-size:7.2px", ""), "and nothing else about the card differs");
+const lengths = onPaper.match(/<style>[\s\S]*?<\/style>/)![0].replace(/html\{font-size:[\d.]+px/, "").match(/[\d.]+(px|pt|in|cm|mm)\b/g);
+assert.deepEqual(lengths, null, "no length in the card bypasses that scale");
 console.log("PASS printed cards escape user text and say when a list was cut to fit");
 
 // ── Payloads from the network are checked before they are shown ─────────────
