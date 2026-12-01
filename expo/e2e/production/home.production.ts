@@ -1,0 +1,445 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+import { computeHealthScore } from "../../lib/health/score";
+
+/**
+ * Home in the production web build, against a stand-in for the backend.
+ *
+ * The layout is the pets, three shortcuts, then one feed that opens with the
+ * status line. These tests hold the screen to what that line promises: it says
+ * only what the pet's records support, the number on it is the number the score
+ * breakdown shows, what could not be read is said or left out and never
+ * guessed, and nothing on the screen is selling anything. Each runs for a cat
+ * and for a dog.
+ *
+ * The clock is fixed so that dates in the line can be asserted exactly.
+ */
+
+test.use({ timezoneId: "UTC" });
+
+const API = "https://petwell-test.supabase.co";
+const NOW = "2026-12-01T15:00:00Z";
+const TODAY = "2026-12-01";
+const owner = {
+  id: "f0000000-0000-4000-8000-000000000001", email: "owner@example.invalid", aud: "authenticated", role: "authenticated",
+  email_confirmed_at: "2026-11-01T00:00:00Z", app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z",
+};
+const PETS = {
+  cat: { id: "f0000000-0000-4000-8000-0000000000c1", name: "Miso", species: "cat", breed: "Domestic shorthair", age_years: 6, weight_lb: 9 },
+  dog: { id: "f0000000-0000-4000-8000-0000000000d1", name: "Scout", species: "dog", breed: "Beagle", age_years: 6, weight_lb: 24 },
+} as const;
+type Species = keyof typeof PETS;
+const other = (species: Species): Species => (species === "cat" ? "dog" : "cat");
+
+interface EventRow { id: string; pet_id: string; category: string; title: string; detail: string | null; value: number | null; urgency: string | null; event_date: string; event_time: string | null }
+interface Occurrence { schedule_id: string; kind: string; title: string; instructions: string | null; amount: string | null; scheduled_at: string; completed_at: string | null }
+interface Check { id: string; urgency: string; created_at: string; symptom_sessions: { concern_label: string } | null }
+/** A saved score: its day, its number, and the coverage it rested on. */
+interface SavedScore { generated_at: string; overall: number; confidence: "low" | "medium" | "high" | null }
+
+const SELLING = /\b(upgrade|premium|subscribe|subscription|sponsored|affiliate|free trial|discount|coming soon|pay-to-rank|trusted picks|petwell pro|go pro|limited time|new feature|unlock|telehealth)\b/i;
+
+function standIn(first: Species) {
+  const order = [first, other(first)];
+  const empty = () => ({ events: [] as EventRow[], occurrences: [] as Occurrence[], checks: [] as Check[], history: [] as SavedScore[] });
+  const state = {
+    pets: { cat: empty(), dog: empty() },
+    /** False: the timeline, the schedules or the symptom checks cannot be read. */
+    timelineUp: true,
+    schedulesUp: true,
+    checksUp: true,
+    completionsUp: true,
+    completed: [] as { p_schedule_id: string; p_scheduled_at: string }[],
+    asked: [] as string[],
+  };
+  const speciesOf = (petId: string | null | undefined) => (Object.keys(PETS) as Species[]).find(s => PETS[s].id === petId) ?? null;
+  let nextId = 0;
+  const event = (species: Species, category: string, event_date: string, title: string, value: number | null = null, more: Partial<EventRow> = {}): EventRow =>
+    ({ id: `f0000000-0000-4000-8000-00000000e${String(++nextId).padStart(3, "0")}`, pet_id: PETS[species].id, category, title, detail: null, value, urgency: null, event_date, event_time: "09:00", ...more });
+
+  async function serve(context: BrowserContext) {
+    await context.route(`${API}/**`, async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const path = url.pathname;
+      state.asked.push(path);
+      const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // A 500, not a 503: the backend client retries a 503 on its own for about
+      // 35 seconds before the app hears of it, which is true to life and too slow for a test.
+      const down = () => json({ message: "Internal error" }, 500);
+      const petFilter = (url.searchParams.get("pet_id") ?? "").replace(/^eq\./, "");
+
+      if (path === "/auth/v1/token") return json({ access_token: "owner-session", token_type: "bearer", expires_in: 3600, refresh_token: "owner-refresh", user: owner });
+      if (path === "/auth/v1/user") return json(owner);
+      if (path === "/rest/v1/profiles") return json({});
+      if (path === "/rest/v1/pet_profiles") {
+        return json(order.map((species, index) => ({
+          ...PETS[species], owner_id: owner.id, status: "stable", status_note: "Stable", created_at: `2026-11-0${index + 1}T00:00:00Z`, pet_conditions: [], pet_allergies: [],
+        })));
+      }
+      if (path === "/rest/v1/timeline_events") {
+        const species = speciesOf(petFilter);
+        if (!state.timelineUp) return down();
+        return json(species ? [...state.pets[species].events].sort((a, b) => b.event_date.localeCompare(a.event_date)) : []);
+      }
+      if (path === "/rest/v1/health_scores") {
+        if (request.method() !== "GET") return json([], 201);
+        const species = speciesOf(petFilter);
+        // Newest first, as the app asks for it.
+        return json(species ? [...state.pets[species].history].sort((a, b) => b.generated_at.localeCompare(a.generated_at)) : []);
+      }
+      if (path === "/rest/v1/triage_results") {
+        const species = speciesOf(petFilter);
+        if (!state.checksUp) return down();
+        const since = (url.searchParams.get("created_at") ?? "").replace(/^gte\./, "");
+        return json(species ? state.pets[species].checks.filter(check => !since || check.created_at >= since) : []);
+      }
+      if (path === "/rest/v1/rpc/list_care_schedule_occurrences") {
+        if (!state.schedulesUp) return down();
+        const species = speciesOf((request.postDataJSON() as { p_pet_id?: string }).p_pet_id);
+        return json(species ? state.pets[species].occurrences : []);
+      }
+      if (path === "/rest/v1/rpc/complete_care_schedule") {
+        if (!state.completionsUp) return down();
+        const body = request.postDataJSON() as { p_schedule_id: string; p_scheduled_at: string };
+        state.completed.push(body);
+        for (const pet of Object.values(state.pets)) {
+          for (const occurrence of pet.occurrences) {
+            if (occurrence.schedule_id === body.p_schedule_id && occurrence.scheduled_at === body.p_scheduled_at) occurrence.completed_at = NOW;
+          }
+        }
+        return json("f0000000-0000-4000-8000-000000000999");
+      }
+      return json([]);
+    });
+  }
+
+  return { state, serve, event };
+}
+
+async function signIn(page: Page, name: string) {
+  // The date is fixed; timers still run, so swipes settle and failed requests retry as they would on a phone.
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript(() => localStorage.setItem("petwell.onboarded.v1", "true"));
+  await page.goto("/account");
+  await page.getByPlaceholder("you@example.com").fill(owner.email);
+  await page.getByPlaceholder("Password", { exact: true }).fill("test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).last().click();
+  await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText(name);
+  await page.goto("/");
+  await expect(page.getByTestId("home-status-line")).toBeVisible();
+}
+
+/** The score the app must show for these rows: the app's own function, on the same inputs. */
+function expectedScore(species: Species, events: EventRow[]) {
+  const pet = PETS[species];
+  return computeHealthScore(
+    { name: pet.name, species, weightLb: pet.weight_lb, ageYears: pet.age_years, conditions: [] },
+    events.map(row => ({ category: row.category, date: row.event_date, title: row.title, detail: row.detail ?? undefined, value: row.value ?? undefined })),
+    undefined, TODAY,
+  );
+}
+
+for (const species of ["cat", "dog"] as const) {
+  const pet = PETS[species];
+  const second = PETS[other(species)];
+
+  test(`${species}: home is the pets, three shortcuts, the status line and the feed, and sells nothing`, async ({ page, context }) => {
+    const { serve } = standIn(species);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await serve(context);
+    await signIn(page, pet.name);
+
+    // A pet with nothing recorded: the line says it is still learning, and no number stands in for a score.
+    const status = page.getByTestId("home-status-line");
+    await expect(status).toHaveText(`Still learning ${pet.name}’s baseline.No care tasks today.`);
+    await expect(status).not.toContainText(/\d/);
+    await expect(page.getByText("/ 100")).toHaveCount(0);
+    const feed = page.getByTestId("home-feed");
+    await expect(feed.getByText("No care tasks today.", { exact: true }).last()).toBeVisible();
+    await expect(feed.getByText(`Nothing in ${pet.name}’s record yet.`)).toBeVisible();
+
+    // Top to bottom: the pets, the three shortcuts in order, then the feed that opens with the status line.
+    const top = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.y;
+    const order = [await top("pet-switcher"), await top("home-shortcut-medical-id"), await top("home-status-line")];
+    expect(order[0]).toBeLessThan(order[1]);
+    expect(order[1]).toBeLessThan(order[2]);
+    const shortcuts = page.locator('[data-testid^="home-shortcut-"]');
+    await expect(shortcuts).toHaveText(["Medical ID", "Scan a symptom", "Ask Petwell"]);
+    const across = await shortcuts.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().x)));
+    expect([...across].sort((a, b) => a - b)).toEqual(across);
+    expect(await page.getByTestId("home-feed").locator(":scope > *").first().getAttribute("data-testid")).toBe("home-status-line");
+
+    // The selected pet is the large one, and it is named.
+    const carousel = page.getByTestId("pet-switcher");
+    await expect(carousel).toContainText(pet.name);
+    await expect(carousel).toContainText(species === "cat" ? "Cat" : "Dog");
+    await expect(carousel).not.toContainText(second.name);
+    await expect(page.getByRole("button", { name: `${pet.name}, selected` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Switch to ${second.name}` })).toBeVisible();
+
+    // Nothing on the screen is an advertisement, an upsell or an announcement.
+    const words = await page.locator("body").innerText();
+    expect(words.match(SELLING)?.[0]).toBeUndefined();
+    for (const gone of [/Quick actions/, /Integrative care/, /Smart insight/, /Health Score/, /HEALTH STATUS/, /care items? today/]) {
+      await expect(page.getByText(gone)).toHaveCount(0);
+    }
+
+    // The line opens the score breakdown, which says the same thing: not enough to score.
+    await status.click();
+    await expect(page).toHaveURL(/\/health-score$/);
+    await expect(page.getByText("Not enough data", { exact: true }).first()).toBeVisible();
+    await page.goBack();
+
+    // Each shortcut goes where it says.
+    for (const [key, url] of [["medical-id", /\/medical-id$/], ["scan", /\/scan$/], ["ask", /\/ai-assistant$/]] as const) {
+      await page.getByTestId(`home-shortcut-${key}`).click();
+      await expect(page).toHaveURL(url);
+      await page.goBack();
+      await expect(status).toBeVisible();
+    }
+
+    // What used to sit on this screen is one tap away, not gone.
+    await page.getByRole("button", { name: "All tools" }).click();
+    await expect(page).toHaveURL(/\/tools$/);
+    for (const tool of ["Medical ID", "Health Score", "Patterns", "Support plans", "Meal planner", "Treat audit", "Home check", "Programs", "Trusted picks", "Vet report", "Log food"]) {
+      await expect(page.getByRole("button", { name: tool, exact: true })).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Treat audit", exact: true }).click();
+    await expect(page).toHaveURL(/\/treat-audit$/);
+    await page.goBack();
+    await page.goBack();
+
+    // On the smallest phone the app supports, nothing sits on top of anything else:
+    // the status line is whole, and the three shortcuts fit side by side.
+    await page.setViewportSize({ width: 320, height: 568 });
+    // "pet-carousel", not "pet-switcher": the Scan tab, visited above, keeps its own switcher mounted.
+    const boxes = await Promise.all(["pet-carousel", "home-shortcut-medical-id", "home-shortcut-scan", "home-shortcut-ask", "home-status-line"]
+      .map(async id => ({ id, ...(await page.getByTestId(id).boundingBox())! })));
+    const log = (await page.getByRole("button", { name: `Log something for ${pet.name}` }).boundingBox())!;
+    const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+      Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1;
+    for (const box of boxes) {
+      expect(overlaps(box, log), `${box.id} is not covered by the Log button`).toBe(false);
+      expect(box.x, `${box.id} starts on screen`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${box.id} ends on screen`).toBeLessThanOrEqual(320);
+      for (const next of boxes) if (next !== box) expect(overlaps(box, next), `${box.id} and ${next.id}`).toBe(false);
+    }
+    expect(await status.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+
+    // Logging is still one tap from home.
+    await page.getByRole("button", { name: `Log something for ${pet.name}` }).click();
+    await expect(page).toHaveURL(/\/log$/);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${species}: the status line states the score, symptom checks and care exactly as recorded`, async ({ page, context }) => {
+    const { state, serve, event } = standIn(species);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const mine = state.pets[species];
+
+    // Two logged systems: enough for a score, too thin for a trend.
+    mine.events = [event(species, "stool", "2026-11-30", "Stool check", 8), event(species, "activity", "2026-11-29", "Evening walk", 6)];
+    mine.history = [{ generated_at: "2026-11-24", overall: 12, confidence: "high" }];
+    mine.checks = [
+      { id: "f0000000-0000-4000-8000-0000000000a1", urgency: "green", created_at: "2026-11-28T10:00:00Z", symptom_sessions: { concern_label: "Vomiting" } },
+      { id: "f0000000-0000-4000-8000-0000000000a2", urgency: "red", created_at: "2026-11-01T10:00:00Z", symptom_sessions: { concern_label: "Low energy" } }, // a month old
+    ];
+    mine.occurrences = [
+      { schedule_id: "f0000000-0000-4000-8000-0000000000b1", kind: "med", title: "Morning tablet", instructions: "With food", amount: "1 tablet", scheduled_at: "2026-12-01T07:30:00Z", completed_at: "2026-12-01T07:41:00Z" },
+      { schedule_id: "f0000000-0000-4000-8000-0000000000b2", kind: species === "cat" ? "litter" : "walk", title: species === "cat" ? "Check litter box" : "Daily walk", instructions: null, amount: null, scheduled_at: "2026-12-01T09:00:00Z", completed_at: null },
+      { schedule_id: "f0000000-0000-4000-8000-0000000000b1", kind: "med", title: "Evening tablet", instructions: "With food", amount: "1 tablet", scheduled_at: "2026-12-01T19:30:00Z", completed_at: null },
+    ];
+    const due = species === "cat" ? "Check litter box" : "Daily walk";
+    const low = expectedScore(species, mine.events);
+    expect(low.overall).not.toBeNull();
+    expect(low.confidence).toBe("low");
+
+    await serve(context);
+    await signIn(page, pet.name);
+    const status = page.getByTestId("home-status-line");
+    await expect(status).toHaveText(
+      `${pet.name}’s health score is ${low.overall} so far, from 2 logged areas.` +
+      "Symptom check Nov 28: Vomiting, monitor at home; 1 of 3 care tasks done today.");
+
+    // Today's care, in the order it falls due. The evening dose cannot be ticked off this afternoon.
+    const feed = page.getByTestId("home-feed");
+    const tasks = feed.getByRole("checkbox");
+    await expect(tasks).toHaveCount(3);
+    await expect(tasks.nth(0)).toHaveAccessibleName(/^Morning tablet, 7:30/);
+    await expect(tasks.nth(0)).toBeChecked();
+    await expect(tasks.nth(0)).toContainText("Done");
+    await expect(tasks.nth(0)).toContainText("Prescribed dose · 1 tablet · With food");
+    await expect(tasks.nth(1)).toHaveAccessibleName(new RegExp(`^${due}, 9:00`));
+    await expect(tasks.nth(1)).not.toBeChecked();
+    await expect(tasks.nth(1)).toBeEnabled();
+    await expect(tasks.nth(2)).toHaveAccessibleName(/^Evening tablet, 7:30/);
+    await expect(tasks.nth(2)).toBeDisabled();
+
+    // A completion that fails says so and counts nothing.
+    state.completionsUp = false;
+    await tasks.nth(1).click();
+    await expect(feed.getByRole("alert")).toHaveText("Couldn’t mark the task complete. Try again.");
+    await expect(status).toContainText("1 of 3 care tasks done today.");
+    expect(state.completed).toEqual([]);
+    // One tap completes it through the schedule's own completion call, and the line follows.
+    state.completionsUp = true;
+    await tasks.nth(1).click();
+    await expect(tasks.nth(1)).toBeChecked();
+    await expect(status).toContainText("2 of 3 care tasks done today.");
+    expect(state.completed).toEqual([{ p_schedule_id: "f0000000-0000-4000-8000-0000000000b2", p_scheduled_at: "2026-12-01T09:00:00Z" }]);
+
+    // The newest entries in the record close the feed.
+    await expect(feed.getByRole("button", { name: "Stool check, Nov 30" })).toBeVisible();
+    await expect(feed.getByRole("button", { name: "Evening walk, Nov 29" })).toBeVisible();
+
+    // The number on the line is the number the breakdown shows.
+    await status.click();
+    await expect(page).toHaveURL(/\/health-score$/);
+    await expect(page.getByText(String(low.overall), { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("2 of 7 trackable systems contributed.")).toBeVisible();
+
+    // Four logged systems and an earlier saved score: now a trend can be stated, with its date.
+    mine.events = [
+      ...mine.events, event(species, "skin", "2026-11-28", "Itch check", 2),
+      event(species, "weight", "2026-11-27", "Weigh-in", pet.weight_lb), event(species, "weight", "2026-11-01", "Weigh-in", pet.weight_lb),
+    ];
+    const medium = expectedScore(species, mine.events);
+    expect(medium.confidence).toBe("medium");
+    mine.history = [
+      { generated_at: "2026-11-10", overall: 5, confidence: "medium" },
+      { generated_at: "2026-11-24", overall: medium.overall! - 5, confidence: "medium" },
+    ];
+    await page.goto("/");
+    await expect(status).toContainText(`${pet.name}’s health score is ${medium.overall}, up 5 since Nov 24.`);
+    mine.history = [{ generated_at: "2026-11-24", overall: medium.overall! + 1, confidence: "high" }];
+    await page.goto("/");
+    await expect(status).toContainText(`${pet.name}’s health score is ${medium.overall}, steady since Nov 24.`);
+    // An earlier score that rested on too little is not something to compare with.
+    mine.history = [{ generated_at: "2026-11-24", overall: medium.overall! - 30, confidence: "low" }];
+    await page.goto("/");
+    await expect(status).toContainText(`${pet.name}’s health score is ${medium.overall}.`);
+    mine.history = [];
+    await page.goto("/");
+    await expect(status).toContainText(`${pet.name}’s health score is ${medium.overall}.`);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${species}: swiping to another pet changes everything below it`, async ({ page, context }) => {
+    const { state, serve, event } = standIn(species);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const mine = state.pets[species];
+    const theirs = state.pets[other(species)];
+    mine.events = [event(species, "stool", "2026-11-30", "Stool check", 8), event(species, "activity", "2026-11-29", "Evening walk", 6)];
+    theirs.events = [event(other(species), "vet", "2026-11-20", "Annual checkup")];
+    theirs.occurrences = [{ schedule_id: "f0000000-0000-4000-8000-0000000000b9", kind: "meal", title: "Breakfast", instructions: null, amount: "Half a cup", scheduled_at: "2026-12-01T08:00:00Z", completed_at: null }];
+    await serve(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, pet.name);
+
+    const carousel = page.getByTestId("pet-switcher");
+    const row = page.getByTestId("pet-carousel");
+    const status = page.getByTestId("home-status-line");
+    const feed = page.getByTestId("home-feed");
+    await expect(status).toContainText(`${pet.name}’s health score is`);
+    await expect(feed.getByRole("button", { name: "Stool check, Nov 30" })).toBeVisible();
+
+    // The selected pet sits in the middle of the row.
+    const centred = async (name: string) => {
+      const [box, frame] = [await page.getByRole("button", { name: `${name}, selected` }).boundingBox(), await row.boundingBox()];
+      return Math.abs(box!.x + box!.width / 2 - (frame!.x + frame!.width / 2));
+    };
+    await expect.poll(() => centred(pet.name)).toBeLessThan(3);
+
+    // Swipe one place along. The pet the row comes to rest on becomes the selected pet.
+    await row.hover();
+    await page.mouse.wheel(116, 0);
+    await expect(carousel).toContainText(second.name);
+    await expect(carousel).not.toContainText(pet.name);
+    await expect(page.getByRole("button", { name: `${second.name}, selected` })).toBeVisible();
+    // Everything under the pets is now about the other pet.
+    await expect(status).toHaveText(`Still learning ${second.name}’s baseline.0 of 1 care tasks done today.`);
+    await expect(feed.getByRole("checkbox", { name: /^Breakfast, 8:00/ })).toBeVisible();
+    await expect(feed.getByRole("button", { name: "Annual checkup, Nov 20" })).toBeVisible();
+    await expect(feed.getByRole("button", { name: "Stool check, Nov 30" })).toHaveCount(0);
+    await expect(feed.getByText(`From ${second.name}’s record`)).toBeVisible();
+    await expect.poll(() => centred(second.name)).toBeLessThan(3);
+
+    // Tapping a photo does the same, and the row follows.
+    await page.getByRole("button", { name: `Switch to ${pet.name}` }).click();
+    await expect(carousel).toContainText(pet.name);
+    await expect(status).toContainText(`${pet.name}’s health score is`);
+    await expect(feed.getByRole("checkbox")).toHaveCount(0);
+    await expect.poll(() => centred(pet.name)).toBeLessThan(3);
+
+    // Changing one's mind quickly ends on the last pet tapped, with the row and
+    // the screen agreeing. A row that mistook its own movement for a swipe would
+    // flip back here.
+    for (const name of [second.name, pet.name, second.name, pet.name]) {
+      await page.getByRole("button", { name: `Switch to ${name}` }).click();
+    }
+    await expect(carousel).toContainText(pet.name);
+    await page.waitForTimeout(1200);
+    await expect(carousel).toContainText(pet.name);
+    await expect(status).toContainText(`${pet.name}’s health score is`);
+    await expect.poll(() => centred(pet.name)).toBeLessThan(3);
+
+    // The choice is remembered, and the other tabs follow it.
+    await page.getByRole("button", { name: `Switch to ${second.name}` }).click();
+    await expect(carousel).toContainText(second.name);
+    await page.reload();
+    await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText(second.name);
+    await expect(status).toContainText(`Still learning ${second.name}’s baseline.`);
+
+    // The last place in the row adds a pet.
+    await page.getByTestId("pet-switcher-add").click();
+    await expect(page).toHaveURL(/\/add-pet$/);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${species}: what could not be read is said or left out, never guessed`, async ({ page, context }) => {
+    const { state, serve, event } = standIn(species);
+    const mine = state.pets[species];
+    mine.events = [event(species, "stool", "2026-11-30", "Stool check", 8), event(species, "activity", "2026-11-29", "Evening walk", 6)];
+    mine.history = [{ generated_at: "2026-11-24", overall: 93, confidence: "high" }];
+    mine.checks = [{ id: "f0000000-0000-4000-8000-0000000000a1", urgency: "amber", created_at: "2026-11-30T10:00:00Z", symptom_sessions: { concern_label: "Skin / itching" } }];
+    mine.occurrences = [{ schedule_id: "f0000000-0000-4000-8000-0000000000b2", kind: "meal", title: "Breakfast", instructions: null, amount: null, scheduled_at: "2026-12-01T08:00:00Z", completed_at: null }];
+    const score = expectedScore(species, mine.events);
+    await serve(context);
+
+    // Nothing can be read: the logs, the schedules, the symptom checks.
+    state.timelineUp = false;
+    state.schedulesUp = false;
+    state.checksUp = false;
+    await signIn(page, pet.name);
+    const status = page.getByTestId("home-status-line");
+    const feed = page.getByTestId("home-feed");
+    // The line says the logs did not load. It does not fall back to a saved score, to
+    // "still learning", to "no care tasks" or to an all-clear on symptom checks.
+    await expect(status).toHaveText(`${pet.name}’s logs didn’t load, so there is no score to show.`, { timeout: 30_000 });
+    await expect(status).not.toContainText(/\d/);
+    await expect(feed.getByText("Couldn’t load scheduled tasks.")).toBeVisible();
+    await expect(feed.getByText(`Couldn’t load ${pet.name}’s record.`)).toBeVisible();
+    await expect(feed.getByText("No care tasks today.")).toHaveCount(0);
+    await expect(feed.getByText(/Nothing in .* record yet/)).toHaveCount(0);
+
+    // Each comes back on its own, and the line fills in as it does.
+    state.schedulesUp = true;
+    await feed.getByRole("button", { name: "Couldn’t load scheduled tasks. Try again" }).click();
+    await expect(feed.getByRole("checkbox", { name: /^Breakfast/ })).toBeVisible();
+    await expect(status).toHaveText(`${pet.name}’s logs didn’t load, so there is no score to show.0 of 1 care tasks done today.`);
+
+    state.timelineUp = true;
+    await feed.getByRole("button", { name: `Couldn’t load ${pet.name}’s record. Try again` }).click();
+    await expect(feed.getByRole("button", { name: "Stool check, Nov 30" })).toBeVisible();
+    await expect(status).toHaveText(`${pet.name}’s health score is ${score.overall} so far, from 2 logged areas.0 of 1 care tasks done today.`);
+
+    state.checksUp = true;
+    await page.goto("/");
+    await expect(status).toHaveText(
+      `${pet.name}’s health score is ${score.overall} so far, from 2 logged areas.Symptom check Nov 30: Skin / itching, book vet soon; 0 of 1 care tasks done today.`);
+  });
+}

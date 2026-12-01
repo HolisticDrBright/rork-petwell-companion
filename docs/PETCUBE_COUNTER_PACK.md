@@ -8,7 +8,7 @@ from the build prompt.
 | Slice | Status |
 | --- | --- |
 | 1. Medical ID | Built. The migration is staged in the repository and has not been applied to a Supabase project |
-| 2. Home restructure, status line, feed allowlist | Not started |
+| 2. Home restructure, status line, feed allowlist | Built. No migration: it reads tables and functions that already exist |
 | 3. Nudge rules and cards | Not started |
 | 4. Ask Petwell bar | Not started |
 | 5. Onboarding momentum card | Not started |
@@ -16,6 +16,8 @@ from the build prompt.
 | 7. Consult outcome loop | Not started |
 
 ## Release setup
+
+### Slice 1: Medical ID
 
 - Apply `supabase/migrations/20261130150000_pet_medical_id.sql` after the upgrade
   migrations it builds on, on a staging project first. `./scripts/run-sql-checks.sh`
@@ -42,6 +44,28 @@ from the build prompt.
   store privacy forms and the iOS privacy manifest. The rows and entries are in
   [`STORE_LISTING.md`](STORE_LISTING.md) §5c. The in-app Privacy Policy text already
   describes the feature and needs owner approval with the rest of that policy.
+
+### Slice 2: Home
+
+- Nothing to apply to the database. The screen reads `timeline_events`,
+  `health_scores`, `triage_results` and the care-schedule functions from the upgrade
+  pack. `supabase/tests/home-status-reads.sql` checks, against the migrations, that the
+  two reads this slice adds still have the columns, the single foreign key and the
+  privacy the app relies on. It does not exercise the API layer: the read of a symptom
+  check together with its session has run against a test stand-in and not against a
+  Supabase project.
+- Verify on a physical iPhone and an Android phone: swipe the row of pets and see the
+  pet it comes to rest on become the selected one; tap a pet at the edge; add a pet
+  from the end of the row; tick a scheduled task; have VoiceOver and TalkBack read the
+  status line and a task. The browser tests drive the row with a wheel scroll and the
+  browser's own snapping, which is not a finger on a phone's scroll view.
+- Retake the store screenshot of the Today tab from the build that ships this slice
+  (`expo/scripts/store-screenshots.mjs`). The note in
+  [`STORE_LISTING.md`](STORE_LISTING.md) §9a about a floating "Log / Scan / Ask" button
+  describes the launch build; this slice has no floating button.
+- [`LAUNCH_REPORT_P0P1.md`](LAUNCH_REPORT_P0P1.md) P1-4 cites the "Vet telehealth,
+  Coming soon" tile on the Today tab. With this slice the tile is on the Tools screen
+  (`expo/app/tools.tsx`). The finding and the decision it asks for are unchanged.
 
 ## Medical ID
 
@@ -172,3 +196,145 @@ inferred.
 - The recurring-schedule checklist on the caregiver view sat inside the emergency
   section and disappeared with it. It is now its own block. This one was fixed because
   the section it sat in is the one this slice replaced.
+
+## Home
+
+The home screen shows the state of one animal. From the top:
+
+1. **A row of three buttons.** Tools on the left; Log and Reminders on the right.
+2. **The pets.** Round photos in a row, the selected one large in the middle with its
+   name, species, breed and age under it. Swiping the row or tapping a photo selects a
+   pet, and the selected pet drives everything below. The last place in the row adds a
+   pet. A pet with no photo shows its initial.
+3. **Three shortcuts.** Medical ID, Scan a symptom, Ask Petwell. Each opens a screen
+   that already existed (`/medical-id`, the Scan tab, `/ai-assistant`).
+4. **The feed.** The status line, then today's care, then the pet's record.
+
+### Status line
+
+One or two sentences, put together by fixed templates in `expo/lib/home/statusLine.ts`
+from data the app already holds. No model writes it and nothing is stored for it; the
+same inputs always give the same words. Tapping it opens the Health Score screen, which
+shows what the score was computed from.
+
+The first sentence is about the score. The score is computed on the phone, by the same
+function and from the same logs as the Health Score screen, so the two cannot show
+different numbers.
+
+| When | The line says |
+| --- | --- |
+| Fewer than two logged areas, so no score | "Still learning Luna’s baseline." Never a number |
+| The logs did not load | "Luna’s logs didn’t load, so there is no score to show." |
+| Two or three logged areas | "Luna’s health score is 72 so far, from 2 logged areas." No trend |
+| Four or more, and an earlier saved score to compare with | "Luna’s health score is 84, up 5 since Nov 24." Or "down 5", or "steady" when the two are within 2 points |
+| Four or more, and nothing to compare with | "Luna’s health score is 84." |
+| The logs are still loading | Nothing is stated. The row reads "Reading Luna’s logs…" |
+
+A trend needs coverage at both ends. Today's score and the earlier one must each rest
+on four or more logged areas, because with fewer the areas being scored can differ from
+one day to the next. The earlier score is the most recent one saved 1 to 30 days before
+today. Petwell saves a score only when the Health Score screen is opened, once per pet
+per day, so an owner who has not opened that screen on an earlier day sees a score with
+no trend.
+
+The second sentence carries up to two facts, joined by a semicolon:
+
+- **Symptom checks**: "Symptom check Nov 28: Vomiting, monitor at home", with ", plus 2
+  more" when there are several. Nothing records a check as resolved, so "open" means
+  made in the last 14 days (`OPEN_WATCH_DAYS`). The most urgent is named first, then
+  the newest. Signed in, these are read from `triage_results`; without a backend, from
+  the checks the owner added to the timeline. A check is readable only by the account
+  that ran it, so one person's check is not on another person's line for the same pet.
+- **Today's care**: "2 of 3 care tasks done today", or "no care tasks today".
+
+A fact that could not be read is left out. It is never reported as zero. The colour
+bar beside the line is the worse of the score's band and the most urgent open check,
+so a calm colour never sits beside "same-day vet".
+
+### The feed and its allowlist
+
+Everything under the shortcuts is an item in one feed, and an item is one of four
+kinds, listed in `expo/lib/home/feed.ts` as `HOME_FEED_TYPES`:
+
+| Kind | What it is |
+| --- | --- |
+| `status` | The status line |
+| `care_task` | Something to do for the pet today: a row of the daily checklist, or one occurrence of a recurring schedule. A scheduled task can be ticked once it is due, and ticking it calls `complete_care_schedule`, the same function the Reminders checklist uses |
+| `nudge` | Reserved for slice 3. Nothing produces one yet and the component draws nothing for it |
+| `record_event` | The three newest entries on the pet's timeline. Demo pets also show their sample upcoming items |
+
+The list is closed, and it is closed in four places:
+
+1. **The type.** `HomeFeedItem` is a union of the four. A fifth does not compile. The
+   test file holds a promo item under `@ts-expect-error`, so the typecheck fails if the
+   union is ever widened to admit it.
+2. **Where a feed is built.** `buildHomeFeed` throws on anything else.
+3. **Where a feed is drawn.** `HomeFeed` filters what it is handed through the list
+   before drawing, whatever the caller's types said, and its renderers are a map keyed
+   by the list, so there is no code path that draws a fifth kind.
+4. **The screen around the feed.** `expo/tests/homeFeed.test.ts` reads the source of
+   the home screen and pins the components it may draw, their order, and the files in
+   `components/home/`. It fails on an import of the paywall, the marketplace or the AI
+   client, and on selling words in the screen or the feed. CI runs it as its own step,
+   "Home status line and closed feed allowlist".
+
+Adding a kind means editing the list and the test that pins it, in the same change,
+where a reviewer sees both.
+
+### What left the home screen
+
+| Was on Home | Now |
+| --- | --- |
+| Greeting ("Good morning. Luna has 2 care items today.") | Removed. The count of tasks done is on the status line |
+| "Health status" card showing the profile's status, recent-change and risk-watch text | Removed. That text is typed in or defaulted ("Stable", "New"), not measured. The status line replaces it |
+| Smart insight card | Removed. For a real pet it only ever said to keep logging |
+| Patterns preview | On the Timeline tab, where it already was, and under Tools |
+| Weekly digest card | Moved to the Timeline tab |
+| Quick actions and the Integrative care grid | Moved to a new Tools screen (`/tools`), one tap from Home |
+| Trends row | Removed. The Timeline tab draws the same series larger. The appetite series was fed by no log category and is no longer drawn anywhere |
+| "Today's care" and the recurring checklist | The `care_task` rows of the feed. The 14-day checklist is still on Reminders |
+| "Upcoming" | The `record_event` rows of the feed |
+| Floating "Log / Scan / Ask" button | Log is a button in the top row. Scan and Ask are shortcuts |
+| A dot on the Reminders bell, always lit | Removed. It did not mean anything was waiting |
+
+The components and data that only the old screen used were deleted with it:
+`HealthScoreBadge`, `MiniTrend`, `Sparkline`, and the provider's `smartInsight` with
+its sample text.
+
+### Where slice 2 departs from the prompt
+
+1. **The status line is the first item of the feed**, of kind `status`, not a separate
+   block above it. The prompt lists `status` among the feed's item types, so it is one.
+2. **"Open watch items" means symptom checks from the last 14 days.** There is no
+   field that marks a check as resolved.
+3. **A trend is stated only with coverage at both ends**, and only against a score
+   saved 1 to 30 days earlier. The prompt asks for the score's trend "with its
+   confidence rules"; the rules say a score from two or three areas has low confidence,
+   and a difference between two such scores is not a trend.
+4. **Record events are the three newest timeline entries.** The prompt names the kind
+   and not its contents.
+5. **The tool directory moved to its own screen.** The prompt's layout has no place
+   for it and the allowlist does not admit it.
+6. **A row of three buttons sits above the pets**: Tools, Log and Reminders. The prompt
+   puts the pets at the top and does not say where logging, reminders or the rest of
+   the app are reached from. Log was a floating button, and on a 320-point phone that
+   button sat on top of the status line.
+
+### Found while building, not changed
+
+- React Native Web 0.21 ignores `accessibilityState`. In a browser the old care rows,
+  and the blood-type choices on the Medical ID screen, are not announced as checked or
+  selected. The new task rows use `aria-checked`, which both platforms read. Other
+  screens were not swept.
+- The backend client retries a `503` or `520` three times, and the query layer retries
+  three times on top of that. A read that keeps failing takes about 35 seconds to be
+  shown as failed; a `500` takes about 7.
+- "Today" is the UTC date (`todayIso`), and a log is stamped with it. Near midnight in
+  the owner's own time zone, "today" on the status line and the date on a symptom check
+  can be a day off from the owner's calendar.
+- Upcoming items exist only for the demo pets. For a real pet the old "Upcoming"
+  section was always empty.
+- The daily checklist (`care_tasks`) has no screen that creates a task for a real pet.
+  Real care tasks come from recurring schedules.
+- The pet switcher on the other tabs still shows the profile's status text ("Stable",
+  "New") beside each pet.

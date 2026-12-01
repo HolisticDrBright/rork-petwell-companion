@@ -269,6 +269,8 @@ assert.ok(sharedPet.includes("<SharedMedicalIdCard"), "a caregiver sees the Medi
 assert.ok(sharedPet.indexOf("<CareScheduleChecklist") < sharedPet.indexOf("sections?.vet_emergency_contacts ? ("),
   "the recurring-schedule checklist is its own block, not nested inside the emergency section it used to vanish with");
 
+// The home screen's first shortcut. Which shortcuts there are is pinned in tests/homeFeed.test.ts.
+const shortcuts = readFileSync(new URL("../lib/home/shortcuts.ts", import.meta.url), "utf8");
 const home = readFileSync(new URL("../app/(tabs)/index.tsx", import.meta.url), "utf8");
-assert.ok(/["'`]\/medical-id["'`]/.test(home), "Medical ID is one tap from the pet's home screen");
+assert.ok(/route: "\/medical-id"/.test(shortcuts) && home.includes("<HomeShortcuts"), "Medical ID is one tap from the pet's home screen");
 console.log("PASS telemetry stays off the shared card, export covers the card, and the entry point is on the home screen");

@@ -22,6 +22,7 @@ import { AttachedPhoto } from "@/components/AttachedPhoto";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { PetSwitcher } from "@/components/PetSwitcher";
 import { HealthScoreChip, PatternsPreview } from "@/components/longevitySurfaces";
+import { WeeklyDigestCard } from "@/components/WeeklyDigestCard";
 import { Card, EmptyState, LoadFailed } from "@/components/ui";
 import Colors, { Fonts, Radius, Space, cardShadow } from "@/constants/colors";
 import { TODAY_ISO } from "@/constants/mockData";
@@ -227,6 +228,12 @@ export default function TimelineScreen() {
           />
         </View>
       ) : null}
+
+      {/* Your week: honest counts of what was logged. It sat on the home screen
+          until that became the pet's status and nothing else. */}
+      <View style={styles.longevity}>
+        <WeeklyDigestCard timeline={timeline} todayIso={todayIso} petName={selectedPet.name} />
+      </View>
 
       {/* Insight cards */}
       <ScrollView

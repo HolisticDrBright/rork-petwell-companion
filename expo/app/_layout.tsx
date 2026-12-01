@@ -53,6 +53,7 @@ function RootLayoutNav() {
       <Stack.Screen name="medical-id-share" options={{ title: "Petwell Medical ID", presentation: "card" }} />
       <Stack.Screen name="ai-assistant" options={{ title: "Pet assistant", presentation: "card" }} />
       <Stack.Screen name="reminders" options={{ title: "Reminders", presentation: "card" }} />
+      <Stack.Screen name="tools" options={{ title: "Tools", presentation: "card" }} />
       <Stack.Screen name="care-schedules" options={{ title: "Recurring schedules", presentation: "card" }} />
       <Stack.Screen name="record-import" options={{ title: "Import vet document", presentation: "card" }} />
       <Stack.Screen name="export-pet" options={{ title: "Export pet records", presentation: "card" }} />

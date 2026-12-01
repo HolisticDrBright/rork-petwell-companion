@@ -54,7 +54,7 @@ export const integrativeService = {
   },
 
   async healthScoreHistory(petId: string) {
-    const { data, error } = await supabase.from("health_scores").select("generated_at,overall")
+    const { data, error } = await supabase.from("health_scores").select("generated_at,overall,confidence")
       .eq("pet_id", petId).eq("score_model", HEALTH_SCORE_MODEL).order("generated_at", { ascending: false }).limit(30);
     if (error) throw error;
     return data.reverse();

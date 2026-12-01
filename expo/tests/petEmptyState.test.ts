@@ -145,7 +145,15 @@ for (const [screen, label] of [
 }
 ck("7 the health score refuses to score on data that didn't load", /if \(timelineFailed\) \{[\s\S]{0,700}Can't score right now/.test(file("app/health-score.tsx")));
 ck("7 patterns never reports 'no patterns' when the logs failed", /timelineFailed \?[\s\S]{0,800}No clear patterns yet/.test(file("app/patterns.tsx")));
-ck("7 Today hides the score rather than computing it from nothing", /timelineFailed \?[\s\S]{0,200}Score unavailable/.test(file("app/(tabs)/index.tsx")));
+// Today's status line is built by lib/home/statusLine, which is told when the
+// logs failed and then states that instead of a score (tests/homeFeed.test.ts
+// covers the wording). What is checked here is that the screen tells it.
+ck("7 Today hides the score rather than computing it from nothing",
+  /readScore\(score, \{ loading: timelineLoading, failed: timelineFailed \}\)/.test(file("app/(tabs)/index.tsx")) &&
+  /if \(logs\.failed\) return \{ state: "unavailable" \}/.test(file("lib/home/statusLine.ts")) &&
+  !/HealthScoreBadge|healthScore\.overall/.test(file("app/(tabs)/index.tsx")));
+ck("7 Today's feed says the record failed to load instead of calling it empty",
+  /recordFailed=\{timelineFailed\}/.test(file("app/(tabs)/index.tsx")) && /onRetryRecord=\{retryTimeline\}/.test(file("app/(tabs)/index.tsx")));
 
 // The tab shell must not spin forever when the pet list can't be fetched.
 const tabLayout = file("app/(tabs)/_layout.tsx");

@@ -163,6 +163,53 @@ test.describe("core journey", () => {
     expect(errors, `uncaught page errors:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  test("home leads with the pet, states its status from the logs, and sells nothing", async ({ page }) => {
+    // The home screen with no backend at all: the sample pets, their logs on
+    // the device, and the same four-part layout. The signed-in behaviour, with
+    // exact wording, is in e2e/production/home.production.ts.
+    const errors: string[] = [];
+    failOnPageError(page, errors);
+    await blockOffsiteRequests(page);
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem("petwell.onboarded.v1", "true");
+      } catch {
+        /* ignore */
+      }
+    });
+
+    await page.goto("/");
+    const status = page.getByTestId("home-status-line");
+    await expect(status).toBeVisible({ timeout: 30_000 });
+    const pets = page.getByTestId("pet-switcher");
+    await expect(pets).toContainText("Buddy");
+    await expect(page.locator('[data-testid^="home-shortcut-"]')).toHaveText(["Medical ID", "Scan a symptom", "Ask Petwell"]);
+    await expect(status).toContainText("Buddy’s");
+
+    // Ticking a task is counted by the line above it, at once.
+    const progress = async () => {
+      const match = /(\d+) of (\d+) care tasks done today/.exec(await status.innerText());
+      return match ? [Number(match[1]), Number(match[2])] : null;
+    };
+    const before = await progress();
+    expect(before, "the sample dog has care tasks today").not.toBeNull();
+    await page.getByTestId("home-feed").getByRole("checkbox", { checked: false }).first().click();
+    await expect.poll(progress).toEqual([before![0] + 1, before![1]]);
+
+    // The cat is one tap away, and the whole screen becomes hers.
+    await page.getByRole("button", { name: "Switch to Luna" }).click();
+    await expect(pets).toContainText("Luna");
+    await expect(pets).not.toContainText("Buddy");
+    await expect(status).toContainText("Luna’s");
+    await expect(page.getByText("From Luna’s record")).toBeVisible();
+
+    // No advertisement, upsell or announcement, for either of them.
+    const words = await page.locator("body").innerText();
+    expect(words.match(/\b(upgrade|premium|subscribe|sponsored|affiliate|free trial|discount|coming soon|trusted picks|petwell pro|telehealth)\b/i)?.[0]).toBeUndefined();
+
+    expect(errors, `uncaught page errors:\n${errors.join("\n")}`).toEqual([]);
+  });
+
   test("the Medical ID is one tap from home and says what it needs without an account", async ({ page }) => {
     // Local mode has no backend to keep a Medical ID in. The tile must still
     // open a screen that says so, and a share address with no token must read

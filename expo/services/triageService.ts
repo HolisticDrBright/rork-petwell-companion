@@ -114,6 +114,28 @@ export const triageService = {
     };
   },
 
+  /**
+   * Completed symptom checks since `sinceIso`, newest first: what each was
+   * about, how urgent it came out, and when. This is what the home screen's
+   * status line reads. A check is listed whether or not the owner added it to
+   * the timeline.
+   */
+  async recentChecks(petId: string, sinceIso: string): Promise<{ id: string; label: string | null; urgency: string; createdAt: string }[]> {
+    const { data, error } = await supabase
+      .from("triage_results")
+      .select("id, urgency, created_at, symptom_sessions(concern_label)")
+      .eq("pet_id", petId)
+      .gte("created_at", sinceIso)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const session = row.symptom_sessions as { concern_label?: string | null } | { concern_label?: string | null }[] | null;
+      const label = (Array.isArray(session) ? session[0]?.concern_label : session?.concern_label) ?? null;
+      return { id: row.id, label, urgency: row.urgency, createdAt: row.created_at };
+    });
+  },
+
   /** Persist the triage outcome ("possible causes" + urgency, never a diagnosis). */
   async saveResult(
     petId: string,

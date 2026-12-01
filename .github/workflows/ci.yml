@@ -74,6 +74,11 @@ jobs:
       - name: Pet Medical ID (card, share link, printed QR code)
         run: bun tests/medicalId.test.ts
 
+      # The home feed is a closed list of four kinds of item. This is the check
+      # that fails when a promotion, or any fifth kind, is added to it.
+      - name: Home status line and closed feed allowlist
+        run: bun tests/homeFeed.test.ts
+
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in
     # supabase/tests/ against it: row-level security, grants and the functions
