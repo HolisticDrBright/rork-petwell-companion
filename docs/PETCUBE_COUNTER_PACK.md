@@ -434,3 +434,19 @@ What this does not change:
   change to that function, which means a migration.
 - **The server's own jobs and AI functions** still reckon in UTC. None of them files
   anything under a day the owner sees.
+
+## Export failures
+
+When an export does not finish, the screen says which part failed and offers to try
+again. There are two parts, and they leave the owner in different places:
+
+| What failed | The message |
+| --- | --- |
+| The records could not be read from the server | "Couldn’t load Miso’s records from Petwell, so nothing was exported. Check your connection and try again." |
+| The records arrived and the file could not be made | "Miso’s records loaded, but the JSON file couldn’t be saved on this device. Try again." For a PDF: "… but the PDF couldn’t be created on this device." |
+
+"Export pet records" used to show the message of a form that failed to save ("Couldn’t
+save. Your entry is still here."). "Export all my data" used to put its result at the
+foot of the Settings screen, out of sight of the button; it is now directly under the
+button, with "Try again" beside a failure.
+

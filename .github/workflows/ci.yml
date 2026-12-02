@@ -81,7 +81,7 @@ jobs:
 
       # An app build can reach a phone before its database change. Getting your
       # own records out must not depend on which of the two shipped first.
-      - name: Data exports on a server that is behind the app
+      - name: Data exports on a server that is behind the app, and when they fail
         run: bun tests/dataExport.test.ts
 
       # "Today" is the day on the phone, not the UTC date. Runs the date rules

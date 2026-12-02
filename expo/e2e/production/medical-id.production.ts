@@ -669,12 +669,37 @@ for (const species of ["cat", "dog"] as const) {
     let downloads = 0;
     page.on("download", () => { downloads++; });
     await page.getByText("Export all my data", { exact: true }).click();
-    await expect(page.getByText("Couldn't export right now — please try again.")).toBeVisible();
+    // It says which part failed, under the button that was pressed, where it can be seen.
+    const accountAlert = page.getByRole("alert").filter({ visible: true });
+    await expect(accountAlert).toHaveText("Couldn’t load your data from Petwell, so nothing was exported. Check your connection and try again.");
+    await expect(accountAlert).toBeInViewport();
+    expect(downloads).toBe(0);
+    // And it can be tried again from there, once whatever was wrong has passed.
+    state.tableRefuses = false;
+    const [retriedAll] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Try again" }).click()]);
+    expect(JSON.parse(await readFile((await retriedAll.path())!, "utf8"))).toHaveProperty("pet_medical_ids");
+    await expect(page.getByRole("alert").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText("Your data was downloaded as JSON.")).toBeVisible();
+
+    // The pet's own export says the same kind of thing. It is not a failed save, and there is no entry.
+    state.tableRefuses = true;
     await page.goto("/export-pet");
     await page.getByRole("button", { name: "Export JSON" }).click();
-    // The screen's one failure message, which is worded for a save.
-    await expect(page.getByRole("alert").filter({ visible: true })).toContainText("Couldn’t save.");
-    expect(downloads).toBe(0);
+    const petAlert = page.getByRole("alert").filter({ visible: true });
+    await expect(petAlert).toHaveText(`Couldn’t load ${pet.name}’s records from Petwell, so nothing was exported. Check your connection and try again.`);
+    await expect(page.getByText(/Couldn’t save|Your entry is still here/)).toHaveCount(0);
+    expect(downloads).toBe(1);
+    state.tableRefuses = false;
+    const [retriedPet] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Try again" }).click()]);
+    const again = JSON.parse(await readFile((await retriedPet.path())!, "utf8")) as { records: Record<string, unknown> };
+    expect(again.records.pet).toEqual(expect.objectContaining({ id: PET_ID }));
+    await expect(petAlert).toHaveCount(0);
+
+    // The other way an export can fail: the records arrive and the file cannot be made.
+    await page.evaluate(() => { URL.createObjectURL = () => { throw new Error("blocked"); }; });
+    await page.getByRole("button", { name: "Export JSON" }).click();
+    await expect(petAlert).toHaveText(`${pet.name}’s records loaded, but the JSON file couldn’t be saved on this device. Try again.`);
+    expect(downloads).toBe(2);
     expect(errors).toEqual([]);
   });
 

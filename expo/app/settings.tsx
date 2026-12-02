@@ -30,6 +30,7 @@ import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { clearDeletedSession, isCurrentUserAdmin } from "@/lib/backend";
 import { config } from "@/lib/config";
+import { exportFailureMessage, type ExportStage } from "@/lib/dataExport";
 import { shouldShowDemoData } from "@/lib/dataMode";
 import { AI_DATA_NOTICE, DEFAULT_AI_PREFS, getAiPreferences, setAiPreferences, type AiPreferences } from "@/lib/ai/config";
 import { exportJson } from "@/lib/report/export";
@@ -64,6 +65,9 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [busy, setBusy] = useState<boolean>(false);
+  // What "Export all my data" last did. It is shown under that button, because
+  // the screen is long and the foot of it is out of sight from there.
+  const [exportNote, setExportNote] = useState<{ kind: "working" | "done" | "failed"; text: string } | null>(null);
   const [confirm, setConfirm] = useState<"images" | "account" | "aiHistory" | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [aiPrefs, setAiPrefs] = useState<AiPreferences>(DEFAULT_AI_PREFS);
@@ -184,21 +188,28 @@ export default function SettingsScreen() {
     [busy, mode]
   );
 
+  const exporting = useRef(false);
   const onExportAll = useCallback(async () => {
-    setBusy(true);
+    if (exporting.current) return;
+    exporting.current = true;
     setStatus(null);
+    setExportNote({ kind: "working", text: "Preparing your data…" });
+    // Two things can go wrong, and they are told apart: the data never
+    // arrived, or it arrived and the file could not be made.
+    let stage: ExportStage = "read";
     try {
       const payload =
         mode === "remote"
           ? await privacyService.exportAll()
           : { app: "Petwell", exportedAt: new Date().toISOString(), data: deviceData };
+      stage = "file";
       const method = await exportJson(payload, "petwell-data-export.json");
-      if (method === "none") throw new Error("Export failed.");
-      setStatus(method === "download" ? "Your data was downloaded as JSON." : "Choose where to save the JSON export in the share sheet.");
+      if (method === "none") throw new Error("The export file could not be made.");
+      setExportNote({ kind: "done", text: method === "download" ? "Your data was downloaded as JSON." : "Choose where to save the JSON export in the share sheet." });
     } catch {
-      setStatus("Couldn't export right now — please try again.");
+      setExportNote({ kind: "failed", text: exportFailureMessage("your data", stage) });
     } finally {
-      setBusy(false);
+      exporting.current = false;
     }
   }, [mode, deviceData]);
 
@@ -418,6 +429,22 @@ export default function SettingsScreen() {
         <Text style={styles.groupTitle}>Your data</Text>
         <Card style={{ gap: 0 }}>
           <ActionRow icon={Download} label="Export all my data" onPress={onExportAll} />
+          {exportNote ? (
+            <View style={styles.exportNote}>
+              <Text
+                accessibilityRole={exportNote.kind === "failed" ? "alert" : undefined}
+                accessibilityLiveRegion={exportNote.kind === "failed" ? undefined : "polite"}
+                style={[styles.exportNoteText, exportNote.kind === "failed" && { color: Colors.red600 }]}
+              >
+                {exportNote.text}
+              </Text>
+              {exportNote.kind === "failed" ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onExportAll} hitSlop={8}>
+                  <Text style={styles.exportRetry}>Try again</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.divider} />
           <ActionRow icon={Download} label="Export this pet’s records" onPress={() => router.push("/export-pet")} />
           <View style={styles.divider} />
@@ -609,6 +636,10 @@ const styles = StyleSheet.create({
   inlineConfirm: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 14, gap: 10 },
   inlineConfirmText: { ...Fonts.small, color: Colors.ink, flex: 1, fontWeight: "600" },
   inlineCancel: { ...Fonts.small, color: Colors.inkSoft, fontWeight: "700" },
+  // Indented to sit under the row's label: the icon's width and the gap after it.
+  exportNote: { marginLeft: 19 + Space.sm, paddingBottom: 14, gap: Space.xs, alignItems: "flex-start" },
+  exportNoteText: { ...Fonts.small, color: Colors.teal700, lineHeight: 18 },
+  exportRetry: { ...Fonts.small, color: Colors.teal800, fontWeight: "700" },
   inlineDelete: { ...Fonts.small, color: Colors.red600, fontWeight: "800" },
   busy: { alignItems: "center", marginTop: Space.lg },
   status: { ...Fonts.small, color: Colors.teal700, textAlign: "center", marginTop: Space.md, lineHeight: 18 },

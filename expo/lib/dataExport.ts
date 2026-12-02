@@ -81,3 +81,17 @@ export async function collectOwnedRows<T extends string>(tables: readonly T[], r
   }
   return out;
 }
+
+/** Where an export stopped: getting the records from the server, or making the file on the device. */
+export type ExportStage = "read" | "file";
+
+/**
+ * What to tell someone whose export did not finish: which part failed, what
+ * that leaves them with, and that it can be tried again. `what` names the
+ * records, as in "Miso’s records" or "your data".
+ */
+export function exportFailureMessage(what: string, stage: ExportStage, file: "JSON file" | "PDF" = "JSON file"): string {
+  if (stage === "read") return `Couldn’t load ${what} from Petwell, so nothing was exported. Check your connection and try again.`;
+  const subject = what.charAt(0).toUpperCase() + what.slice(1);
+  return `${subject} loaded, but the ${file} couldn’t be ${file === "PDF" ? "created" : "saved"} on this device. Try again.`;
+}

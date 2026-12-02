@@ -14,6 +14,10 @@
  *     says in the file which tables those were;
  *   - a table that answers and then stops answering is a failure, not a gap.
  *
+ * And when an export does fail, the person is told which part failed, what
+ * that leaves them with, and that they can try again. It is not described as
+ * a failed save.
+ *
  * supabase/tests/export-tables.sql holds the other half: with every migration
  * applied, every table on the export's list exists. So the only server that
  * lacks one is a server that is behind.
@@ -24,7 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { URL } from "node:url";
 
-import { collectOwnedRows, isNotOnServer, type PageReader } from "../lib/dataExport";
+import { collectOwnedRows, exportFailureMessage, isNotOnServer, type PageReader } from "../lib/dataExport";
 import { OWNED_TABLES } from "../services/ownedTables";
 
 // ── What counts as "the server does not have this" ──────────────────────────
@@ -136,3 +140,40 @@ assert.ok(/if \(shareLink\.error && !isNotOnServer\(shareLink\.error\)\) throw s
 assert.ok(/const \{ data, error \} = await supabase\.rpc\("export_pet_data"[^\n]*\n\s*if \(error\) throw error;/.test(petExport),
   "the pet's own records are not optional: without them there is no export");
 console.log("PASS both exports treat a server without the Medical ID as holding none, and nothing else as that");
+
+// ── When an export does fail ────────────────────────────────────────────────
+// Two things can go wrong, and they leave the person in different places: the
+// records never arrived, or they arrived and the file could not be made.
+assert.equal(exportFailureMessage("Miso’s records", "read"),
+  "Couldn’t load Miso’s records from Petwell, so nothing was exported. Check your connection and try again.");
+assert.equal(exportFailureMessage("Miso’s records", "file"),
+  "Miso’s records loaded, but the JSON file couldn’t be saved on this device. Try again.");
+assert.equal(exportFailureMessage("Miso’s records", "file", "PDF"),
+  "Miso’s records loaded, but the PDF couldn’t be created on this device. Try again.");
+assert.equal(exportFailureMessage("your data", "read"),
+  "Couldn’t load your data from Petwell, so nothing was exported. Check your connection and try again.");
+assert.equal(exportFailureMessage("your data", "file"),
+  "Your data loaded, but the JSON file couldn’t be saved on this device. Try again.");
+for (const stage of ["read", "file"] as const) for (const file of ["JSON file", "PDF"] as const) {
+  const message = exportFailureMessage("Scout’s records", stage, file);
+  assert.ok(/try again\.$/i.test(message), `ends by saying it can be tried again: ${message}`);
+  assert.ok(!/couldn’t save\b|your entry|still here/i.test(message), `an export is not a save, and there is no entry: ${message}`);
+  assert.ok(!/[!?]/.test(message), message);
+}
+
+// The pet export screen had borrowed the message of a form that failed to save.
+const exportPet = read("../app/export-pet.tsx");
+assert.ok(!/useSaveAction|SaveStatus/.test(exportPet), "the pet export no longer reports itself as a failed save");
+assert.ok(/exportFailureMessage\(/.test(exportPet), "it says which part of the export failed");
+assert.ok(/label="Try again"/.test(exportPet) && /accessibilityRole="alert"/.test(exportPet), "and offers to try again, in a message a screen reader announces");
+
+// In Settings the result was drawn at the foot of a long screen, out of sight of the button.
+const settings = read("../app/settings.tsx");
+assert.ok(/exportFailureMessage\("your data"/.test(settings), "'Export all my data' says which part failed");
+const rowAt = settings.indexOf('label="Export all my data"');
+const noteAt = settings.indexOf("{exportNote ?");
+const nextRowAt = settings.indexOf('label="Export this pet’s records"');
+assert.ok(rowAt > 0 && noteAt > rowAt && noteAt < nextRowAt, "and says it directly under the button that was pressed");
+assert.ok(!/Couldn't export right now/.test(settings), "the old message, which named nothing, is gone");
+console.log("PASS a failed export says which part failed and offers to try again, beside the button that started it");
+
