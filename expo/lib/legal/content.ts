@@ -39,6 +39,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         "Your account: Petwell requires an account, so we collect your email address and a password. The password is handled by our sign-in provider and is never visible to us in readable form.",
         "Your pet's records: pet profiles (name, species, breed, age, weight, conditions, allergies, and an optional photo), the logs you add (food, stool, skin, weight, activity, medications, symptoms), triage answers, reminders, and the photos, documents, and notes you choose to attach or scan. You decide what to enter.",
         "Medical ID: if you fill in a pet's Medical ID, we store what you add to it: blood type, microchip number, the name, phone number, and address of your vet and emergency vet, a short note, and the names and phone numbers of up to four people to call. The conditions, allergies, medications, and vaccines shown on the card are read from the records you already keep in Petwell. If you list another person as a contact, make sure they are happy to have their number on the card.",
+        "Creator code: if a creator or a rescue sent you to Petwell and you enter their code, we store which code your account holds and when you entered it. Entering one is optional, and a code cannot be changed once it has been entered.",
       ],
     },
     {
@@ -46,7 +47,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       paragraphs: [
         "Diagnostics: when the app crashes or hits an error, it sends a crash and performance report (for example the error, the app version, and the device model and operating system) to our error-monitoring provider. These reports are configured not to include your email, account ID, pet records, or AI content.",
         "Service logs: like any online service, our backend records routine technical logs (such as IP address and the time of a request) to keep the service secure and working.",
-        "Purchases: if you have ever bought Petwell Pro, the App Store or Google Play and our subscription provider tell the app whether that purchase is still active. We never see your card or payment details.",
+        "Purchases: if you have ever bought Petwell Pro, the App Store or Google Play and our subscription provider tell the app whether that purchase is still active. Our subscription provider also sends our server a record of each Petwell Pro payment and refund: the date, the amount, the plan, the store, and the store's transaction number. We keep these as our financial records, filed under a one-way code made from your account ID, not under your email address or the ID itself. We never see your card or payment details.",
         "We do not use advertising identifiers, and we do not track you across other companies' apps or websites.",
       ],
     },
@@ -55,12 +56,13 @@ export const PRIVACY_POLICY: LegalDoc = {
       paragraphs: [
         "To provide the app's features: triage guidance, food reviews, the health score, patterns to watch, integrative support plans, programs, reminders, and vet-ready reports. Insights are generated from your own logs to help you and your veterinarian — never to diagnose.",
         "We use your email address to sign you in and to send account emails such as the confirmation link and the password-reset link.",
+        "If your account holds a creator code, we use our records of your Petwell Pro payments to work out the share of them that we pay to that creator or rescue. We tell them totals only: how many subscribers used their code and what they are owed. We do not tell them who you are.",
       ],
     },
     {
       title: "Who helps us run Petwell",
       paragraphs: [
-        "We use a small number of service providers that process data on our behalf: Supabase (database, file storage, sign-in, and server functions), Resend (delivery of account emails), Sentry (crash and performance diagnostics), RevenueCat together with Apple and Google (purchase status), and OpenAI (only if you turn on AI features — see below).",
+        "We use a small number of service providers that process data on our behalf: Supabase (database, file storage, sign-in, and server functions), Resend (delivery of account emails), Sentry (crash and performance diagnostics), RevenueCat together with Apple and Google (purchase status and payment records; a creator code you enter is also attached to your purchase record there), and OpenAI (only if you turn on AI features — see below).",
         "When you look up a product by barcode, the barcode is sent to Open Pet Food Facts, a public product database, to identify it. Your account and your pet's records are not sent with it.",
         "If you invite someone to a pet's Care Circle, that person can see the records you share for that pet until you remove them. Unless you turn it off for that person, this includes the pet's Medical ID and the contact numbers on it.",
         "If your version offers share links and you create one, anyone with that link can read what it shows without a Petwell account. A vet-visit link shows a copy of the summary at the time you made it and expires after 30 days. A Medical ID link shows the current card and its contact details until you turn the link off. You can revoke either kind of link in the app.",
@@ -97,9 +99,9 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       title: "Keeping and deleting your data",
       paragraphs: [
-        "We keep your account and your pet's records until you delete them or delete your account. To delete your account, open Settings → Delete account & data in the app and confirm. This permanently removes your account, pets, logs, scans, photos, documents, reports, reminders, Medical IDs, and AI history from our backend, and any share links you created stop working.",
+        "We keep your account and your pet's records until you delete them or delete your account. To delete your account, open Settings → Delete account & data in the app and confirm. This permanently removes your account, pets, logs, scans, photos, documents, reports, reminders, Medical IDs, AI history, and your creator-code attribution from our backend, and any share links you created stop working.",
         `If you cannot access the app, email ${SUPPORT_EMAIL} from the address on the account with the subject "Delete my account". We will verify your request and confirm when deletion is complete.`,
-        "Routine backups, service logs, and crash reports may remain until they expire under the service providers' retention schedules. Contact us for details about retention or a specific deletion request. Deleting your account does not cancel a subscription bought through Apple or Google. Cancel it in your store account settings.",
+        "Routine backups, service logs, and crash reports may remain until they expire under the service providers' retention schedules. Petwell keeps purchase and refund records for accounting. They contain a pseudonymous identifier, without your email address or account ID. Contact us for details about retention or a specific deletion request. Deleting your account does not cancel a subscription bought through Apple or Google. Cancel it in your store account settings.",
       ],
     },
     {
@@ -167,6 +169,7 @@ export const TERMS_OF_USE: LegalDoc = {
       paragraphs: [
         "New purchases of Petwell Pro are currently paused. The current app features, including data export, do not require a subscription.",
         "If you already hold a Petwell Pro purchase made through the App Store or Google Play, it keeps working. Payment and renewal are handled by your store account: a subscription renews automatically unless cancelled at least 24 hours before the end of the period, and you can manage or cancel it in your store account settings. You can restore a previous purchase from Settings in the app. If paid plans return, the price and terms will be shown in the app before you buy.",
+        "Creator codes: if you enter the code of a creator or a rescue, Petwell pays them a share of what it receives from your Petwell Pro payments. Petwell pays this from its own revenue. It does not change the price you pay, and it gives you no discount. A creator code cannot be changed once it has been entered.",
       ],
     },
     {
