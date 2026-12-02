@@ -126,6 +126,20 @@ export async function shareReport(text: string, subject: string): Promise<Export
   }
 }
 
+/** Download (web) or share (native) a table as a .csv file that a spreadsheet opens. */
+export async function exportCsv(csv: string, filename: string): Promise<ExportMethod> {
+  if (isWeb) return downloadBlob(csv, filename, "text/csv") ? "download" : "none";
+  try {
+    const safeFilename = filename.replace(/[^a-z0-9._-]/gi, "-");
+    const file = new File(Paths.cache, `${Date.now()}-${safeFilename}`);
+    file.create();
+    file.write(csv);
+    return await shareExportFile(file, "text/csv", "public.comma-separated-values-text");
+  } catch {
+    return "none";
+  }
+}
+
 /** Download/share a structured data export (the "export all data" action). */
 export async function exportJson(obj: unknown, filename: string): Promise<ExportMethod> {
   const json = JSON.stringify(obj, null, 2);

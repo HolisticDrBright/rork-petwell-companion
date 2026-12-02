@@ -365,8 +365,8 @@ export const [PetProvider, usePets] = createContextHook(() => {
   }, [queryClient]);
 
   const signUp = useCallback(
-    async (email: string, password: string, emailRedirectTo?: string): Promise<AuthResult> => {
-      const res = await signUpWithEmail(email, password, emailRedirectTo);
+    async (email: string, password: string, emailRedirectTo?: string, creatorCode?: string | null): Promise<AuthResult> => {
+      const res = await signUpWithEmail(email, password, emailRedirectTo, creatorCode);
       if (res.ok) await refreshAfterAuth();
       return res;
     },

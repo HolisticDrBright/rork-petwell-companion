@@ -5,6 +5,7 @@ import { Check, LogOut, Mail, ShieldCheck } from "lucide-react-native";
 import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { CreatorCodeField, useCreatorCodeEntry } from "@/components/CreatorCode";
 import { FormScrollView } from "@/components/FormScrollView";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
@@ -25,6 +26,9 @@ export default function AccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
+  // Optional, and only on "Create account": the code of the creator or rescue who sent this person.
+  const creatorCode = useCreatorCodeEntry();
+  const confirmCreatorCode = creatorCode.confirm;
 
   const emailValid = EMAIL_RE.test(email.trim());
   const passwordValid = mode === "reset" || password.length >= (mode === "signup" ? 8 : 6);
@@ -50,7 +54,14 @@ export default function AccountScreen() {
         setInfo("If this email has an account, you will receive a reset link. Open it on this device.");
         return;
       }
-      const res = mode === "signup" ? await signUp(email, password, Linking.createURL("account")) : await signIn(email, password);
+      let referredBy: string | null = null;
+      if (mode === "signup") {
+        // A mistyped code is caught here, before the account exists. The box says what is wrong.
+        const checked = await confirmCreatorCode();
+        if (!checked.proceed) return;
+        referredBy = checked.code;
+      }
+      const res = mode === "signup" ? await signUp(email, password, Linking.createURL("account"), referredBy) : await signIn(email, password);
       if (res.needsConfirmation) setConfirmationEmail(email.trim().toLowerCase());
       if (!res.ok) { setError(res.error ?? "Something went wrong."); return; }
       if (res.needsConfirmation) {
@@ -62,7 +73,7 @@ export default function AccountScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Account services are unavailable. Please try again.");
     } finally { setBusy(false); }
-  }, [canSubmit, mode, email, password, signUp, signIn, router]);
+  }, [canSubmit, mode, email, password, signUp, signIn, router, confirmCreatorCode]);
 
   const resendConfirmation = async () => {
     if (!showConfirmation || !emailValid || busy) return;
@@ -215,6 +226,7 @@ export default function AccountScreen() {
                 returnKeyType="go"
               />
             </View> : null}
+            {mode === "signup" ? <CreatorCodeField entry={creatorCode} editable={!busy} /> : null}
 
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
             {showConfirmation ? (

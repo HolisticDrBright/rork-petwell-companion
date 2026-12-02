@@ -519,6 +519,8 @@ export default function SettingsScreen() {
           <Text style={styles.groupTitle}>Admin</Text>
           <Card style={{ gap: 0 }}>
             <ActionRow icon={Database} label="Data quality & review queue" onPress={() => router.push("/admin")} />
+            <View style={styles.divider} />
+            <ActionRow icon={Users} label="Creator codes & payouts" onPress={() => router.push("/admin-creators")} />
           </Card>
         </View>
       ) : null}

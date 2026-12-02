@@ -62,6 +62,13 @@ in Supabase/back-end secrets only (see `docs/SECURITY.md`).
    maps packages to display rows.
 6. Set the three EAS env vars above for the `production` (and `preview`) environment.
 
+## Payment webhook (creator payouts)
+
+RevenueCat can also tell Petwell's server about each payment and refund, which is what
+creator payouts are worked out from. That is a separate, server-side setup with its own
+secret: see [`CREATOR_CODES.md`](CREATOR_CODES.md). It is not needed for Pro itself to
+work, and nothing in the app waits on it.
+
 ## Product / offering expectations
 
 - The in-app paywall (`app/premium.tsx`) renders whatever packages the current

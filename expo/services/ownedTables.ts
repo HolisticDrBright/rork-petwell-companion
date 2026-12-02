@@ -10,6 +10,11 @@
  * a Medical ID share link and nothing the user wrote. An export file gets
  * emailed and uploaded; a working link to the pet's emergency card should not
  * travel inside it.
+ *
+ * Also absent: creator_partners and subscription_payments. The first is
+ * Petwell's list of creators and their terms. The second is the payment ledger,
+ * which holds no account id and which no app user can read. Which creator code
+ * the account itself holds is the user's, and is exported (creator_attributions).
  */
 export const OWNED_TABLES = [
   "pet_profiles",
@@ -52,4 +57,6 @@ export const OWNED_TABLES = [
   // Telehealth (0031): the user's own requests; the practitioner directory is
   // world-readable reference data and stays out.
   "telehealth_requests",
+  // Which creator code the account holds, if it entered one.
+  "creator_attributions",
 ] as const;

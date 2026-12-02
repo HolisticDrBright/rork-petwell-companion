@@ -12,6 +12,7 @@ import type {
 } from "@/lib/purchases/types";
 import { supabase } from "@/lib/supabase";
 import { usePets } from "@/providers/PetProvider";
+import { creatorCodeService } from "@/services/creatorCodeService";
 import { subscriptionService } from "@/services/subscriptionService";
 
 interface SubscriptionContextValue {
@@ -68,6 +69,26 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       setCustomerInfo(snap.customerInfo);
       setOfferings(offs);
       setReady(true);
+
+      // The saved session is read from storage after the first draw, so the lines
+      // above can run before the app knows who is signed in. Wait for it here,
+      // after `ready`, because renewing a session can take a network round trip.
+      // Someone who is signed in must be the purchase account before anything is
+      // bought, or the purchase is filed under an anonymous one that no account
+      // can be found from.
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      const user = data.session?.user ?? null;
+      const anon = user ? (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email : true;
+      if (user && !anon && user.id !== auth.userId) {
+        await subscriptionService.identify(user.id, false);
+        const now = await subscriptionService.getSnapshot();
+        if (!active) return;
+        setIsPro(now.isPro);
+        setCustomerInfo(now.customerInfo);
+      }
+      // With the purchase account settled: redeem a creator code typed at sign-up,
+      // and attach the account's code to that purchase account. Never rejects.
+      void creatorCodeService.sync();
     })();
 
     return () => {
@@ -92,7 +113,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const anon = (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email;
       subscriptionService
         .identify(user.id, anon)
-        .then(() => subscriptionService.getSnapshot())
+        .then(() => {
+          void creatorCodeService.sync();
+          return subscriptionService.getSnapshot();
+        })
         .then((snap) => {
           setIsPro(snap.isPro);
           setCustomerInfo(snap.customerInfo);

@@ -36,4 +36,5 @@ export const subscriptionService: SubscriptionService = {
   addListener() {
     return () => {};
   },
+  async setCreatorCode() {},
 };
