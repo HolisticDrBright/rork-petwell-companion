@@ -36,6 +36,10 @@ launch fixes' own (`20261119231508`, `20261119233700`, `20261120003500`).
 | `20261120023900_atomic_vet_document_attachment` | Upgrade pack | Not traced for this document |
 | `20261130150000_pet_medical_id` | This pack, slice 1 | The Medical ID screen says "Couldn’t load the Medical ID". It is the first shortcut on Home |
 
+Where this stood on 2 December 2026, as the owner reported it: the seven upgrade-pack
+migrations are live on the production database, and the Medical ID migration is the
+only one still to apply. This document's author could not look at that database.
+
 The "Without it" column for the upgrade pack is read from this pack's own screens and
 from the migration's contents. It is not a test of the upgrade pack on an older
 database, which this pack did not run.
@@ -83,6 +87,14 @@ not work, and nothing older breaks because of the Medical ID:
   screen says it could not load, and a sitter's view falls back to the conditions and
   allergies list it showed before. Both exports keep working: see "The database first"
   above.
+- After applying it, paste `supabase/verify/medical-id.sql` into that project's SQL
+  editor. It reads the catalog and changes nothing. Every one of its 15 rows should say
+  `ok = true`: the two tables and their row-level security, that the table of link
+  tokens is closed to every API role, the six functions, and that someone who is not
+  signed in can run only the one that opens a shared card. CI runs the same file
+  against a migrated database, and against deliberately broken ones, on every push.
+  If the app still says "Couldn’t load the Medical ID" straight afterwards, the API has
+  not picked the change up yet: run `notify pgrst, 'reload schema';` once.
 - Share links use the web viewer that vet-visit links use. The host that serves
   `/vet-visit-share` must also serve `/medical-id-share` with the same fallback to the
   web app. `EXPO_PUBLIC_PETWELL_SHARE_WEB_URL` is unchanged. A build without it still
