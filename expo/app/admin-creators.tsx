@@ -139,7 +139,9 @@ export default function AdminCreatorsScreen() {
               {state === "ready" && settlesOn ? (
                 <Text style={styles.sub}>
                   {settled
-                    ? `Closed on ${longDate(settlesOn)}. These amounts are final.`
+                    ? totals.unpricedPayments > 0
+                      ? `Closed on ${longDate(settlesOn)}. These amounts are final, apart from payments with no proceeds on file.`
+                      : `Closed on ${longDate(settlesOn)}. These amounts are final.`
                     : `Still open. Amounts for this quarter can change until ${longDate(settlesOn)}: a payment is held before it is payable, and a refund in that time comes off this quarter.`}
                 </Text>
               ) : null}
