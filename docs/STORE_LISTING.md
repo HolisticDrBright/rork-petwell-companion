@@ -357,6 +357,58 @@ that, declare the three rows as shared.
 a share link exposes. That text needs the same owner approval as the rest of the policy
 before the page is published.
 
+### 5d. When a build includes creator codes
+
+**Not in the build named at the top of this file.** Creator codes
+([`CREATOR_CODES.md`](CREATOR_CODES.md)) add two things the tables above do not cover:
+the code an account entered, and a record on Petwell's server of each Petwell Pro
+payment and refund. Before a build that contains them is submitted, make the changes
+below in both forms, in the same release.
+
+**Apple — change in the table in 5a**
+
+| Apple data category | Collect | Linked | Purposes | What it is |
+| --- | --- | --- | --- | --- |
+| Purchases → **Purchase History** | Yes *(if configured)* | Yes | App Functionality, **Other Purposes** | As before, plus the date, amount, plan, store and transaction number of each payment and refund, kept to work out what a creator is owed |
+| Other Data → **Other Data Types** | Yes | Yes | **Other Purposes** | Which creator code the account entered, and when. Optional |
+
+The payment records are filed under a one-way hash of the account ID, not the ID. A hash
+of an identifier still counts as linked, so **Linked stays Yes**. **Tracking stays No:**
+nothing is combined with another company's data and nothing goes to an advertiser. The
+creator is told totals, never who subscribed.
+
+"Other Purposes" is my reading of Apple's list, where paying a referral share fits none
+of the named purposes. It is written from memory of that list, not from the form read
+while writing this. Read the definitions when filing. If a named purpose fits better on
+the day, use it.
+
+**Privacy manifest.** Add an entry for `NSPrivacyCollectedDataTypeOtherDataTypes`
+(linked, not tracking, purpose `NSPrivacyCollectedDataTypePurposeOther`) and add
+`NSPrivacyCollectedDataTypePurposeOther` to the purposes of the existing
+`NSPrivacyCollectedDataTypePurchaseHistory` entry, in
+`ios.privacyManifests.NSPrivacyCollectedDataTypes` in `expo/app.json`. Check both
+constant names against Apple's current list before committing them; they are from
+memory.
+
+**Google Play — change in the table in 5b**
+
+| Data type | Collected | Shared | Required or optional | Purpose |
+| --- | --- | --- | --- | --- |
+| Financial info → **Purchase history** | Yes *(if configured)* | No | Optional | App functionality, **Account management** |
+| App activity → **Other actions** | Yes | No | Optional | **Account management** — the creator code the account entered |
+
+The category for the code is my best fit, from memory of the form. Read its options
+when filing.
+
+**Shared stays No.** RevenueCat, where the code is also attached to the purchase
+record, processes it on Petwell's behalf. The creator receives totals only. If a
+creator is ever sent anything about an individual subscriber, that changes this answer.
+
+**The policy says it, pending approval.** The in-app Privacy Policy and Terms and the
+staged `web-legal/` pages describe the code, the payment records, that those records
+are kept after an account is deleted, and what a creator is told. That text needs owner
+approval before a build carrying it ships or the pages are published.
+
 ---
 
 ## 6. URLs & contact

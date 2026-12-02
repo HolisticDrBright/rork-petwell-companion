@@ -40,6 +40,11 @@ The "Without it" column for the upgrade pack is read from this pack's own screen
 from the migration's contents. It is not a test of the upgrade pack on an older
 database, which this pack did not run.
 
+A ninth migration on this branch, `20261202180000_creator_codes`, is not part of this
+pack. It belongs to creator codes and payouts, which
+[`CREATOR_CODES.md`](CREATOR_CODES.md) covers along with its own release check. A build
+that arrives before it shows no creator code box and is otherwise unaffected.
+
 To see which of the eight a database has, run this in its SQL editor. It reads the
 schema and changes nothing:
 

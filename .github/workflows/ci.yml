@@ -84,6 +84,11 @@ jobs:
       - name: Data exports on a server that is behind the app
         run: bun tests/dataExport.test.ts
 
+      # A creator is paid from what these two decide: which code an account
+      # holds, and which payments are recorded and credited to whom.
+      - name: Creator codes (the code box, the first code stays, the statement) and the payment webhook
+        run: bun tests/creatorCode.test.ts && bun ../supabase/tests/revenuecat-webhook.test.ts
+
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in
     # supabase/tests/ against it: row-level security, grants and the functions
@@ -130,7 +135,7 @@ jobs:
       - name: Build production authentication test app
         run: bun run e2e:build:production
 
-      - name: Production sign-in, recovery, save retries, and Medical ID
+      - name: Production sign-in, recovery, save retries, Medical ID, and creator codes
         run: bunx playwright test --config playwright.production.config.ts
 
       - name: Upload failure traces

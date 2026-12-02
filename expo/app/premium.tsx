@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, Text } from "react-native";
+import { CreatorCodeCard } from "@/components/CreatorCode";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Space } from "@/constants/colors";
 import { useSubscription } from "@/providers/SubscriptionProvider";
@@ -33,5 +34,6 @@ export default function PremiumScreen() {
       </> : <Text style={Fonts.bodySoft}>To restore purchases or manage a subscription, use the app on the device where you subscribed, or your store account settings.</Text>}
       {status ? <Text accessibilityRole="alert" style={Fonts.small}>{status}</Text> : null}
     </Card>
+    <CreatorCodeCard />
   </ScrollView>;
 }

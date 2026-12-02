@@ -54,6 +54,7 @@ export type Database = {
       care_schedules: ReleaseTable<CareScheduleRow>;
       care_schedule_occurrences: ReleaseTable<{ id: string; schedule_id: string; scheduled_at: string }>;
       care_schedule_completions: ReleaseTable<{ id: string; occurrence_id: string; completed_by: string | null; completed_at: string }>;
+      creator_attributions: ReleaseTable<{ id: string; user_id: string; partner_id: string; code: string; attributed_at: string }>;
       pet_medical_ids: ReleaseTable<{
         id: string; pet_id: string; blood_type: string | null; microchip_number: string | null; primary_vet: Json;
         emergency_vet: Json; owner_contacts: Json; notes: string | null; updated_at: string;
@@ -3799,6 +3800,21 @@ export type Database = {
       share_pet_medical_id: { Args: { p_pet_id: string }; Returns: Json };
       revoke_pet_medical_id_link: { Args: { p_pet_id: string }; Returns: undefined };
       get_shared_pet_medical_id: { Args: { p_token: string }; Returns: Json };
+      check_creator_code: { Args: { p_code: string }; Returns: Json };
+      redeem_creator_code: { Args: { p_code: string }; Returns: Json };
+      my_creator_code: { Args: Record<string, never>; Returns: Json };
+      admin_creator_payouts: {
+        Args: { p_quarter_start: string; p_as_of?: string };
+        Returns: {
+          code: string; name: string; share_percent: number; term_months: number; hold_days: number; active: boolean;
+          subscribers: number; payments_usd: number; refunds_usd: number; settled_proceeds_usd: number; held_proceeds_usd: number;
+          payable_usd: number; held_usd: number; unpriced_payments: number;
+        }[];
+      };
+      admin_creator_partners: {
+        Args: Record<string, never>;
+        Returns: { code: string; name: string; share_percent: number; term_months: number; hold_days: number; active: boolean; subscribers: number; created_at: string }[];
+      };
       review_record_ingestion: { Args: { p_id: string; p_fields: Json; p_accept: boolean }; Returns: string | null };
       save_care_schedule: { Args: { p_pet_id: string; p_fields: Json; p_previous?: string }; Returns: string };
       list_care_schedule_occurrences: {

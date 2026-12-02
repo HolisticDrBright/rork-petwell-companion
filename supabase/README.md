@@ -62,6 +62,12 @@ Applied in order (`supabase/migrations/`):
 | `0030_standard_process_line_seed.sql` | full Standard Process pet line in the marketplace (owner holds a practitioner account) |
 | `0031_telehealth.sql` | telehealth: `vet_practitioners` directory + owner-scoped `telehealth_requests` (waitlist + appointments); coming-soon until a practitioner row is activated |
 
+Later migrations are timestamped rather than numbered. Each is described in the
+document for the work it belongs to: `docs/COMPETITIVE_UPGRADES.md`,
+`docs/PETCUBE_COUNTER_PACK.md` (Medical ID) and `docs/CREATOR_CODES.md`
+(`20261202180000_creator_codes.sql`: creators, which account holds which code, and the
+payment ledger the `revenuecat-webhook` function writes).
+
 ## Data operations (not migrations)
 
 Reference/catalog data lands through the **`bulk-import` edge function**

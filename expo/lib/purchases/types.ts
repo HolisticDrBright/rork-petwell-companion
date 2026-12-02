@@ -57,4 +57,11 @@ export interface SubscriptionService {
   presentCustomerCenter(): Promise<void>;
   /** Subscribe to live entitlement updates. Returns an unsubscribe fn. */
   addListener(cb: (snap: SubscriptionSnapshot) => void): () => void;
+  /**
+   * Attach the account's creator code to its purchase account, where every
+   * payment the store reports carries it. The database is the record of who
+   * holds which code; this copy is what the payment webhook falls back on when
+   * the account itself is gone. Rejects when the store could not take it.
+   */
+  setCreatorCode(code: string): Promise<void>;
 }

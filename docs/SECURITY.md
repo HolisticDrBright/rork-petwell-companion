@@ -64,6 +64,7 @@ They are **never** `EXPO_PUBLIC_*` and **never** referenced in `expo/`.
 | `LLM_PROVIDER` | AI functions | e.g. `openai` |
 | `LLM_MODEL` | AI functions | e.g. a current model id |
 | `AI_ENABLED` + budget vars | AI functions | gate + cost ceiling (see `docs/AI_LAYER.md`) |
+| `PETWELL_REVENUECAT_WEBHOOK_SECRET` | `supabase/functions/revenuecat-webhook` | the exact `Authorization` value RevenueCat is set to send. Server only. See `docs/CREATOR_CODES.md` |
 | *(optional)* food/recall API keys | importers | server only |
 | *(optional)* email/report provider keys | report delivery | server only |
 

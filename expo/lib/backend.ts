@@ -151,9 +151,17 @@ export function getAuthInfo(): { userId: string | null; email: string | null; is
   return { userId: currentUserId, email: currentEmail, isAnonymous: currentIsAnonymous };
 }
 
-/** Whether the signed-in user has the admin flag (profiles.is_admin). Best-effort. */
+/**
+ * Whether the signed-in user has the admin flag (profiles.is_admin). Best-effort.
+ *
+ * A screen opened by its address, or reloaded in a browser, asks this before
+ * the saved session has been read. The answer then would be "no" for everyone,
+ * admins included, so the question waits for the session first.
+ */
 export async function isCurrentUserAdmin(): Promise<boolean> {
-  if (!isSupabaseConfigured || !currentUserId) return false;
+  if (!isSupabaseConfigured) return false;
+  if (!currentUserId) await initBackend();
+  if (!currentUserId) return false;
   try {
     const { data } = await supabase.from("profiles").select("is_admin").eq("id", currentUserId).maybeSingle();
     return !!data?.is_admin;
@@ -173,31 +181,37 @@ export interface AuthResult {
  * Create an account with email + password. If the device is currently using an
  * anonymous identity, the account is CONVERTED IN PLACE (same user id) so all
  * existing data carries over. Otherwise a fresh account is created.
+ *
+ * `creatorCode` is a creator code typed on the sign-up form. A new account
+ * usually has to confirm its email before it can sign in, so the code cannot
+ * be redeemed here. It is kept with the account, in its metadata, and redeemed
+ * at the first sign-in on whichever device that is (services/creatorCodeService.ts).
  */
-export async function signUpWithEmail(email: string, password: string, emailRedirectTo?: string): Promise<AuthResult> {
+export async function signUpWithEmail(email: string, password: string, emailRedirectTo?: string, creatorCode?: string | null): Promise<AuthResult> {
   if (!isSupabaseConfigured) return { ok: false, error: "Backend isn't configured on this build." };
   const e = email.trim().toLowerCase();
+  const data = creatorCode ? { creator_code: creatorCode } : undefined;
   ensureAuthListener();
   try {
     const { data: sess } = await supabase.auth.getSession();
     const current = (sess.session?.user ?? null) as SbUser | null;
 
     if (current?.is_anonymous) {
-      const { data, error } = await supabase.auth.updateUser({ email: e, password }, { emailRedirectTo });
+      const { data: updated, error } = await supabase.auth.updateUser({ email: e, password, ...(data ? { data } : {}) }, { emailRedirectTo });
       if (error) throw error;
-      const u = data.user as SbUser | null;
+      const u = updated.user as SbUser | null;
       if (u) applyUser(u);
       await ensureProfile();
       const needsConfirmation = !!u && !u.email_confirmed_at && !u.confirmed_at;
       return { ok: true, needsConfirmation };
     }
 
-    const { data, error } = await supabase.auth.signUp({ email: e, password, options: { emailRedirectTo } });
+    const { data: created, error } = await supabase.auth.signUp({ email: e, password, options: { emailRedirectTo, data } });
     if (error) throw error;
-    if (data.user && data.session) applyUser(data.user as SbUser);
+    if (created.user && created.session) applyUser(created.user as SbUser);
     await ensureProfile();
     // No session returned => the project requires email confirmation.
-    return { ok: true, needsConfirmation: !data.session };
+    return { ok: true, needsConfirmation: !created.session };
   } catch (err) {
     return { ok: false, error: authMessage(err) };
   }

@@ -197,4 +197,12 @@ export const subscriptionService: SubscriptionService = {
       listeners.delete(cb);
     };
   },
+
+  async setCreatorCode(code) {
+    if (!configured) return;
+    // The payment webhook reads this attribute by this name (CREATOR_CODE_ATTRIBUTE in
+    // supabase/functions/_shared/creatorCode.ts). The SDK sends it with the next purchase
+    // or the next time the app comes to the front, and skips a value it has already sent.
+    await Purchases.setAttributes({ creator_code: code });
+  },
 };
