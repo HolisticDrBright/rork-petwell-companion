@@ -84,6 +84,11 @@ jobs:
       - name: Data exports on a server that is behind the app
         run: bun tests/dataExport.test.ts
 
+      # "Today" is the day on the phone, not the UTC date. Runs the date rules
+      # in seven time zones and checks every screen takes the date from one place.
+      - name: Local dates (today, the Timeline's headings, the checklist's day)
+        run: bun tests/localDate.test.ts
+
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in
     # supabase/tests/ against it: row-level security, grants and the functions

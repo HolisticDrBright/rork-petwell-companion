@@ -10,6 +10,7 @@ import { Card, Pill, SectionTitle } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { getMode, getUserId } from "@/lib/backend";
 import { isMembershipActive, type SharedSections } from "@/lib/careCircle";
+import { localDateIso } from "@/lib/localDate";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import {
   careCircleService,
@@ -37,13 +38,6 @@ interface LabelRow {
   detail: string | null;
 }
 
-function todayIso(): string {
-  const d = new Date();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
 const RED_FLAG_LINE =
   "If you see collapse, trouble breathing, pale or blue gums, a seizure, nonstop vomiting, or think " +
   "they got into something toxic — call the owner AND a vet or the numbers below right now.";
@@ -59,7 +53,7 @@ export default function SharedPetScreen() {
   const petId = typeof id === "string" ? id : "";
   const remote = isSupabaseConfigured && getMode() === "remote";
   const myUserId = getUserId();
-  const today = todayIso();
+  const today = localDateIso();
 
   const [state, setState] = useState<"loading" | "no-access" | "ready">("loading");
   const [membership, setMembership] = useState<CareMember | null>(null);

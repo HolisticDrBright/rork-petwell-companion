@@ -114,6 +114,11 @@ not work, and nothing older breaks because of the Medical ID:
   from the end of the row; tick a scheduled task; have VoiceOver and TalkBack read the
   status line and a task. The browser tests drive the row with a wheel scroll and the
   browser's own snapping, which is not a finger on a phone's scroll view.
+- On a phone in a United States time zone, make a log in the evening, after the UTC
+  date has moved on (4 pm Pacific in winter, 5 pm in summer). It should sit under
+  "Today" on the Timeline with today's date, and Home should list it under the same
+  date. Leave the app open across midnight, or reopen it the next morning: the log
+  should then be under "Yesterday", and "Today's care" should show the new day's tasks.
 - Retake the store screenshot of the Today tab from the build that ships this slice
   (`expo/scripts/store-screenshots.mjs`). The note in
   [`STORE_LISTING.md`](STORE_LISTING.md) §9a about a floating "Log / Scan / Ask" button
@@ -384,12 +389,48 @@ its sample text.
 - The backend client retries a `503` or `520` three times, and the query layer retries
   three times on top of that. A read that keeps failing takes about 35 seconds to be
   shown as failed; a `500` takes about 7.
-- "Today" is the UTC date (`todayIso`), and a log is stamped with it. Near midnight in
-  the owner's own time zone, "today" on the status line and the date on a symptom check
-  can be a day off from the owner's calendar.
+- "Today" was the UTC date, and a log was stamped with it. This has since been changed:
+  see "Dates" below.
 - Upcoming items exist only for the demo pets. For a real pet the old "Upcoming"
   section was always empty.
 - The daily checklist (`care_tasks`) has no screen that creates a task for a real pet.
   Real care tasks come from recurring schedules.
 - The pet switcher on the other tabs still shows the profile's status text ("Stable",
   "New") beside each pet.
+
+## Dates
+
+"Today" is the calendar date on the phone. It is the date a log is filed under, the
+day "Today's care" covers, and the day the Timeline calls Today.
+
+It used to be three different things. Logs were dated from the UTC clock, so a log
+made at 8:30 in the evening in California was filed under the next day. The recurring
+checklist already counted the phone's own day, midnight to midnight. The Timeline
+compared a day's midnight with the current time and rounded, which called every log
+made that afternoon "Yesterday". All of it now goes through `expo/lib/localDate.ts`:
+
+| What | Rule |
+| --- | --- |
+| Today (`todayIso` from the provider) | The phone's calendar date, kept current by `useLocalToday`: a timer set for midnight, a check every 30 seconds, and a check on coming back to the app |
+| The date on a new log, scan, food result, symptom check added to the timeline, or saved score | Today, as above. The database stores the date the app sends |
+| "Today's care" and the Reminders checklist | From the start of today on the phone to the start of tomorrow |
+| The Timeline's "Today" and "Yesterday" | A comparison of calendar dates with today. A date after today is shown as its date and never called Today |
+| A symptom check on the status line | The date it was on this phone when the check was made |
+| The vet report's "last 7 days", and a program's start date | Counted from the phone's date |
+| The demo pets | Unchanged. They keep their fixed sample date in demo mode |
+
+Day arithmetic is done on the calendar, not by adding 24 hours, so the two days a year
+that are 23 and 25 hours long count as one day each. `expo/tests/localDate.test.ts` runs
+the rules in seven time zones, and `expo/e2e/production/local-day.production.ts` runs
+the app in a browser set to California at 8:30 pm and then past midnight.
+
+What this does not change:
+
+- **Logs already saved keep the date they were saved under.** One made on a past
+  evening stays filed a day late. Nothing stored says what time zone it was made in, so
+  it cannot be corrected safely.
+- **A document photo added under Records is dated by the database**, in UTC
+  (`attach_vet_document` uses `current_date`). Moving that to the phone's date needs a
+  change to that function, which means a migration.
+- **The server's own jobs and AI functions** still reckon in UTC. None of them files
+  anything under a day the owner sees.

@@ -1,4 +1,5 @@
 import { Urgency } from "@/constants/colors";
+import { addCalendarDays, localDateIso, localDateOfInstant } from "@/lib/localDate";
 import { RED_FLAGS } from "@/lib/triage/redFlags";
 
 import type {
@@ -144,10 +145,10 @@ export function compileReport(input: CompileInput): ReportData {
 
 /** Honest last-7-days arithmetic: entry + photo counts, nothing interpretive. */
 function loggingSummary(input: CompileInput): string | null {
-  const today = input.generatedAt.slice(0, 10);
-  const d = new Date(`${today}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 6);
-  const weekAgo = d.toISOString().slice(0, 10);
+  // The owner's calendar date when the report was made. Logs are filed under
+  // that calendar, so the week is counted on it too.
+  const today = localDateOfInstant(input.generatedAt) ?? localDateIso();
+  const weekAgo = addCalendarDays(today, -6) ?? today;
   const week = input.timeline.filter((t) => t.date >= weekAgo && t.date <= today);
   if (week.length === 0) return null;
   const photos = week.filter((t) => t.hasPhoto).length;

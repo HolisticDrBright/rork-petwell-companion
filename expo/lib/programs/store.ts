@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 
 import { programById, summarizeProgress, type ProgramProgress } from "@/lib/integrative/programs";
+import { localDateIso } from "@/lib/localDate";
 import { integrativeService } from "@/services/integrativeService";
 
 /**
@@ -121,7 +122,7 @@ export function useProgramRuns(petId: string | null | undefined) {
         id: `${templateId}-${Date.now()}`,
         petId,
         templateId,
-        startedAt: new Date().toISOString().slice(0, 10),
+        startedAt: localDateIso(),
         status: "active",
         loggedDays: [],
         remoteId,

@@ -25,10 +25,9 @@ import { HealthScoreChip, PatternsPreview } from "@/components/longevitySurfaces
 import { WeeklyDigestCard } from "@/components/WeeklyDigestCard";
 import { Card, EmptyState, LoadFailed } from "@/components/ui";
 import Colors, { Fonts, Radius, Space, cardShadow } from "@/constants/colors";
-import { TODAY_ISO } from "@/constants/mockData";
-import { shouldShowDemoData } from "@/lib/dataMode";
 import { computeHealthScore, SCORE_BAND_LABEL } from "@/lib/health/score";
 import { detectPatterns } from "@/lib/integrative/patterns";
+import { dayHeading } from "@/lib/localDate";
 import { usePets } from "@/providers/PetProvider";
 import type { LogCategory, TimelineEntry } from "@/types/pet";
 
@@ -79,18 +78,6 @@ const INSIGHT_META = {
   progress: { icon: TrendingUp, color: Colors.green600, bg: Colors.green100, label: "Progress" },
   attention: { icon: TriangleAlert, color: Colors.amber600, bg: Colors.amber100, label: "Needs attention" },
 } as const;
-
-function formatDateHeader(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
-  // Demo data is dated relative to the fixed demo "today"; real data uses the
-  // actual current date so "Today/Yesterday" labels are correct in production.
-  const today = shouldShowDemoData ? new Date(TODAY_ISO + "T00:00:00") : new Date();
-  const diff = Math.round((today.getTime() - d.getTime()) / 86400000);
-  const label = d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  if (diff === 0) return `Today · ${label}`;
-  if (diff === 1) return `Yesterday · ${label}`;
-  return label;
-}
 
 const EntryRow = memo(function EntryRow({ entry, isLast }: { entry: TimelineEntry; isLast: boolean }) {
   const meta = CAT_META[entry.category];
@@ -324,7 +311,9 @@ export default function TimelineScreen() {
       <View style={styles.section}>
         {grouped.map(([date, entries]) => (
           <View key={date} style={styles.dayGroup}>
-            <Text style={styles.dayHeader}>{formatDateHeader(date)}</Text>
+            {/* Headed by the same today the logs are dated with, so a log made
+                this evening sits under Today until midnight here. */}
+            <Text style={styles.dayHeader}>{dayHeading(date, todayIso)}</Text>
             <Card style={{ paddingVertical: 4 }}>
               {entries.map((e, i) => (
                 <EntryRow key={e.id} entry={e} isLast={i === entries.length - 1} />

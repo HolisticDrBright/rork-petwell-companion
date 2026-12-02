@@ -14,6 +14,7 @@ import Colors, { Fonts, Radius, Space, cardShadow, type UrgencyKey } from "@/con
 import { computeHealthScore } from "@/lib/health/score";
 import { buildHomeFeed, careTaskItems, recordEventItems, taskProgress, type RecordEventFeedItem, type ScheduleOccurrence } from "@/lib/home/feed";
 import { OPEN_WATCH_DAYS, composeStatusLine, readScore, watchItemsFromTimeline, type WatchItem } from "@/lib/home/statusLine";
+import { addCalendarDays, localDateOfInstant, startOfLocalDay } from "@/lib/localDate";
 import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
 import { careScheduleService, occurrenceRange, scheduleKey } from "@/services/careScheduleService";
@@ -83,11 +84,10 @@ export default function TodayScreen() {
     queryFn: () => integrativeService.healthScoreHistory(petId),
     enabled: remote && !!petId,
   });
-  const checksSince = useMemo(() => {
-    const since = new Date(`${todayIso}T00:00:00Z`);
-    since.setUTCDate(since.getUTCDate() - OPEN_WATCH_DAYS);
-    return since.toISOString();
-  }, [todayIso]);
+  // From the start of the day, here, that is as far back as a check stays open.
+  const checksSince = useMemo(
+    () => (startOfLocalDay(addCalendarDays(todayIso, -OPEN_WATCH_DAYS) ?? todayIso) ?? new Date()).toISOString(),
+    [todayIso]);
   const checks = useQuery({
     queryKey: ["symptom-checks", petId, checksSince],
     queryFn: () => triageService.recentChecks(petId, checksSince),
@@ -103,7 +103,11 @@ export default function TodayScreen() {
       : !checks.isSuccess ? null
       : checks.data
         .filter(check => URGENCIES.includes(check.urgency))
-        .map(check => ({ id: check.id, label: check.label ?? "Symptom check", urgency: check.urgency as UrgencyKey, date: check.createdAt.slice(0, 10) }));
+        // The date it was here when the check was made, which is the date the owner remembers.
+        .flatMap(check => {
+          const date = localDateOfInstant(check.createdAt);
+          return date ? [{ id: check.id, label: check.label ?? "Symptom check", urgency: check.urgency as UrgencyKey, date }] : [];
+        });
     const tasksKnown = !remote || occurrences.isSuccess;
     const tasks = careTaskItems(careItems, remote ? occurrences.data ?? null : [], now);
     const status = composeStatusLine({

@@ -1,5 +1,6 @@
 import { Urgency, type UrgencyKey } from "@/constants/colors";
 import type { PetHealthScore, ScoreBand } from "@/lib/health/score";
+import { calendarDaysBetween } from "@/lib/localDate";
 import type { TimelineEntry } from "@/types/pet";
 
 /**
@@ -25,7 +26,7 @@ export interface WatchItem {
   /** What the check was about, as the symptom checker names it: "Vomiting". */
   label: string;
   urgency: UrgencyKey;
-  /** The day of the check, yyyy-mm-dd, on the same calendar as `today` below. */
+  /** The day of the check, yyyy-mm-dd, on the phone's calendar. */
   date: string;
 }
 
@@ -58,9 +59,10 @@ export function readScore(
 export interface StatusLineInput {
   petName: string;
   /**
-   * Today, yyyy-mm-dd. Every date here is compared with it, so they must all be
-   * days on one calendar. The app's is the UTC day, which is what it stamps on
-   * a log; near midnight that can be a day off from the owner's own calendar.
+   * Today, yyyy-mm-dd, on the phone's calendar. Every date here is compared
+   * with it, so they are all days on that one calendar: the day a log was
+   * filed under, the day a score was saved, the day it was here when a symptom
+   * check was made.
    */
   today: string;
   score: ScoreReading;
@@ -89,17 +91,8 @@ export interface StatusLine {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function dayNumber(iso: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000 : null;
-}
-
-/** Whole days from `earlier` to `later`. Null when either is not a date. */
-function daysFrom(earlier: string, later: string): number | null {
-  const a = dayNumber(earlier);
-  const b = dayNumber(later);
-  return a === null || b === null ? null : b - a;
-}
+/** Whole calendar days from `earlier` to `later`. Null when either is not a date. */
+const daysFrom = (earlier: string, later: string): number | null => calendarDaysBetween(earlier.slice(0, 10), later.slice(0, 10));
 
 /** "Nov 28": no year, because everything on the home screen is recent. */
 export function shortDate(iso: string): string {

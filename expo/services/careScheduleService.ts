@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { requireUserId } from "@/lib/backend";
+import { addCalendarDays, localDateIso, startOfLocalDay } from "@/lib/localDate";
 import type { Database, Tables } from "@/types/db";
 
 export { SCHEDULE_KINDS, RECURRENCES, SCHEDULE_TEMPLATES } from "@/lib/careScheduleRules";
@@ -9,17 +10,14 @@ export type CareOccurrence = Database["public"]["Functions"]["list_care_schedule
 export type ScheduleDraft = Pick<CareSchedule, "kind" | "title" | "instructions" | "rrule" | "start_local" | "timezone" | "active" | "dose_portion">;
 export const scheduleKey = (petId: string) => ["care-schedules", petId] as const;
 
-export function localDateLabel(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${month}-${day}`;
-}
-
+/**
+ * From the start of today on this phone to the start of the day `days` later.
+ * The checklist's day is the same day a log is filed under.
+ */
 export function occurrenceRange(days: number): [Date, Date] {
-  const after = new Date();
-  after.setHours(0, 0, 0, 0);
-  const before = new Date(after);
-  before.setDate(before.getDate() + days);
+  const today = localDateIso();
+  const after = startOfLocalDay(today) ?? new Date();
+  const before = startOfLocalDay(addCalendarDays(today, days) ?? today) ?? after;
   return [after, before];
 }
 

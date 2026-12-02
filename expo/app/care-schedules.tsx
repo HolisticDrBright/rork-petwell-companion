@@ -4,9 +4,10 @@ import { SaveStatus } from "@/components/SaveStatus";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { scheduleTemplates } from "@/lib/careScheduleRules";
+import { localDateIso } from "@/lib/localDate";
 import { useSaveAction } from "@/hooks/useSaveAction";
 import { usePets } from "@/providers/PetProvider";
-import { careScheduleService, localDateLabel, RECURRENCES, SCHEDULE_KINDS, scheduleKey, type CareSchedule, type ScheduleDraft } from "@/services/careScheduleService";
+import { careScheduleService, RECURRENCES, SCHEDULE_KINDS, scheduleKey, type CareSchedule, type ScheduleDraft } from "@/services/careScheduleService";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-nati
 
 function startFields(draft?: CareSchedule) {
   return {
-    date: draft?.start_local.slice(0, 10) ?? localDateLabel(new Date()),
+    date: draft?.start_local.slice(0, 10) ?? localDateIso(),
     time: draft?.start_local.slice(11, 16) ?? "08:00",
   };
 }

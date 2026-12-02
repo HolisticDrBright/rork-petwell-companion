@@ -25,6 +25,7 @@ import {
   signUpWithEmail,
   type AuthResult,
 } from "@/lib/backend";
+import { useLocalToday } from "@/hooks/useLocalToday";
 import { config } from "@/lib/config";
 import { trendsFromLogs } from "@/lib/health/trends";
 import { shouldShowDemoData } from "@/lib/dataMode";
@@ -430,6 +431,9 @@ export const [PetProvider, usePets] = createContextHook(() => {
     [trendKey, timeline]
   );
 
+  // The date where the phone is, kept current across midnight.
+  const localToday = useLocalToday();
+
   return useMemo(
     () => ({
       isLoading: !loaded || onboardQuery.isLoading || backendQuery.isPending,
@@ -463,9 +467,12 @@ export const [PetProvider, usePets] = createContextHook(() => {
       reminders,
       toggleReminder,
       addLog,
-      // Real "today" in production; the fixed demo date only in dev/demo mode so
-      // sample data lines up. Never ship 2026-06-25 as "today" to real users.
-      todayIso: shouldShowDemoData && selectedPet && (selectedPet.demoKey || PETS.some(p => p.id === selectedPet.id)) ? TODAY_ISO : new Date().toISOString().slice(0, 10),
+      // The phone's own calendar date: the day a log is filed under, and the
+      // day Home, the Timeline and the checklist all mean by "today". It is not
+      // the UTC date, which is already tomorrow on a California evening.
+      // The fixed demo date is used only for sample pets in dev/demo mode, so
+      // their sample data lines up. Never ship 2026-06-25 as "today" to real users.
+      todayIso: shouldShowDemoData && selectedPet && (selectedPet.demoKey || PETS.some(p => p.id === selectedPet.id)) ? TODAY_ISO : localToday,
       premium: persisted.premium,
       setPremium,
       completeOnboarding,
@@ -511,6 +518,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
       completeOnboarding,
       derived,
       timeline,
+      localToday,
       authInfo,
       remoteMode,
       signUp,

@@ -32,7 +32,7 @@ import Colors, { Fonts, Radius, Space, cardShadow } from "@/constants/colors";
 import { RECORDS } from "@/constants/mockData";
 import { shouldShowDemoData } from "@/lib/dataMode";
 import { usePets } from "@/providers/PetProvider";
-import { localDateLabel } from "@/services/careScheduleService";
+import { localDateIso } from "@/lib/localDate";
 import type { LogCategory, TimelineEntry } from "@/types/pet";
 
 type LogKind = Extract<
@@ -95,7 +95,7 @@ export default function LogScreen() {
   const [symptom, setSymptom] = useState<string>("");
   const [visitReason, setVisitReason] = useState("");
   const [visitClinic, setVisitClinic] = useState("");
-  const [visitDate, setVisitDate] = useState(() => localDateLabel(new Date()));
+  const [visitDate, setVisitDate] = useState(() => localDateIso());
   const [visitDateError, setVisitDateError] = useState(false);
   const [notes, setNotes] = useState<string>("");
 
