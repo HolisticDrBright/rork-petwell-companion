@@ -137,7 +137,10 @@ function standIn() {
       if (rpc === "admin_creator_payouts") {
         if (who !== "admin") return refused();
         state.statementsAsked.push(String(body.p_quarter_start));
-        return json(STATEMENTS[String(body.p_quarter_start)] ?? []);
+        // The real function lists every creator for every quarter, at zero when nothing happened in it.
+        return json(STATEMENTS[String(body.p_quarter_start)] ?? STATEMENTS["2026-10-01"].map(row => ({
+          ...row, subscribers: 0, payments_usd: 0, refunds_usd: 0, settled_proceeds_usd: 0, held_proceeds_usd: 0, payable_usd: 0, held_usd: 0, unpriced_payments: 0,
+        })));
       }
       if (rpc === "admin_creator_partners") {
         if (who !== "admin") return refused();
@@ -356,7 +359,8 @@ test("an admin reads each quarter's statement and exports it, and nobody else ca
   // The quarter before, which closed on 31 January.
   await page.getByRole("button", { name: "Earlier quarter" }).click();
   await expect(page.getByRole("heading", { name: "October to December 2026" })).toBeVisible();
-  await expect(page.getByText("Closed on January 31, 2027. These amounts are final.", { exact: true })).toBeVisible();
+  // One payment in this quarter is still waiting for the store's figure, so "final" comes with that said.
+  await expect(page.getByText("Closed on January 31, 2027. These amounts are final, apart from payments with no proceeds on file.", { exact: true })).toBeVisible();
   await expect(total("Payable now, all creators")).toHaveText("$15.13");
   await expect(total("On hold, all creators")).toHaveText("$0.00");
   expect(state.statementsAsked).toEqual(["2027-01-01", "2026-10-01"]);
@@ -383,6 +387,15 @@ test("an admin reads each quarter's statement and exports it, and nobody else ca
   expect(lines[0]).toMatch(/^Quarter,Creator,Code,Share \(%\),Paying subscribers,Payments \(USD\),Refunds \(USD\)/);
   expect(lines[1]).toBe("October to December 2026,Sample Creator,SAMPLE,25,2,40.00,-10.00,25.50,0.00,6.38,0.00,0,2027-02-15T12:00:00.000Z");
   expect(lines[2]).toBe("October to December 2026,Example Rescue,EXAMPLERESCUE,25,2,59.99,0.00,35.00,0.00,8.75,0.00,1,2027-02-15T12:00:00.000Z");
+
+  // A closed quarter with nothing waiting on the store is final, with nothing added.
+  await page.getByRole("button", { name: "Earlier quarter" }).click();
+  await expect(page.getByRole("heading", { name: "July to September 2026" })).toBeVisible();
+  await expect(page.getByText("Closed on October 31, 2026. These amounts are final.", { exact: true })).toBeVisible();
+  await expect(total("Payable now, all creators")).toHaveText("$0.00");
+  await expect(page.getByText(/no proceeds on file/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Later quarter" }).click();
+  await expect(page.getByRole("heading", { name: "October to December 2026" })).toBeVisible();
 
   // Back to the present, and no further.
   await page.getByRole("button", { name: "Later quarter" }).click();
