@@ -1,9 +1,10 @@
 import { clearRecurringAlerts } from "@/services/recurringAlerts";
+import { localDateLabel } from "@/services/careScheduleService";
 import createContextHook from "@nkzw/create-context-hook";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 
 import {
   CARE_ITEMS,
@@ -65,6 +66,18 @@ const EMPTY_INSIGHTS: { type: "pattern" | "progress" | "attention"; title: strin
 
 export const [PetProvider, usePets] = createContextHook(() => {
   const queryClient = useQueryClient();
+  const [deviceToday, setDeviceToday] = useState(() => localDateLabel(new Date()));
+  useEffect(() => {
+    const refreshDay = () => setDeviceToday(localDateLabel(new Date()));
+    const timer = setInterval(refreshDay, 30_000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshDay();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
 
   // Local UI prefs (selected pet, premium) + offline fallback data.
   const [local, setLocal] = useState<PersistedState | null>(null);
@@ -465,7 +478,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
       addLog,
       // Real "today" in production; the fixed demo date only in dev/demo mode so
       // sample data lines up. Never ship 2026-06-25 as "today" to real users.
-      todayIso: shouldShowDemoData && selectedPet && (selectedPet.demoKey || PETS.some(p => p.id === selectedPet.id)) ? TODAY_ISO : new Date().toISOString().slice(0, 10),
+      todayIso: shouldShowDemoData && selectedPet && (selectedPet.demoKey || PETS.some(p => p.id === selectedPet.id)) ? TODAY_ISO : deviceToday,
       premium: persisted.premium,
       setPremium,
       completeOnboarding,
@@ -510,6 +523,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
       setPremium,
       completeOnboarding,
       derived,
+      deviceToday,
       timeline,
       authInfo,
       remoteMode,

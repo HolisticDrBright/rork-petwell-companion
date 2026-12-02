@@ -16,7 +16,7 @@ import { buildHomeFeed, careTaskItems, recordEventItems, taskProgress, type Reco
 import { OPEN_WATCH_DAYS, composeStatusLine, readScore, watchItemsFromTimeline, type WatchItem } from "@/lib/home/statusLine";
 import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
-import { careScheduleService, occurrenceRange, scheduleKey } from "@/services/careScheduleService";
+import { careScheduleService, localDateLabel, occurrenceRange, scheduleKey } from "@/services/careScheduleService";
 import { scheduleWeeklyDigest } from "@/services/notificationsService";
 import { recallAlertService } from "@/services/recallAlertService";
 import { triageService } from "@/services/triageService";
@@ -84,8 +84,8 @@ export default function TodayScreen() {
     enabled: remote && !!petId,
   });
   const checksSince = useMemo(() => {
-    const since = new Date(`${todayIso}T00:00:00Z`);
-    since.setUTCDate(since.getUTCDate() - OPEN_WATCH_DAYS);
+    const since = new Date(`${todayIso}T00:00:00`);
+    since.setDate(since.getDate() - OPEN_WATCH_DAYS);
     return since.toISOString();
   }, [todayIso]);
   const checks = useQuery({
@@ -103,7 +103,7 @@ export default function TodayScreen() {
       : !checks.isSuccess ? null
       : checks.data
         .filter(check => URGENCIES.includes(check.urgency))
-        .map(check => ({ id: check.id, label: check.label ?? "Symptom check", urgency: check.urgency as UrgencyKey, date: check.createdAt.slice(0, 10) }));
+        .map(check => ({ id: check.id, label: check.label ?? "Symptom check", urgency: check.urgency as UrgencyKey, date: localDateLabel(new Date(check.createdAt)) }));
     const tasksKnown = !remote || occurrences.isSuccess;
     const tasks = careTaskItems(careItems, remote ? occurrences.data ?? null : [], now);
     const status = composeStatusLine({

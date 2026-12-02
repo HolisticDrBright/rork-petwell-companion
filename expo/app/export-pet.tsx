@@ -11,7 +11,7 @@ import { ScrollView, Text } from "react-native";
 
 export default function ExportPetScreen() {
   const { selectedPet, mode } = usePets();
-  const { saving, saveError, runSave } = useSaveAction();
+  const { saving, saveError, runSave } = useSaveAction("Couldn’t export your pet’s records. Please try again.");
   if (!selectedPet) return <NoPetSelected />;
   async function download(format: "json" | "pdf", petId: string) {
     const data = await petExportService.get(petId);
@@ -30,7 +30,7 @@ export default function ExportPetScreen() {
           <PrimaryButton label="Export JSON" disabled={saving} onPress={() => runSave(() => download("json", selectedPet.id))} />
           <PrimaryButton label="Export PDF" variant="outline" disabled={saving} onPress={() => runSave(() => download("pdf", selectedPet.id))} />
         </> : <Text style={Fonts.small}>Sign in to export account records.</Text>}
-        <SaveStatus saving={saving} saveError={saveError} />
+        <SaveStatus saving={saving} saveError={saveError} pendingLabel="Preparing export…" />
       </Card>
     </ScrollView>
   );

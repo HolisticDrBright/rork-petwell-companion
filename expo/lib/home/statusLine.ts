@@ -59,8 +59,7 @@ export interface StatusLineInput {
   petName: string;
   /**
    * Today, yyyy-mm-dd. Every date here is compared with it, so they must all be
-   * days on one calendar. The app's is the UTC day, which is what it stamps on
-   * a log; near midnight that can be a day off from the owner's own calendar.
+   * days on one calendar. Real logs and symptom checks use the device's day.
    */
   today: string;
   score: ScoreReading;

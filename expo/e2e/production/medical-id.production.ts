@@ -672,8 +672,7 @@ for (const species of ["cat", "dog"] as const) {
     await expect(page.getByText("Couldn't export right now — please try again.")).toBeVisible();
     await page.goto("/export-pet");
     await page.getByRole("button", { name: "Export JSON" }).click();
-    // The screen's one failure message, which is worded for a save.
-    await expect(page.getByRole("alert").filter({ visible: true })).toContainText("Couldn’t save.");
+    await expect(page.getByRole("alert").filter({ visible: true })).toContainText("Couldn’t export your pet’s records. Please try again.");
     expect(downloads).toBe(0);
     expect(errors).toEqual([]);
   });

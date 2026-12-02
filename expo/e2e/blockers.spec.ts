@@ -101,3 +101,22 @@ test("a completed vet visit can be logged with its actual date and notes", async
   await expect(page.getByText("February 28", { exact: true })).toBeVisible();
   await expect(page.getByText("Greenfield Animal Hospital · Recheck in six months")).toBeVisible();
 });
+
+test.describe("the device’s calendar day", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("an evening log appears under Today after midnight UTC", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-02T04:00:00.000Z"));
+    await page.addInitScript(() => localStorage.setItem("petwell.onboarded.v1", "true"));
+    await page.goto("/add-pet");
+    await page.getByLabel("Name", { exact: true }).fill("Evening Pet");
+    await page.getByTestId("add-pet-save").click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto("/log?type=symptom");
+    await page.getByTestId("log-symptom-input").fill("Evening observation");
+    await page.getByTestId("log-save").click();
+    await expect(page).toHaveURL(/timeline$/);
+    await expect(page.getByText("Today · December 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Evening observation", { exact: true })).toBeVisible();
+  });
+});
