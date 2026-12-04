@@ -66,7 +66,7 @@ export const CONDITION_TEMPLATES: ConditionTemplate[] = [
       },
       {
         title: "Hydration support",
-        detail: "Offer fresh water often; a little plain low-sodium broth can encourage drinking once eating is okay.",
+        detail: "Keep fresh water available and ask your vet if you notice a change in drinking.",
         evidence: "C",
         source: "Supportive-care practice.",
       },
@@ -230,7 +230,7 @@ export const CONDITION_TEMPLATES: ConditionTemplate[] = [
     foodFirst: [
       {
         title: "Boost water content of meals",
-        detail: "Favor wet/canned food and add water or low-sodium broth to meals to increase hydration.",
+        detail: "Ask your vet whether adding water to meals or changing food could help with hydration.",
         evidence: "B",
         source: "Increased dietary moisture supports urinary/renal health.",
       },

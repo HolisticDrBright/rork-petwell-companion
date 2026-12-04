@@ -10,7 +10,7 @@ export const SEVERITY_LABEL: Record<ToxinSeverity, string> = {
   emergency: "Emergency",
   high: "High risk",
   caution: "Caution",
-  usually_safe: "Usually safe",
+  usually_safe: "Low known risk",
   unknown: "Unknown",
 };
 

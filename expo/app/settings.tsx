@@ -10,6 +10,7 @@ import {
   Download,
   FileText,
   FlaskConical,
+  Globe,
   ImageOff,
   Lock,
   Mail,
@@ -21,7 +22,6 @@ import {
   Trash2,
   UserCircle,
   Users,
-  Video,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
@@ -32,6 +32,7 @@ import { clearDeletedSession, isCurrentUserAdmin } from "@/lib/backend";
 import { config } from "@/lib/config";
 import { shouldShowDemoData } from "@/lib/dataMode";
 import { AI_DATA_NOTICE, DEFAULT_AI_PREFS, getAiPreferences, setAiPreferences, type AiPreferences } from "@/lib/ai/config";
+import { PETWELL_WEBSITE } from "@/lib/publicContact";
 import { exportJson } from "@/lib/report/export";
 import { usePets } from "@/providers/PetProvider";
 import { useSubscription } from "@/providers/SubscriptionProvider";
@@ -457,7 +458,6 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <ActionRow icon={PawPrint} label="Shared with me / join with a code" onPress={() => router.push("/join-circle")} />
           <View style={styles.divider} />
-          <ActionRow icon={Video} label="Vet telehealth (coming soon)" onPress={() => router.push("/telehealth")} />
           <View style={styles.divider} />
           <ActionRow icon={Bell} label="Reminders" onPress={() => router.push("/reminders")} />
           {/* Wearable syncing isn't built yet — the devices screen is a mock
@@ -482,7 +482,11 @@ export default function SettingsScreen() {
             onPress={() => Linking.openURL(`mailto:${config.supportEmail}?subject=Petwell%20support`).catch(() => {})}
           />
           <View style={styles.divider} />
-          <ActionRow icon={Sparkles} label="Talk to a vet" onPress={() => router.push("/telehealth")} />
+          <ActionRow
+            icon={Globe}
+            label="Petwell website"
+            onPress={() => Linking.openURL(PETWELL_WEBSITE).catch(() => {})}
+          />
         </Card>
       </View>
 

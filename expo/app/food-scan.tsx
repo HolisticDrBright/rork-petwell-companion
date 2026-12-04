@@ -266,8 +266,7 @@ export default function FoodScanScreen() {
           />
           <PrimaryButton label="Look up product" variant="primary" onPress={onBarcode} />
           <Text style={styles.hint}>
-            Looks up Open Pet Food Facts, then matches our catalog. Live camera barcode scanning needs a dev build
-            with expo-camera (see README).
+            Enter the numbers printed below the barcode. Petwell searches Open Pet Food Facts and its own catalog.
           </Text>
           <View style={styles.sampleWrap}>
             {SAMPLE_BARCODES.map((s) => (

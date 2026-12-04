@@ -12,11 +12,10 @@ import {
   Phone,
   ShieldAlert,
   Stethoscope,
-  Video,
   X,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmergencyContacts } from "@/components/EmergencyContacts";
@@ -29,6 +28,7 @@ import { TRIAGE_TO_SYSTEM } from "@/lib/integrative/catalog";
 import { buildPlan } from "@/lib/integrative/engine";
 import { useTriage } from "@/lib/triage/store";
 import { triageReferences } from "@/lib/triage/sources";
+import { EMERGENCY_VET_SEARCH_URL } from "@/lib/toxins/contacts";
 import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
 
@@ -58,8 +58,8 @@ export default function TriageResultScreen() {
   // Generate the integrative support plan from the triage outcome. Red flags /
   // emergency urgency cause the engine to suppress all natural recommendations.
   const plan = useMemo(() => {
-    if (!outcome || !selectedPet) return null;
-    const system = (tModule && TRIAGE_TO_SYSTEM[tModule.id]) || "immune";
+    const system = tModule && TRIAGE_TO_SYSTEM[tModule.id];
+    if (!outcome || !selectedPet || !system) return null;
     return buildPlan({
       system,
       urgency: outcome.urgency,
@@ -146,18 +146,6 @@ export default function TriageResultScreen() {
           <Text style={styles.heroSub}>
             For {selectedPet.name} · {concernLabel.toLowerCase()}
           </Text>
-          <View style={styles.confidenceRow}>
-            {(["Low", "Moderate", "High"] as const).map((c) => (
-              <View
-                key={c}
-                style={[
-                  styles.confDot,
-                  { backgroundColor: c === outcome.confidence ? u.color : "rgba(0,0,0,0.08)" },
-                ]}
-              />
-            ))}
-            <Text style={[styles.confText, { color: u.color }]}>{outcome.confidence} confidence</Text>
-          </View>
         </View>
 
         {/* Red flags present */}
@@ -258,10 +246,7 @@ export default function TriageResultScreen() {
 
         {/* Integrative support plan */}
         {plan ? (
-          <IntegrativePlanView
-            plan={plan}
-            onFindVet={() => router.push({ pathname: "/telehealth", params: { holistic: "1" } })}
-          />
+          <IntegrativePlanView plan={plan} />
         ) : null}
 
         {/* Save actions */}
@@ -289,7 +274,7 @@ export default function TriageResultScreen() {
           />
         </View>
 
-        {/* Telehealth escalation */}
+        {/* Veterinary follow-up */}
         {needsVet ? (
           <View style={styles.escalate}>
             <View style={styles.escalateHead}>
@@ -299,16 +284,9 @@ export default function TriageResultScreen() {
               </Text>
             </View>
             <Text style={styles.escalateBody}>
-              Bring your saved logs and photos — a prepared report makes the visit faster and better.
+              Contact your veterinarian and tell them what you observed. You can bring your logs and photos to the visit.
             </Text>
             <View style={styles.escalateBtns}>
-              <PrimaryButton
-                label="Talk to a vet"
-                icon={<Video size={18} color="#fff" />}
-                variant="primary"
-                onPress={() => router.push({ pathname: "/telehealth", params: { urgent: escalated ? "1" : "0" } })}
-                style={{ flex: 1 }}
-              />
               <PrimaryButton
                 label="Send report"
                 icon={<FileText size={18} color={Colors.teal800} />}
@@ -320,10 +298,11 @@ export default function TriageResultScreen() {
             {escalated ? (
               <Pressable
                 style={({ pressed }) => [styles.emergencyRow, pressed && { opacity: 0.7 }]}
-                onPress={() => router.push({ pathname: "/telehealth", params: { urgent: "1" } })}
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(EMERGENCY_VET_SEARCH_URL).catch(() => {})}
               >
                 <Phone size={16} color={Colors.red600} />
-                <Text style={styles.emergencyText}>Find emergency clinic · Call primary vet</Text>
+                <Text style={styles.emergencyText}>Find an emergency vet</Text>
               </Pressable>
             ) : null}
           </View>
@@ -387,9 +366,6 @@ const styles = StyleSheet.create({
   heroLabel: { ...Fonts.tiny, letterSpacing: 1 },
   heroBig: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5 },
   heroSub: { ...Fonts.bodySoft, marginTop: 2 },
-  confidenceRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 },
-  confDot: { width: 9, height: 9, borderRadius: 5 },
-  confText: { fontSize: 13, fontWeight: "800", marginLeft: 4 },
   redCard: {
     marginTop: Space.md,
     backgroundColor: Colors.red100,

@@ -86,7 +86,7 @@ export interface MarketplaceProduct {
 /** This catalog is a research preview — illustrative criteria, not endorsements. */
 export const MARKETPLACE_STATUS = "Research preview";
 /** Label when the screen is showing the live, researched supplement catalog. */
-export const MARKETPLACE_STATUS_LIVE = "Reviewed catalog";
+export const MARKETPLACE_STATUS_LIVE = "Petwell research catalog";
 const REVIEWED = "2026-06";
 /** Shared defaults so every product carries the trust fields. */
 const META = {

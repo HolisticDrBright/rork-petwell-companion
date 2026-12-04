@@ -118,7 +118,7 @@ export function buildReview({ bundle, pet, history, nowIso }: ReviewInput): Food
     recommendation = band;
     reason =
       band === "good_fit"
-        ? `A good nutritional and safety match for ${pet.name}.`
+        ? `A good fit for ${pet.name} based on the nutrition and label data available. Check the full label.`
         : band === "use_caution"
           ? `Reasonable, but feed carefully and watch ${pet.name}'s response.`
           : `Several concerns outweigh the benefits for ${pet.name}.`;

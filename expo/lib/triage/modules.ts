@@ -52,7 +52,7 @@ const DIARRHEA: ConcernModule = {
   ],
   homeCare: [
     "Offer small amounts of water often and check that {name} keeps it down.",
-    "Feed a bland meal (plain rice with a simple cooked protein) in small portions.",
+    "Ask your vet whether a bland diet is appropriate before changing food.",
     "Pause new treats or foods and note it in the timeline.",
     "Save a stool photo each time so you can track improvement.",
   ],
@@ -171,8 +171,8 @@ const VOMITING: ConcernModule = {
     "A very young, senior, or unwell pet",
   ],
   homeCare: [
-    "Rest the stomach: remove food for a few hours, then offer small sips of water.",
-    "If vomiting stops, reintroduce small bland meals.",
+    "Ask your vet before withholding food or changing the diet.",
+    "Note what your pet last ate and when the vomiting started.",
     "Remove access to plants, trash, and small objects {name} could swallow.",
     "Log each episode and what came up.",
   ],

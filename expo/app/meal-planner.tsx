@@ -193,7 +193,7 @@ export default function MealPlannerScreen() {
             accessibilityLabel="Check if a food is toxic"
           >
             <ShieldAlert size={14} color={Colors.coral600} />
-            <Text style={styles.toxinLinkText}>Check if a food is safe — toxin lookup</Text>
+            <Text style={styles.toxinLinkText}>Check a food against our toxin list</Text>
           </Pressable>
         </Card>
 

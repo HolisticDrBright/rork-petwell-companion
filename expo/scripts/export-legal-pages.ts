@@ -17,7 +17,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { COPYRIGHT_LINE, PRIVACY_POLICY, SUPPORT_EMAIL, TERMS_OF_USE, type LegalDoc } from "../lib/legal/content";
+import { COPYRIGHT_LINE, PRIVACY_POLICY, TERMS_OF_USE, type LegalDoc } from "../lib/legal/content";
+import { PETWELL_SUPPORT_EMAIL as SUPPORT_EMAIL, PETWELL_WEBSITE } from "../lib/publicContact";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -46,6 +47,7 @@ function page(title: string, body: string): string {
 ${body}
 <footer>
   <p>${esc(COPYRIGHT_LINE)} · <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
+  <p><a href="${PETWELL_WEBSITE}">Petwell website</a></p>
   <p><a href="./privacy.html">Privacy Policy</a> · <a href="./terms.html">Terms of Use</a> · <a href="./support.html">Support</a> · <a href="./delete-account.html">Delete your account</a></p>
 </footer>
 </body>
@@ -76,7 +78,7 @@ const SETTINGS_PATH = "open the <strong>Records</strong> tab and tap the gear ic
 
 const supportBody = `
 <h1>Petwell Support</h1>
-<p>We read everything. Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll get back to you as soon as we can.</p>
+<p>Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> for help with Petwell.</p>
 <h2>Please include</h2>
 <p>What you were doing, what you expected, and what happened instead. A screenshot helps. Your app version is shown at the bottom of Settings (${SETTINGS_PATH}).</p>
 <h2>Signing in</h2>
@@ -102,11 +104,11 @@ const deleteBody = `
 </ol>
 <p>Deletion is permanent and starts right away. You are signed out, and the same sign-in no longer works.</p>
 <h2>If you can't access the app</h2>
-<p>Email <a href="mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20account">${SUPPORT_EMAIL}</a> from the address on the account with the subject "Delete my account". We will delete the account within 30 days and reply to confirm. We may ask you to reply from the account's email address, so that nobody else can delete your account.</p>
+<p>Email <a href="mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20account">${SUPPORT_EMAIL}</a> from the address on the account with the subject "Delete my account". We will verify your request and reply when deletion is complete. Please do not send us your password.</p>
 <h2>What is deleted</h2>
-<p>Your account email, pet profiles, health logs, symptom sessions, scans and photos, records and documents, reports, reminders, Care Circle memberships, telehealth requests, purchases metadata held by Petwell, and AI history.</p>
+<p>Your Petwell account, pet profiles, Medical IDs, health logs, symptom checks, scans, photos, veterinary records, reports, reminders, Care Circle memberships, and AI history are deleted. Share links you created stop working.</p>
 <h2>What is kept, and for how long</h2>
-<p>We do not keep a copy of your account data after deletion, apart from the following. Routine backups and service logs can persist for up to 30 days before they are purged. Crash reports are not linked to your account and follow our diagnostics provider's own retention schedule. Reference catalogs (food products, toxin references) are shared, non-personal data and are unaffected.</p>
+<p>Routine backups, service logs, and crash reports may remain until they expire under their providers' retention schedules. Contact us for details about retention or a specific deletion request.</p>
 <p>Apple and Google keep their own records of any purchase you made through them. Deleting your Petwell account does <strong>not</strong> cancel a store subscription — cancel that in your App Store or Google Play account settings.</p>
 <h2>Delete some data without deleting your account</h2>
 <p>In Settings you can delete stored scan photos and delete your AI history while keeping your account.</p>

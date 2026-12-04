@@ -6,6 +6,8 @@
  * web-legal/, so the hosted pages can never drift from what the app shows.
  */
 
+import { PETWELL_SUPPORT_EMAIL as SUPPORT_EMAIL } from "../publicContact";
+
 export interface LegalSection {
   title: string;
   paragraphs: string[];
@@ -22,24 +24,11 @@ export interface LegalDoc {
   footer: string;
 }
 
-// PENDING OWNER CONFIRMATION — do not publish the hosted pages until these are
-// settled (tracked in docs/LAUNCH_REPORT_P0P1.md, "Questions for Brandon"):
-//   1. SUPPORT_EMAIL must be a mailbox someone reads. `petwell.app` has not
-//      been confirmed as a domain the owner controls. Deletion requests land
-//      here, so a wrong address sends a user's account email to a stranger.
-//      (expo/lib/config.ts has its own default for the in-app "Contact us"
-//      row — change both, or the app and the pages will disagree.)
-//   2. The "within 30 days" and "up to 30 days" figures below are drafted
-//      upper bounds, not measured facts.
-//   3. Counsel review of both documents has not happened. That is a launch
-//      task, not something to tell users, so it is no longer printed on the
-//      page.
-export const SUPPORT_EMAIL = "support@petwell.app";
 export const COPYRIGHT_LINE = "© 2026 Petwell. All rights reserved.";
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
-  lastUpdated: "November 30, 2026",
+  lastUpdated: "December 3, 2026",
   intro: [
     "Petwell helps you track and understand your pet's health. This policy explains what we collect, how it is used, who helps us process it, and the control you have. It is written to be read by a person, not just a lawyer.",
   ],
@@ -74,7 +63,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         "We use a small number of service providers that process data on our behalf: Supabase (database, file storage, sign-in, and server functions), Resend (delivery of account emails), Sentry (crash and performance diagnostics), RevenueCat together with Apple and Google (purchase status), and OpenAI (only if you turn on AI features — see below).",
         "When you look up a product by barcode, the barcode is sent to Open Pet Food Facts, a public product database, to identify it. Your account and your pet's records are not sent with it.",
         "If you invite someone to a pet's Care Circle, that person can see the records you share for that pet until you remove them. Unless you turn it off for that person, this includes the pet's Medical ID and the contact numbers on it.",
-        "If you create a share link, anyone who has that link can read what it shows without a Petwell account, so send it only to people you want to see it. A vet-visit link shows a copy of the summary as it was when you made it and stops working after 30 days. A Medical ID link, which is also printed as a code on the wallet card, shows the card as it is at that moment, including the contact numbers on it, and keeps working until you turn it off. You can turn either kind of link off in the app at any time.",
+        "If your version offers share links and you create one, anyone with that link can read what it shows without a Petwell account. A vet-visit link shows a copy of the summary at the time you made it and expires after 30 days. A Medical ID link shows the current card and its contact details until you turn the link off. You can revoke either kind of link in the app.",
         "Links to stores, hotlines, and reference sites open outside Petwell, and those sites' own privacy policies apply.",
       ],
     },
@@ -109,8 +98,8 @@ export const PRIVACY_POLICY: LegalDoc = {
       title: "Keeping and deleting your data",
       paragraphs: [
         "We keep your account and your pet's records until you delete them or delete your account. To delete your account, open Settings → Delete account & data in the app and confirm. This permanently removes your account, pets, logs, scans, photos, documents, reports, reminders, Medical IDs, and AI history from our backend, and any share links you created stop working.",
-        `If you cannot access the app, email ${SUPPORT_EMAIL} from the address on the account with the subject "Delete my account". We will delete the account within 30 days and confirm by email.`,
-        "After deletion, routine backups and service logs can persist for up to 30 days before they are purged, and crash reports that are not linked to your account are kept by our diagnostics provider under its own retention schedule. Deleting your account does not cancel a subscription bought through Apple or Google — cancel that in your store account settings.",
+        `If you cannot access the app, email ${SUPPORT_EMAIL} from the address on the account with the subject "Delete my account". We will verify your request and confirm when deletion is complete.`,
+        "Routine backups, service logs, and crash reports may remain until they expire under the service providers' retention schedules. Contact us for details about retention or a specific deletion request. Deleting your account does not cancel a subscription bought through Apple or Google. Cancel it in your store account settings.",
       ],
     },
     {
@@ -133,7 +122,7 @@ export const PRIVACY_POLICY: LegalDoc = {
 
 export const TERMS_OF_USE: LegalDoc = {
   title: "Terms of Use",
-  lastUpdated: "November 20, 2026",
+  lastUpdated: "December 3, 2026",
   callout:
     "Petwell is not a veterinarian and does not diagnose, cure, or treat disease. Its guidance is informational and supportive only. For an emergency, or before changing diet, supplements, or medication, contact a licensed veterinarian.",
   intro: [],

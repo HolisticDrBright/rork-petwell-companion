@@ -110,7 +110,7 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
     who: "Senior cats, to support hydration and catch kidney/thyroid clues early.",
     summary: "Two weeks of boosting moisture and tracking water, appetite, and litter output.",
     dailyTasks: [
-      "Add water/low-sodium broth to wet food",
+      "Ask your vet about adding water to food",
       "Refresh all water stations",
       "Note water intake and litter-box output",
       "Weigh-in (every few days)",

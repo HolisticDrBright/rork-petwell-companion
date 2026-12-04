@@ -223,7 +223,7 @@ const pancreatitisConcern: Detector = (_pet, idx) => {
   const urgent = vomiting.length > 0 && bellyPain.length > 0;
   return {
     id: "pancreatitis_concern",
-    name: "Pancreatitis concern",
+    name: "Digestive signs after higher-fat food",
     system: "hepatic",
     systemLabel: sys("hepatic"),
     confidence: confidenceFromCount(core),

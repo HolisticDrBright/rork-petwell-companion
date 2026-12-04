@@ -145,6 +145,7 @@ export default function HealthScoreScreen() {
               <Text style={[styles.bandText, { color }]}>{SCORE_BAND_LABEL[score.band]}</Text>
             </View>
             <Text style={styles.headline}>{score.headline}</Text>
+            <Text style={styles.signals}>Wellness tracking based on your logs.</Text>
             <Text style={styles.signals}>
               {score.loggedSignals} of 7 trackable systems contributed.
             </Text>

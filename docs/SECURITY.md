@@ -46,7 +46,6 @@ that are safe to be public. Set them per EAS environment
 | `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | RevenueCat **public** SDK key (`goog_…`) | ✅ public SDK key |
 | `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT` | entitlement id (e.g. `pro`) | ✅ |
 | `EXPO_PUBLIC_SENTRY_DSN` | Sentry **client** DSN | ✅ public client key |
-| `EXPO_PUBLIC_SUPPORT_EMAIL` | support contact address | ✅ |
 
 Why these are safe: the Supabase anon key only allows what RLS permits; RevenueCat
 **SDK** keys are designed to be embedded in every binary; a Sentry DSN is a public
@@ -123,5 +122,4 @@ grep -rIn -E "SERVICE_ROLE|service_role|OPENAI_API_KEY|LLM_API_KEY" expo \
 
 - Rotate keys immediately if a secret is ever committed; Supabase service-role and
   LLM keys can be rotated from their dashboards.
-- Report suspected vulnerabilities to the support address in
-  `EXPO_PUBLIC_SUPPORT_EMAIL` (default `support@petwell.app`).
+- Report suspected vulnerabilities to `info@ailongevitypro.app`.

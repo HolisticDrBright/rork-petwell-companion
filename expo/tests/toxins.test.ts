@@ -151,6 +151,9 @@ ck("10 treat audit blocks xylitol", blocks("xylitol"));
 ck("10 treat audit blocks chocolate", blocks("chocolate"));
 ck("10 treat audit blocks onion/garlic", blocks("onion"));
 ck("10 treat audit blocks grapes/raisins", blocks("grapes"));
+ck("10 unknown treat does not get safety clearance", auditTreat({ name: "Mystery treat" }, dog()).verdict === "no_match");
+const catTreatAudit = auditTreat({ name: "Soft chew", ingredients: ["propylene glycol"] }, { ...dog(), species: "cat" });
+ck("10 treat audit flags propylene glycol for cats", catTreatAudit.verdict === "avoid" && catTreatAudit.dailyBudgetTreats === null);
 
 // ── 11. Environment-relevant toxins are present + flagged ────────────────────
 const envSlugs = ["lily-true", "sago-palm", "antifreeze", "anticoagulant-rodenticide", "tea-tree-oil"];

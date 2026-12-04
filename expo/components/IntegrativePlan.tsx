@@ -143,7 +143,7 @@ export const IntegrativePlanView = memo(function IntegrativePlanView({
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Integrative support plan</Text>
           <Text style={styles.headerSub}>
-            {plan.systemLabel} · {plan.pattern}
+            {plan.systemLabel} · general support ideas
           </Text>
         </View>
       </View>
@@ -197,7 +197,7 @@ export const IntegrativePlanView = memo(function IntegrativePlanView({
       {natural.length > 0 ? (
         <>
           <Text style={styles.section}>Natural support (optional)</Text>
-          <Text style={styles.sectionHint}>Only species-safe options are shown. None of these treat disease.</Text>
+          <Text style={styles.sectionHint}>Options are screened for listed species cautions. Ask your vet before starting anything new.</Text>
           {natural.map((r, i) => (
             <NaturalCard key={i} r={r} />
           ))}

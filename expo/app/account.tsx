@@ -1,6 +1,6 @@
 import * as Linking from "expo-linking";
 import { requestPasswordReset } from "@/lib/authRecovery";
-import { Stack, useRouter } from "expo-router";
+import { Link, Stack, useRouter } from "expo-router";
 import { Check, LogOut, Mail, ShieldCheck } from "lucide-react-native";
 import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -241,10 +241,10 @@ export default function AccountScreen() {
             {busy ? <ActivityIndicator color={Colors.teal700} /> : null}
           </Card>
 
-          <Text style={styles.note}>
-            Petwell only uses your email to secure your account. Your pet data is private to you and protected by
-            row-level security — see our Privacy Policy.
-          </Text>
+          <View style={styles.legalLinks}>
+            <Link href="/privacy-policy" style={styles.legalLink}>Privacy Policy</Link>
+            <Link href="/terms" style={styles.legalLink}>Terms of Use</Link>
+          </View>
         </>
       )}
     </FormScrollView>
@@ -252,6 +252,8 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  legalLinks: { flexDirection: "row", flexWrap: "wrap", columnGap: Space.md },
+  legalLink: { ...Fonts.body, color: Colors.teal800, textDecorationLine: "underline", paddingVertical: 12 },
   container: { flex: 1, backgroundColor: Colors.cream },
   body: { ...Fonts.bodySoft, lineHeight: 21 },
   signedInRow: { flexDirection: "row", alignItems: "center", gap: 12 },

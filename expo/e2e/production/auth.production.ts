@@ -77,7 +77,7 @@ test("production exposes recovery and preserves the reset form on delivery failu
   await expect(page.getByRole("button", { name: "Send reset link" })).toBeEnabled();
 });
 
-test("signup and unconfirmed sign-in both offer to resend confirmation", async ({ page }) => {
+test("signup offers working policy links and unconfirmed sign-in can resend confirmation", async ({ page }) => {
   const email = "test@example.invalid";
   let resendCount = 0;
   await page.route("https://petwell-test.supabase.co/auth/v1/**", async route => {
@@ -102,6 +102,15 @@ test("signup and unconfirmed sign-in both offer to resend confirmation", async (
   });
 
   await page.goto("/account");
+  for (const [label, path, contact] of [
+    ["Privacy Policy", "/privacy-policy", "Questions about privacy? Email info@ailongevitypro.app."],
+    ["Terms of Use", "/terms", "Questions? Email info@ailongevitypro.app."],
+  ]) {
+    await page.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByText(contact, { exact: true })).toBeVisible();
+    await page.goBack();
+  }
   const resend = page.getByRole("button", { name: "Resend confirmation email" });
   await expect(resend).toHaveCount(0);
   await page.getByRole("button", { name: "Create account", exact: true }).click();

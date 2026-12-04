@@ -16,6 +16,7 @@
  * explicit, user-initiated action (never auto-loaded).
  */
 import { dataMode } from "@/lib/dataMode";
+import { PETWELL_SUPPORT_EMAIL } from "./publicContact";
 
 /** Parse a boolean env var ("true"/"1" → true). Empty/unset → the default. */
 function boolEnv(v: string | undefined, dflt: boolean): boolean {
@@ -94,5 +95,5 @@ export const config: AppConfig = {
   revenueCatEntitlement: strEnv(process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT, "Petwell Pro"),
 
   sentryDsn: strEnv(process.env.EXPO_PUBLIC_SENTRY_DSN),
-  supportEmail: strEnv(process.env.EXPO_PUBLIC_SUPPORT_EMAIL, "support@petwell.app"),
+  supportEmail: PETWELL_SUPPORT_EMAIL,
 };

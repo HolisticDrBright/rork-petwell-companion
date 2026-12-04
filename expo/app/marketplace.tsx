@@ -113,10 +113,8 @@ export default function MarketplaceScreen() {
               <Text style={styles.previewPillText}>{isLive ? MARKETPLACE_STATUS_LIVE : MARKETPLACE_STATUS}</Text>
             </View>
             <Text style={styles.trustText}>
-              These are the most transparent foods based on public evidence — ranked on pet fit, species safety, recalls,
-              ingredient transparency, and any lab testing, never on payment. We say &ldquo;best fit on available
-              data,&rdquo; not &ldquo;cleanest&rdquo; or &ldquo;safest&rdquo;: those need product-level lab proof no
-              mainstream brand publishes yet.
+              Rankings use available information about pet fit, ingredient transparency, recalls and lab testing.
+              Review the evidence for each item and ask your vet what fits your pet.
             </Text>
           </View>
         </Card>
@@ -166,13 +164,13 @@ export default function MarketplaceScreen() {
 
             <View style={styles.badgeRow}>
               <EvidenceBadge grade={r.product.evidence} />
-              {r.product.labTested ? (
+              {isLive && r.product.labTested ? (
                 <View style={styles.labBadge}>
                   <FlaskConical size={11} color={Colors.teal700} />
                   <Text style={styles.labText}>Lab tested</Text>
                 </View>
               ) : null}
-              {r.product.nascSeal ? (
+              {isLive && r.product.nascSeal ? (
                 <View style={styles.labBadge}>
                   <ShieldCheck size={11} color={Colors.teal700} />
                   <Text style={styles.labText}>NASC seal</Text>

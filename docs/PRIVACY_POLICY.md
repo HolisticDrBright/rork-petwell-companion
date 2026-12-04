@@ -234,8 +234,7 @@ summary.
 
 ## Contact us
 
-Questions about privacy? Email **support@petwell.app**.
+Questions about privacy? Email **info@ailongevitypro.app**.
 
-_(The in-app "Contact us" address is configurable by the operator via the
-`EXPO_PUBLIC_SUPPORT_EMAIL` setting and defaults to `support@petwell.app`. Update this
-section to match the address your team monitors.)_
+The in-app policy and its public HTML export use the contact address defined in
+`expo/lib/publicContact.ts`.

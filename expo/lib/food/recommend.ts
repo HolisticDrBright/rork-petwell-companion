@@ -85,7 +85,7 @@ export function ingredientConcerns(
 export function alternativeReasons(bundle: ProductBundle, pet: PetContext): Reason[] {
   const reasons: Reason[] = [];
   if (findAllergyConflicts(bundle, pet).length === 0 && pet.allergies.length)
-    reasons.push({ text: `Free of ${pet.name}'s known allergens`, severity: "good" });
+    reasons.push({ text: `No listed ingredient matched ${pet.name}'s recorded allergens`, severity: "good" });
   const first = bundle.ingredients.find((i) => i.position === 1);
   if (first && first.category === "protein" && !/by-product/i.test(first.name))
     reasons.push({ text: `Named protein first (${first.name})`, severity: "good" });

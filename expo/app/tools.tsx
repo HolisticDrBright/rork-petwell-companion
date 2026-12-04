@@ -13,7 +13,6 @@ import {
   MessageCircleQuestion,
   ShoppingBag,
   Utensils,
-  Video,
 } from "lucide-react-native";
 import React, { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -46,7 +45,6 @@ const HUB: Entry[] = [
   { label: "Home check", sub: "Environment", route: "/environment", Icon: HomeIcon },
   { label: "Programs", sub: "7/14/30-day", route: "/programs", Icon: CalendarCheck },
   { label: "Trusted picks", sub: "No pay-to-rank", route: "/marketplace", Icon: ShoppingBag },
-  { label: "Vet telehealth", sub: "Coming soon", route: "/telehealth", Icon: Video },
 ];
 
 const Tile = memo(function Tile({ entry, onPress }: { entry: Entry; onPress: () => void }) {

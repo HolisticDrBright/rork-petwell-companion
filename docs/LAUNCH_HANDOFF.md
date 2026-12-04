@@ -329,7 +329,7 @@ particularly on the seven `vet_only` items and the three Petwell argues against
 | Bundling `expo-camera` for in-app barcode scanning | Needs a development build to verify; the barcode path already works by typing a number, and the label path works by photo or paste |
 | Tablet layouts | `supportsTablet: false`; phone-first launch |
 | Marketplace "live" flip | Waiting on your affiliate links (item 11) |
-| Inbound email handling for `support@petwell.app` | Needs the domain and a mail provider |
+| Inbound email handling for `info@ailongevitypro.app` | Domain has Google Workspace mail routing. Confirm delivery to the mailbox before release. |
 | Health-score share card | Nice-to-have, no launch dependency |
 | Native OCR text extraction | The label path currently accepts a photo or pasted text; a native OCR adapter is an enhancement, and the code already degrades honestly without one |
 

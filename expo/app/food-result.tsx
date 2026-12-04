@@ -522,7 +522,7 @@ export default function FoodResultScreen() {
         {/* Food as Medicine — TCM energetics (a traditional lens, not a diagnosis) */}
         {tcm.length ? (
           <>
-            <Text style={styles.sectionTitle}>Food as medicine</Text>
+            <Text style={styles.sectionTitle}>Traditional food energetics</Text>
             <Text style={styles.sectionHint}>
               A traditional (TCM) energetics lens on this recipe — supportive context, not a diagnosis.
             </Text>

@@ -9,7 +9,7 @@ import { allergyConflict, findToxins, TOXIC_FOODS } from "./safety";
  */
 
 export type FatLevel = "low" | "moderate" | "high" | "unknown";
-export type Verdict = "ok" | "caution" | "avoid";
+export type Verdict = "no_match" | "caution" | "avoid";
 
 export interface TreatInput {
   name: string;
@@ -127,8 +127,8 @@ export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
   const pancreatitisProne = pet.conditions.some((c) => /pancreat|low.?fat|gi|pancreas/i.test(c));
   const overweight = pet.conditions.some((c) => /obes|overweight|weight/i.test(c));
 
-  let verdict: Verdict = "ok";
-  let headline = "";
+  let verdict: Verdict = "no_match";
+  let headline = "No listed concerns matched what you entered. Check the full label and ask your vet if you're unsure.";
   if (toxins.length > 0) {
     verdict = "avoid";
     headline = `Don't feed this — it contains ${toxins[0].name.toLowerCase()}, which is unsafe for pets.`;
@@ -136,32 +136,26 @@ export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
     verdict = "avoid";
     const a = [...allergyConflicts][0];
     headline = `This contains ${a.toLowerCase()}, which conflicts with ${pet.name}'s allergy history.`;
+  } else if (pet.species === "cat" && lower.includes("propylene glycol")) {
+    verdict = "avoid";
+    headline = "Propylene glycol is prohibited in cat food in the United States. Choose a different treat.";
   } else if (fatLevel === "high" && pancreatitisProne) {
     verdict = "avoid";
     headline = `This treat is likely too fatty for a pancreatitis-prone ${pet.species}.`;
   } else if (fatLevel === "high") {
     verdict = "caution";
-    headline = "This is high in fat — keep it occasional and count it toward the daily budget.";
+    headline = "This treat may be high in fat. Ask your vet if it fits your pet's diet.";
     if (overweight) notes.push("Given the weight-management goal, a lower-calorie swap is a better daily choice.");
   } else if (additiveFlags.length >= 2) {
     verdict = "caution";
-    headline = "Okay once in a while, but the additives make this a 'sometimes' treat.";
-  } else {
-    verdict = "ok";
-    headline = "This is okay occasionally, but should count toward the daily calorie budget.";
+    headline = "Several listed ingredients matched. Review the flags and check the full label.";
   }
 
-  // Safer swaps ───────────────────────────────────────────────
-  const saferSwaps: string[] = [];
-  if (verdict !== "ok") {
-    saferSwaps.push("A single plain green bean or a piece of the daily kibble counted out");
-    if (pet.species === "dog") saferSwaps.push("A small bite of plain cooked white fish or chicken breast (if not allergic)");
-    if (dentalValue === "none") saferSwaps.push("A VOHC-accepted dental chew (counted in calories) for chew satisfaction");
-  } else {
-    saferSwaps.push("Keep portions tiny and count them in the daily budget");
-  }
+  const saferSwaps = ["Ask your vet which treats fit your pet's diet and allergy history."];
 
-  if (toxins.length === 0 && allergyConflicts.size === 0) {
+  if (verdict === "avoid" && toxins.length > 0) {
+    notes.push("If your pet already ate it, call your veterinarian or an animal poison hotline.");
+  } else if (verdict !== "avoid") {
     notes.push("Tip: link any tummy or itch flares in the timeline to spot treats that don't agree with your pet.");
   }
 
@@ -175,8 +169,8 @@ export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
     dentalValue,
     saferSwaps,
     dailyBudgetKcal,
-    dailyBudgetTreats,
-    budgetNote,
+    dailyBudgetTreats: verdict === "avoid" ? null : dailyBudgetTreats,
+    budgetNote: verdict === "avoid" ? "Choose a different treat." : budgetNote,
     verdict,
     headline,
     notes,

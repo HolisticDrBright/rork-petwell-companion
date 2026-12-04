@@ -15,6 +15,8 @@ export interface EmergencyContact {
   url: string;
 }
 
+export const EMERGENCY_VET_SEARCH_URL = "https://www.google.com/maps/search/?api=1&query=emergency%20veterinarian";
+
 export const EMERGENCY_CONTACTS: EmergencyContact[] = [
   {
     id: "aspca_apcc",

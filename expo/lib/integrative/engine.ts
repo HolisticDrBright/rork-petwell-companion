@@ -58,8 +58,8 @@ function recFromItem(item: CatalogItem, pet: PetLite): Recommendation {
     contraindications: [...item.contraindications, ...item.medInteractions],
     whenToAskVet: askVetFirst
       ? `Before starting — confirm it's appropriate for ${pet.name}.`
-      : "If you see no response in a few weeks, or any new signs appear.",
-    whatToTrack: "Response over 2–4 weeks; stop and ask your vet if anything worsens.",
+      : "Ask your vet before starting. Contact them if new signs appear.",
+    whatToTrack: "Follow your vet's monitoring instructions and contact them if symptoms worsen.",
     source: item.source,
   };
 }

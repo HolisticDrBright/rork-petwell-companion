@@ -1,6 +1,6 @@
 import { useSaveAction } from "@/hooks/useSaveAction";
 import { SaveStatus } from "@/components/SaveStatus";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { Check, ExternalLink, ListPlus, MapPin, ShieldAlert } from "lucide-react-native";
 import React, { useCallback, useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -9,7 +9,7 @@ import { EmergencyContacts } from "@/components/EmergencyContacts";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { Card, Disclaimer, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
-import { NOT_FOUND_NOT_SAFE } from "@/lib/toxins/contacts";
+import { EMERGENCY_VET_SEARCH_URL, NOT_FOUND_NOT_SAFE } from "@/lib/toxins/contacts";
 import { buildEmergencyAction, SEVERITY_LABEL } from "@/lib/toxins/safety";
 import { getToxinBySlug } from "@/lib/toxins/search";
 import type { ToxinSeverity } from "@/lib/toxins/types";
@@ -41,7 +41,6 @@ function urgencyForSeverity(sev: ToxinSeverity): "green" | "amber" | "red" {
 
 export default function ToxinDetailScreen() {
   const { saving, saveError, runSave } = useSaveAction();
-  const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { selectedPet, addLog, todayIso } = usePets();
   const [saved, setSaved] = useState<boolean>(false);
@@ -120,7 +119,7 @@ export default function ToxinDetailScreen() {
             label="Find an emergency vet"
             icon={<MapPin size={18} color="#fff" />}
             variant="coral"
-            onPress={() => router.push({ pathname: "/telehealth", params: { urgent: "1" } })}
+            onPress={() => void Linking.openURL(EMERGENCY_VET_SEARCH_URL).catch(() => {})}
           />
         </View>
 
@@ -187,7 +186,9 @@ export default function ToxinDetailScreen() {
             </Text>
           </Pressable>
           <View style={styles.provMetaRow}>
-            <Text style={styles.provMeta}>Reviewed {toxin.lastReviewed}</Text>
+            <Text style={styles.provMeta}>
+              {toxin.evidenceStatus === "vet_reviewed" ? "Reviewed" : "Summary dated"} {toxin.lastReviewed}
+            </Text>
             <View style={styles.reviewBadge}>
               <Text style={styles.reviewBadgeText}>
                 {toxin.evidenceStatus === "vet_reviewed" ? "Vet reviewed" : "Pending vet review"}

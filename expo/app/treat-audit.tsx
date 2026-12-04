@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { AlertTriangle, Check, Cookie, Flame, Repeat, ShieldAlert, Sparkles } from "lucide-react-native";
+import { AlertTriangle, CircleHelp, Cookie, Flame, Repeat, ShieldAlert, Sparkles } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -13,7 +13,7 @@ import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
 
 const VERDICT_STYLE: Record<Verdict, { color: string; bg: string; Icon: React.ComponentType<{ size?: number; color?: string }>; label: string }> = {
-  ok: { color: Colors.green600, bg: Colors.green100, Icon: Check, label: "Okay occasionally" },
+  no_match: { color: Colors.ink, bg: Colors.cream, Icon: CircleHelp, label: "No listed concerns found" },
   caution: { color: Colors.amber600, bg: Colors.amber100, Icon: AlertTriangle, label: "Use caution" },
   avoid: { color: Colors.red600, bg: Colors.red100, Icon: ShieldAlert, label: "Avoid" },
 };
@@ -49,7 +49,7 @@ function ResultCard({ r }: { r: TreatAuditResult }) {
         </View>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{r.dailyBudgetTreats ?? "—"}</Text>
-          <Text style={styles.statLabel}>/ day max</Text>
+          <Text style={styles.statLabel}>estimated daily cap</Text>
         </View>
       </View>
 
@@ -92,7 +92,7 @@ function ResultCard({ r }: { r: TreatAuditResult }) {
 
       {/* Safer swaps */}
       <View>
-        <Text style={styles.swapTitle}>Safer swaps</Text>
+        <Text style={styles.swapTitle}>Choosing a treat</Text>
         {r.saferSwaps.map((s, i) => (
           <View key={i} style={styles.swapRow}>
             <Repeat size={14} color={Colors.teal700} style={{ marginTop: 2 }} />

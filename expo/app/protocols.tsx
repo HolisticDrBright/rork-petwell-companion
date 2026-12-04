@@ -27,7 +27,7 @@ export default function ProtocolsScreen() {
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenHeader title="Natural support library" subtitle="Food-first, vet-safe protocols" />
+      <ScreenHeader title="Natural support library" subtitle="Food-first ideas to discuss with your vet" />
       <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
         <InfoNote>
           Each protocol is supportive care — never a treatment for disease. Content is curated from veterinary and

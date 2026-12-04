@@ -20,12 +20,9 @@ export const TRIAGE_TO_SYSTEM: Record<string, string> = {
   appetite: "gut",
   skin: "skin",
   ear: "skin",
-  eye: "immune",
   urinary: "renal",
   mobility: "msk",
   teeth: "dental",
-  energy: "metabolic",
-  generic: "immune",
 };
 
 export const EVIDENCE_GRADES: Record<EvidenceGrade, { label: string; note: string }> = {
@@ -162,7 +159,7 @@ export const CATALOG: CatalogItem[] = [
     speciesSafety: { dog: "caution", cat: "caution" },
     evidence: "C",
     contraindications: [],
-    medInteractions: ["Give 1–2 h apart from oral medications (absorption)"],
+    medInteractions: ["Can affect absorption of oral medicines. Ask your vet how to time it."],
     askVetFirst: true,
     source: "Traditional demulcent use.",
     thermalNature: "neutral",
