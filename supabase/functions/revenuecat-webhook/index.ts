@@ -18,10 +18,15 @@ Deno.serve(webhookHandler({
 
   async attributionFor(userIds) {
     const { data, error } = await serviceClient().from("creator_attributions")
-      .select("partner_id, attributed_at").in("user_id", userIds).order("attributed_at").limit(1);
+      .select("partner_id, attributed_at, share_percent, term_months, hold_days")
+      .in("user_id", userIds).order("attributed_at").limit(1);
     if (error) throw error;
     const first = data?.[0];
-    return first ? { partnerId: first.partner_id, attributedAt: first.attributed_at } : null;
+    return first ? {
+      partnerId: first.partner_id,
+      attributedAt: first.attributed_at,
+      terms: { share_percent: first.share_percent, term_months: first.term_months, hold_days: first.hold_days },
+    } : null;
   },
 
   async accountExists(userIds) {
@@ -36,9 +41,11 @@ Deno.serve(webhookHandler({
     return data?.id ?? null;
   },
 
-  async paymentByTransaction(transactionId) {
-    const { data, error } = await serviceClient().from("subscription_payments")
-      .select("partner_id").eq("kind", "payment").eq("transaction_id", transactionId).order("occurred_at").limit(1);
+  async paymentByTransaction(transactionId, store) {
+    const query = serviceClient().from("subscription_payments")
+      .select("partner_id").eq("kind", "payment").eq("transaction_id", transactionId);
+    const { data, error } = await (store === null ? query.is("store", null) : query.eq("store", store))
+      .order("occurred_at").order("event_id").limit(1);
     if (error) throw error;
     const first = data?.[0];
     return first ? { partnerId: first.partner_id } : null;

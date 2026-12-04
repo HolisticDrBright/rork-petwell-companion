@@ -10,8 +10,8 @@
  * The rules:
  *   - RevenueCat sends the value set in its dashboard as the Authorization
  *     header. A request without exactly that value is refused.
- *   - A line is written for a payment, a renewal, a one-off purchase or a
- *     refund, in production only. Trials, sandbox purchases, cancellations
+ *   - A line is written for a payment, refund or refund reversal, in production
+ *     only. Trials, sandbox purchases, cancellations
  *     that move no money and every other event are answered and ignored.
  *   - Amounts are US dollars as RevenueCat reports them. Proceeds are the
  *     price less the store's commission and tax. When the store does not say
@@ -26,9 +26,15 @@
  */
 import { CREATOR_CODE_ATTRIBUTE, canonicalCreatorCode, isCreatorCodeShape } from "../_shared/creatorCode.ts";
 
-export interface LedgerRow {
+export interface CreatorTerms {
+  share_percent: number;
+  term_months: number;
+  hold_days: number;
+}
+
+export interface LedgerRow extends Partial<CreatorTerms> {
   event_id: string;
-  kind: "payment" | "refund";
+  kind: "payment" | "refund" | "refund_reversal";
   subscriber_key: string;
   partner_id: string | null;
   store: string | null;
@@ -44,13 +50,13 @@ export interface WebhookDeps {
   /** The exact Authorization header RevenueCat is set to send. Null or empty when the server has not been given one. */
   secret: string | null;
   /** The earliest attribution held by any of these accounts, or null. */
-  attributionFor(userIds: string[]): Promise<{ partnerId: string; attributedAt: string } | null>;
+  attributionFor(userIds: string[]): Promise<{ partnerId: string; attributedAt: string; terms: CreatorTerms } | null>;
   /** Whether any of these accounts still exists. */
   accountExists(userIds: string[]): Promise<boolean>;
   /** The creator a code belongs to, retired or not, or null. */
   partnerByCode(code: string): Promise<string | null>;
   /** The payment on file for a store transaction, or null when there is none. */
-  paymentByTransaction(transactionId: string): Promise<{ partnerId: string | null } | null>;
+  paymentByTransaction(transactionId: string, store: string | null): Promise<{ partnerId: string | null } | null>;
   /** Writes one line. "duplicate" when this event has been recorded before. */
   record(row: LedgerRow): Promise<"recorded" | "duplicate">;
   /** A one-way hash, the same for the same input every time. */
@@ -60,7 +66,7 @@ export interface WebhookDeps {
 }
 
 type Event = Record<string, unknown>;
-export interface Money { kind: "payment" | "refund"; gross: number; proceeds: number | null }
+export interface Money { kind: LedgerRow["kind"]; gross: number; proceeds: number | null }
 
 const PAYMENT_TYPES = new Set(["INITIAL_PURCHASE", "RENEWAL", "NON_RENEWING_PURCHASE"]);
 const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,6 +105,9 @@ export function moneyFromEvent(event: Event): Money | null {
   let kind: Money["kind"];
   if (PAYMENT_TYPES.has(event.type as string) && price > 0) {
     kind = "payment";
+    amount = price;
+  } else if (event.type === "REFUND_REVERSED" && price > 0) {
+    kind = "refund_reversal";
     amount = price;
   } else if (event.type === "CANCELLATION" && (price < 0 || event.cancel_reason === "CUSTOMER_SUPPORT")) {
     // A refund arrives as a cancellation. RevenueCat documents its price as negative and its reason as
@@ -193,12 +202,14 @@ export function webhookHandler(deps: WebhookDeps) {
       const accounts = [...new Set(names.filter(name => ACCOUNT_ID.test(name)).map(name => name.toLowerCase()))];
       const subscriber = accounts[0] ?? text(event.original_app_user_id) ?? names[0];
       const transactionId = text(event.transaction_id);
+      const store = text(event.store);
 
       let partnerId: string | null = null;
-      if (money.kind === "refund") {
-        // Charged to whoever was credited for the payment. If that payment is not on
-        // file nobody was credited for it, so nobody is charged.
-        const paid = transactionId ? await deps.paymentByTransaction(transactionId) : null;
+      let terms: CreatorTerms | undefined;
+      if (money.kind !== "payment") {
+        // Record the adjustment even if its purchase hasn't arrived. The
+        // statement resolves it against the original store transaction.
+        const paid = transactionId ? await deps.paymentByTransaction(transactionId, store) : null;
         partnerId = paid?.partnerId ?? null;
       } else {
         const held = accounts.length > 0 ? await deps.attributionFor(accounts) : null;
@@ -207,7 +218,10 @@ export function webhookHandler(deps: WebhookDeps) {
           const heldSince = instantOf(held.attributedAt);
           // Not knowing when is a fault on our side. Failing asks for a retry; guessing would short a creator.
           if (!Number.isFinite(heldSince)) throw new TypeError("unreadable attribution time");
-          if (heldSince <= occurred) partnerId = held.partnerId;
+          if (heldSince <= occurred) {
+            partnerId = held.partnerId;
+            terms = held.terms;
+          }
         } else if (accounts.length === 0 || !await deps.accountExists(accounts)) {
           // No account to ask: it has been deleted, or the purchase was made without one. The code
           // attached to the purchase account is all there is. An account that exists and holds no
@@ -222,13 +236,14 @@ export function webhookHandler(deps: WebhookDeps) {
         kind: money.kind,
         subscriber_key: await deps.hash(subscriber),
         partner_id: partnerId,
-        store: text(event.store),
+        store,
         product_id: text(event.product_id),
         transaction_id: transactionId,
         original_transaction_id: text(event.original_transaction_id),
         gross_usd: money.gross,
         proceeds_usd: money.proceeds,
         occurred_at: new Date(occurred).toISOString(),
+        ...terms,
       });
       return outcome === "duplicate" ? ignored("already recorded") : answer({ recorded: true });
     } catch (error) {

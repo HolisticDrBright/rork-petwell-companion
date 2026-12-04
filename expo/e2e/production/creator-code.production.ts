@@ -28,16 +28,17 @@ type Person = keyof typeof PEOPLE;
 const CREATORS: Record<string, string> = { SAMPLE: "Sample Creator", EXAMPLERESCUE: "Example Rescue" };
 interface Held { code: string; name: string; attributed_at: string }
 
-const terms = { share_percent: 25, term_months: 24, hold_days: 30, active: true };
+const terms = { share_percent: 25, term_months: 12, hold_days: 30, active: true };
+const balances = { refunds_reversed_usd: 0, prior_balance_usd: 0, paid_usd: 0, unmatched_adjustments: 0, included_hold_days: 30 };
 /** The figures supabase/tests/creator-codes.sql arrives at for the same two quarters, read on 15 February 2027. */
 const STATEMENTS: Record<string, Record<string, unknown>[]> = {
   "2026-10-01": [
-    { code: "SAMPLE", name: "Sample Creator", ...terms, subscribers: 2, payments_usd: 40, refunds_usd: -10, settled_proceeds_usd: 25.5, held_proceeds_usd: 0, payable_usd: 6.38, held_usd: 0, unpriced_payments: 0 },
-    { code: "EXAMPLERESCUE", name: "Example Rescue", ...terms, subscribers: 2, payments_usd: 59.99, refunds_usd: 0, settled_proceeds_usd: 35, held_proceeds_usd: 0, payable_usd: 8.75, held_usd: 0, unpriced_payments: 1 },
+    { code: "SAMPLE", name: "Sample Creator", ...terms, ...balances, subscribers: 2, payments_usd: 40, refunds_usd: -10, settled_proceeds_usd: 25.5, held_proceeds_usd: 0, payable_usd: 6.38, held_usd: 0, unpriced_payments: 0, balance_usd: 6.38 },
+    { code: "EXAMPLERESCUE", name: "Example Rescue", ...terms, ...balances, subscribers: 2, payments_usd: 59.99, refunds_usd: 0, settled_proceeds_usd: 35, held_proceeds_usd: 0, payable_usd: 8.75, held_usd: 0, unpriced_payments: 1, balance_usd: 8.75 },
   ],
   "2027-01-01": [
-    { code: "SAMPLE", name: "Sample Creator", ...terms, subscribers: 0, payments_usd: 0, refunds_usd: -10, settled_proceeds_usd: -8.5, held_proceeds_usd: 0, payable_usd: -2.13, held_usd: 0, unpriced_payments: 0 },
-    { code: "EXAMPLERESCUE", name: "Example Rescue", ...terms, subscribers: 1, payments_usd: 50, refunds_usd: 0, settled_proceeds_usd: 0, held_proceeds_usd: 35, payable_usd: 0, held_usd: 8.75, unpriced_payments: 0 },
+    { code: "SAMPLE", name: "Sample Creator", ...terms, ...balances, subscribers: 0, payments_usd: 0, refunds_usd: -10, settled_proceeds_usd: -8.5, held_proceeds_usd: 0, payable_usd: -2.13, held_usd: 0, unpriced_payments: 0, balance_usd: -2.13 },
+    { code: "EXAMPLERESCUE", name: "Example Rescue", ...terms, ...balances, subscribers: 1, payments_usd: 50, refunds_usd: 0, settled_proceeds_usd: 0, held_proceeds_usd: 35, payable_usd: 0, held_usd: 8.75, unpriced_payments: 0, balance_usd: 0 },
   ],
 };
 
@@ -139,7 +140,7 @@ function standIn() {
         state.statementsAsked.push(String(body.p_quarter_start));
         // The real function lists every creator for every quarter, at zero when nothing happened in it.
         return json(STATEMENTS[String(body.p_quarter_start)] ?? STATEMENTS["2026-10-01"].map(row => ({
-          ...row, subscribers: 0, payments_usd: 0, refunds_usd: 0, settled_proceeds_usd: 0, held_proceeds_usd: 0, payable_usd: 0, held_usd: 0, unpriced_payments: 0,
+          ...row, ...balances, subscribers: 0, payments_usd: 0, refunds_usd: 0, settled_proceeds_usd: 0, held_proceeds_usd: 0, payable_usd: 0, held_usd: 0, unpriced_payments: 0, balance_usd: 0,
         })));
       }
       if (rpc === "admin_creator_partners") {
@@ -348,27 +349,27 @@ test("an admin reads each quarter's statement and exports it, and nobody else ca
   await page.getByText("Creator codes & payouts", { exact: true }).click();
   await expect(page).toHaveURL(/\/admin-creators$/);
 
-  // The quarter in progress. Nothing in it is final yet.
+  // In the open quarter, refund debt carries forward on the creator's balance.
   await expect(page.getByRole("heading", { name: "January to March 2027" })).toBeVisible();
-  await expect(page.getByText(/Still open\. Amounts for this quarter can change until May 1, 2027/)).toBeVisible();
+  await expect(page.getByText("The quarter remains on hold through May 1, 2027.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Later quarter" })).toBeDisabled();
   const total = (label: string) => page.getByText(label, { exact: true }).locator("xpath=following-sibling::*[1]");
-  await expect(total("Payable now, all creators")).toHaveText("-$2.13");
+  await expect(total("Positive balances, all creators")).toHaveText("$0.00");
+  await expect(total("Offset against future earnings")).toHaveText("$2.13");
   await expect(total("On hold, all creators")).toHaveText("$8.75");
 
   // The quarter before, which closed on 31 January.
   await page.getByRole("button", { name: "Earlier quarter" }).click();
   await expect(page.getByRole("heading", { name: "October to December 2026" })).toBeVisible();
-  // One payment in this quarter is still waiting for the store's figure, so "final" comes with that said.
-  await expect(page.getByText("Closed on January 31, 2027. These amounts are final, apart from payments with no proceeds on file.", { exact: true })).toBeVisible();
-  await expect(total("Payable now, all creators")).toHaveText("$15.13");
+  await expect(page.getByText("Hold ended on January 31, 2027. Reconcile the statement with store reports before paying.", { exact: true })).toBeVisible();
+  await expect(total("Positive balances, all creators")).toHaveText("$15.13");
   await expect(total("On hold, all creators")).toHaveText("$0.00");
   expect(state.statementsAsked).toEqual(["2027-01-01", "2026-10-01"]);
 
   const sample = page.getByText("Sample Creator", { exact: true }).locator("xpath=ancestor::*[.//*[text()='Accounts that entered this code']][1]");
-  await expect(sample).toContainText("25% of proceeds for 24 months per subscriber, 30-day hold.");
+  await expect(sample).toContainText("New referrals earn 25% of proceeds for 12 months, with a 30-day hold.");
   const sampleFigure = (label: string) => sample.getByText(label, { exact: true }).locator("xpath=following-sibling::*[1]");
-  await expect(sampleFigure("Payable now")).toHaveText("$6.38");
+  await expect(sampleFigure("Remaining balance")).toHaveText("$6.38");
   await expect(sampleFigure("Paying subscribers this quarter")).toHaveText("2");
   await expect(sampleFigure("Payments")).toHaveText("$40.00");
   await expect(sampleFigure("Refunds")).toHaveText("-$10.00");
@@ -384,15 +385,15 @@ test("an admin reads each quarter's statement and exports it, and nobody else ca
   expect(download.suggestedFilename()).toBe("petwell-creator-payouts-2026-10-01.csv");
   const lines = (await readFile(await download.path(), "utf8")).trimEnd().split("\r\n");
   expect(lines).toHaveLength(3);
-  expect(lines[0]).toMatch(/^Quarter,Creator,Code,Share \(%\),Paying subscribers,Payments \(USD\),Refunds \(USD\)/);
-  expect(lines[1]).toBe("October to December 2026,Sample Creator,SAMPLE,25,2,40.00,-10.00,25.50,0.00,6.38,0.00,0,2027-02-15T12:00:00.000Z");
-  expect(lines[2]).toBe("October to December 2026,Example Rescue,EXAMPLERESCUE,25,2,59.99,0.00,35.00,0.00,8.75,0.00,1,2027-02-15T12:00:00.000Z");
+  expect(lines[0]).toMatch(/^Quarter,Creator,Code,New referral share \(%\),Paying subscribers,Payments \(USD\),Refunds \(USD\)/);
+  expect(lines[1]).toBe("October to December 2026,Sample Creator,SAMPLE,25,2,40.00,-10.00,0.00,25.50,0.00,6.38,0.00,0.00,0.00,6.38,0,0,2027-02-15T12:00:00.000Z");
+  expect(lines[2]).toBe("October to December 2026,Example Rescue,EXAMPLERESCUE,25,2,59.99,0.00,0.00,35.00,0.00,8.75,0.00,0.00,0.00,8.75,1,0,2027-02-15T12:00:00.000Z");
 
-  // A closed quarter with nothing waiting on the store is final, with nothing added.
+  // A past quarter with no remaining balance.
   await page.getByRole("button", { name: "Earlier quarter" }).click();
   await expect(page.getByRole("heading", { name: "July to September 2026" })).toBeVisible();
-  await expect(page.getByText("Closed on October 31, 2026. These amounts are final.", { exact: true })).toBeVisible();
-  await expect(total("Payable now, all creators")).toHaveText("$0.00");
+  await expect(page.getByText("Hold ended on October 31, 2026. Reconcile the statement with store reports before paying.", { exact: true })).toBeVisible();
+  await expect(total("Positive balances, all creators")).toHaveText("$0.00");
   await expect(page.getByText(/no proceeds on file/)).toHaveCount(0);
   await page.getByRole("button", { name: "Later quarter" }).click();
   await expect(page.getByRole("heading", { name: "October to December 2026" })).toBeVisible();

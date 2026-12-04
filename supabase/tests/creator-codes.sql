@@ -8,7 +8,7 @@
 --   * nobody but the account itself can read its attribution, and no app user
 --     can read the list of creators or the payment ledger;
 --   * the statement pays the agreed share of what Petwell received, and only
---     that: 25% by default, for payments inside 24 months of the subscriber's
+--     that: 25% by default, for payments inside 12 months of the subscriber's
 --     first payment, held for 30 days, with a refund taken off the quarter of
 --     the payment it reverses when it arrives inside the hold and off the
 --     quarter it arrives in when it arrives later;
@@ -34,8 +34,8 @@ do $$
 declare terms record;
 begin
   select share_percent, term_months, hold_days into terms from public.creator_partners where code = 'SAMPLE';
-  if terms.share_percent <> 25 or terms.term_months <> 24 or terms.hold_days <> 30 then
-    raise exception 'A new creator must default to 25%% for 24 months with a 30-day hold, got % / % / %',
+  if terms.share_percent <> 25 or terms.term_months <> 12 or terms.hold_days <> 30 then
+    raise exception 'A new creator must default to 25%% for 12 months with a 30-day hold, got % / % / %',
       terms.share_percent, terms.term_months, terms.hold_days;
   end if;
   -- A code is capitals and digits, three to twenty of them, and no two creators share one.
@@ -175,11 +175,11 @@ insert into public.subscription_payments(event_id, kind, subscriber_key, partner
   -- Bob, with Example Rescue's code: one yearly payment in December, one in February that is still inside the hold.
   ('b1','payment','k-bob','f0e0d0c0-b0a0-4000-8000-0000000000a2','tx-b1', 50.00, 35.00,'2026-12-20 12:00+00'),
   ('b2','payment','k-bob','f0e0d0c0-b0a0-4000-8000-0000000000a2','tx-b2', 50.00, 35.00,'2027-02-01 12:00+00'),
-  -- A subscriber of more than two years: the term has run out, so this payment earns nothing.
-  ('o1','payment','k-old','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-o1', 10.00,  8.50,'2024-09-01 12:00+00'),
+  -- A subscriber of more than one year: the term has run out.
+  ('o1','payment','k-old','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-o1', 10.00,  8.50,'2025-09-01 12:00+00'),
   ('o2','payment','k-old','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-o2', 10.00,  8.50,'2026-10-05 12:00+00'),
-  -- The edge of the term: first paid on 20 October 2024, so the 24 months end as 20 October 2026 begins.
-  ('e1','payment','k-edge','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-e1', 10.00,  8.50,'2024-10-20 00:00+00'),
+  -- The edge of the term: 12 months after 20 October 2025.
+  ('e1','payment','k-edge','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-e1', 10.00,  8.50,'2025-10-20 00:00+00'),
   ('e2','payment','k-edge','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-e2', 10.00,  8.50,'2026-10-19 23:59+00'),
   ('e3','payment','k-edge','f0e0d0c0-b0a0-4000-8000-0000000000a1','tx-e3', 10.00,  8.50,'2026-10-20 00:00+00'),
   -- A payment the store reported no proceeds for. It is counted, flagged, and earns nothing until that is known.
@@ -202,8 +202,8 @@ begin
   exception when check_violation then null; end;
   -- One attribution per account, even for the server.
   begin
-    insert into public.creator_attributions(user_id, partner_id, code)
-      values ('f0e0d0c0-b0a0-4000-8000-000000000062', 'f0e0d0c0-b0a0-4000-8000-0000000000a2', 'EXAMPLERESCUE');
+    insert into public.creator_attributions(user_id, partner_id, code, share_percent, term_months, hold_days)
+      values ('f0e0d0c0-b0a0-4000-8000-000000000062', 'f0e0d0c0-b0a0-4000-8000-0000000000a2', 'EXAMPLERESCUE', 25, 12, 30);
     raise exception 'An account was attributed twice';
   exception when unique_violation then null; end;
 end $$;
@@ -288,7 +288,7 @@ begin
 end $$;
 reset role;
 
--- A creator on other terms is paid on those terms.
+-- Updating the offer applies to future referrals only, including the hold.
 select set_config('request.jwt.claims','{"role":"service_role"}',true) is not null as as_service;
 update public.creator_partners set share_percent = 50, hold_days = 60 where code = 'EXAMPLERESCUE';
 set local role authenticated;
@@ -297,12 +297,9 @@ do $$
 declare rescue record;
 begin
   select * into rescue from public.admin_creator_payouts('2026-10-01', '2027-02-15 00:00+00') where code = 'EXAMPLERESCUE';
-  -- 20 December plus 60 days is 18 February, so on the 15th the December payment is held again.
-  if rescue.payable_usd <> 0 or rescue.held_usd <> 17.50 then raise exception 'Terms set on the creator were not used: %', row_to_json(rescue); end if;
-  -- Once those 60 days are up it is payable, at the creator's own 50%.
-  select * into rescue from public.admin_creator_payouts('2026-10-01', '2027-02-18 12:00+00') where code = 'EXAMPLERESCUE';
-  if rescue.payable_usd <> 17.50 or rescue.held_usd <> 0 or rescue.share_percent <> 50 then
-    raise exception 'A creator on 50%% must be paid 50%% of what has been released: %', row_to_json(rescue);
+  if rescue.payable_usd <> 8.75 or rescue.held_usd <> 0 or rescue.share_percent <> 50
+    or rescue.included_hold_days <> 30 then
+    raise exception 'New terms changed a prior commission or hold: %', row_to_json(rescue);
   end if;
 end $$;
 reset role;
@@ -360,6 +357,54 @@ begin
   select * into sample from public.admin_creator_payouts('2026-10-01', '2027-02-15 00:00+00') where code = 'SAMPLE';
   if sample.payable_usd <> 6.38 or sample.subscribers <> 2 then
     raise exception 'Deleting a subscriber''s account changed what the creator is owed: %', row_to_json(sample);
+  end if;
+end $$;
+reset role;
+
+-- A delayed purchase links a prior refund without replacing its event.
+insert into public.creator_partners(id, name, code)
+  values ('f0e0d0c0-b0a0-4000-8000-0000000000a5', 'Pilot Creator', 'PILOT');
+insert into public.subscription_payments(event_id, kind, subscriber_key, store, transaction_id, gross_usd, occurred_at)
+  values ('pilot-refund', 'refund', 'k-pilot', 'APP_STORE', 'pilot-1', -10, '2026-08-10T12:00:00Z');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"f0e0d0c0-b0a0-4000-8000-000000000061","role":"authenticated"}',true);
+do $$
+begin
+  if (select unmatched_adjustments from public.admin_creator_payouts('2026-07-01', '2026-11-01T00:00:00Z')
+    where code = 'PILOT') <> 1 then raise exception 'A missing purchase did not flag the statement'; end if;
+end $$;
+reset role;
+
+insert into public.subscription_payments(event_id, kind, subscriber_key, partner_id, store, transaction_id, gross_usd, proceeds_usd, occurred_at)
+  values ('pilot-buy', 'payment', 'k-pilot', 'f0e0d0c0-b0a0-4000-8000-0000000000a5', 'APP_STORE', 'pilot-1', 10, 8, '2026-04-01T12:00:00Z');
+insert into public.creator_payout_payments(partner_id, quarter_start, paid_usd, paid_at, payment_reference)
+  values ('f0e0d0c0-b0a0-4000-8000-0000000000a5', '2026-04-01', 2, '2026-07-31T12:00:00Z', 'fixture-payout-1');
+update public.creator_partners set share_percent = 50, term_months = 4, hold_days = 60 where code = 'PILOT';
+insert into public.subscription_payments(event_id, kind, subscriber_key, partner_id, store, transaction_id, gross_usd, proceeds_usd, occurred_at)
+  values ('pilot-next', 'payment', 'k-pilot', 'f0e0d0c0-b0a0-4000-8000-0000000000a5', 'APP_STORE', 'pilot-2', 20, 16, '2026-10-01T12:00:00Z');
+insert into public.subscription_payments(event_id, kind, subscriber_key, store, transaction_id, gross_usd, occurred_at)
+  values ('pilot-reversal', 'refund_reversal', 'k-pilot', 'APP_STORE', 'pilot-1', 10, '2026-12-20T12:00:00Z'),
+         ('pilot-reversal-extra', 'refund_reversal', 'k-pilot', 'APP_STORE', 'pilot-1', 10, '2026-12-21T12:00:00Z');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"f0e0d0c0-b0a0-4000-8000-000000000061","role":"authenticated"}',true);
+do $$
+declare pilot record;
+begin
+  select * into pilot from public.admin_creator_payouts('2026-04-01', '2027-02-01T00:00:00Z') where code = 'PILOT';
+  if pilot.payable_usd <> 2 or pilot.paid_usd <> 2 or pilot.balance_usd <> 0 then
+    raise exception 'The recorded payout or original $2 commission changed: %', row_to_json(pilot);
+  end if;
+  select * into pilot from public.admin_creator_payouts('2026-07-01', '2027-02-01T00:00:00Z') where code = 'PILOT';
+  if pilot.refunds_usd <> -10 or pilot.balance_usd <> -2 or pilot.unmatched_adjustments <> 0 then
+    raise exception 'The late refund did not link to the original purchase: %', row_to_json(pilot);
+  end if;
+  select * into pilot from public.admin_creator_payouts('2026-10-01', '2026-12-10T00:00:00Z') where code = 'PILOT';
+  if pilot.payable_usd <> 4 or pilot.prior_balance_usd <> -2 or pilot.balance_usd <> 2 then
+    raise exception 'The next quarter did not offset the refund using the original terms: %', row_to_json(pilot);
+  end if;
+  select * into pilot from public.admin_creator_payouts('2026-10-01', '2027-02-01T00:00:00Z') where code = 'PILOT';
+  if pilot.refunds_reversed_usd <> 10 or pilot.balance_usd <> 4 then
+    raise exception 'The reversal must restore the exact original commission at most once: %', row_to_json(pilot);
   end if;
 end $$;
 reset role;

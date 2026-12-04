@@ -297,17 +297,19 @@ assert.equal(usd(1234.5), "$1,234.50");
 assert.equal(usd(1234567.891), "$1,234,567.89");
 assert.equal(usd(Number.NaN), "not known");
 
+const balanceDefaults = { refunds_reversed_usd: 0, prior_balance_usd: 0, paid_usd: 0, unmatched_adjustments: 0, included_hold_days: 30 };
 const fromServer = [
-  { code: "SAMPLE", name: "Sample Creator", share_percent: 25, term_months: 24, hold_days: 30, active: true, subscribers: 2,
-    payments_usd: 40, refunds_usd: -10, settled_proceeds_usd: 25.5, held_proceeds_usd: 0, payable_usd: 6.38, held_usd: 0, unpriced_payments: 0 },
+  { ...balanceDefaults, code: "SAMPLE", name: "Sample Creator", share_percent: 25, term_months: 12, hold_days: 30, active: true, subscribers: 2,
+    payments_usd: 40, refunds_usd: -10, settled_proceeds_usd: 25.5, held_proceeds_usd: 0, payable_usd: 6.38, held_usd: 0, unpriced_payments: 0, balance_usd: 6.38 },
   // Postgres may send exact numbers as text. They are the same numbers.
-  { code: "EXAMPLERESCUE", name: "Example Rescue", share_percent: "25.00", term_months: 24, hold_days: 30, active: true, subscribers: "2",
-    payments_usd: "59.99", refunds_usd: "0", settled_proceeds_usd: "35.00", held_proceeds_usd: "0", payable_usd: "8.75", held_usd: "2.50", unpriced_payments: "1" },
+  { ...balanceDefaults, code: "EXAMPLERESCUE", name: "Example Rescue", share_percent: "25.00", term_months: 12, hold_days: 30, active: true, subscribers: "2",
+    payments_usd: "59.99", refunds_usd: "0", settled_proceeds_usd: "35.00", held_proceeds_usd: "0", payable_usd: "8.75", held_usd: "2.50", unpriced_payments: "1", balance_usd: "8.75" },
 ];
 const rows = parsePayoutRows(fromServer) as PayoutRow[];
 assert.equal(rows.length, 2);
-assert.deepEqual(rows[0], { code: "SAMPLE", name: "Sample Creator", sharePercent: 25, termMonths: 24, holdDays: 30, active: true, subscribers: 2,
-  paymentsUsd: 40, refundsUsd: -10, settledProceedsUsd: 25.5, heldProceedsUsd: 0, payableUsd: 6.38, heldUsd: 0, unpricedPayments: 0 });
+assert.deepEqual(rows[0], { code: "SAMPLE", name: "Sample Creator", sharePercent: 25, termMonths: 12, holdDays: 30, active: true, subscribers: 2,
+  paymentsUsd: 40, refundsUsd: -10, settledProceedsUsd: 25.5, heldProceedsUsd: 0, payableUsd: 6.38, heldUsd: 0, unpricedPayments: 0,
+  refundsReversedUsd: 0, priorBalanceUsd: 0, paidUsd: 0, balanceUsd: 6.38, unmatchedAdjustments: 0, includedHoldDays: 30 });
 assert.equal(rows[1].payableUsd, 8.75);
 assert.equal(rows[1].unpricedPayments, 1);
 assert.deepEqual(parsePayoutRows([]), []);
@@ -316,8 +318,9 @@ for (const junk of [null, {}, "rows", [null], [{ ...fromServer[0], payable_usd: 
   [{ ...fromServer[0], code: "" }], [{ ...fromServer[0], active: "yes" }], [fromServer[0], { code: "X" }]]) {
   assert.equal(parsePayoutRows(junk), null, `not a statement: ${JSON.stringify(junk)?.slice(0, 60)}`);
 }
-assert.deepEqual(payoutTotals(rows), { payableUsd: 15.13, heldUsd: 2.5, unpricedPayments: 1, subscribers: 4 });
-assert.deepEqual(payoutTotals([]), { payableUsd: 0, heldUsd: 0, unpricedPayments: 0, subscribers: 0 });
+assert.deepEqual(payoutTotals(rows), { payableUsd: 15.13, positiveBalanceUsd: 15.13, heldUsd: 2.5, unpricedPayments: 1, unmatchedAdjustments: 0, subscribers: 4 });
+assert.deepEqual(payoutTotals([]), { payableUsd: 0, positiveBalanceUsd: 0, heldUsd: 0, unpricedPayments: 0, unmatchedAdjustments: 0, subscribers: 0 });
+assert.equal(payoutTotals([{ ...rows[0], balanceUsd: -2 }, rows[1]]).positiveBalanceUsd, 8.75);
 // Sums of cents stay cents.
 assert.equal(payoutTotals([{ ...rows[0], payableUsd: 0.1 }, { ...rows[0], payableUsd: 0.2 }]).payableUsd, 0.3);
 
@@ -332,9 +335,9 @@ const csv = payoutCsv("2026-10-01", "2027-02-15T00:00:00.000Z", [
 ]);
 const lines = csv.trimEnd().split("\r\n");
 assert.equal(lines.length, 3);
-assert.equal(lines[0], "Quarter,Creator,Code,Share (%),Paying subscribers,Payments (USD),Refunds (USD),Proceeds released (USD),Proceeds on hold (USD),Payable now (USD),On hold (USD),Payments with no proceeds reported,Read at (UTC)");
-assert.equal(lines[1], "October to December 2026,Sample Creator,SAMPLE,25,2,40.00,-10.00,25.50,0.00,6.38,0.00,0,2027-02-15T00:00:00.000Z");
-assert.equal(lines[2], "October to December 2026,\"'=Example, \"\"Rescue\"\"\",EXAMPLERESCUE,25,2,59.99,0.00,35.00,0.00,8.75,2.50,1,2027-02-15T00:00:00.000Z");
+assert.equal(lines[0], "Quarter,Creator,Code,New referral share (%),Paying subscribers,Payments (USD),Refunds (USD),Refunds reversed (USD),Proceeds released (USD),Proceeds on hold (USD),Quarter commission (USD),On hold (USD),Prior balance (USD),Paid (USD),Remaining balance (USD),Payments with no proceeds reported,Unmatched adjustments,Read at (UTC)");
+assert.equal(lines[1], "October to December 2026,Sample Creator,SAMPLE,25,2,40.00,-10.00,0.00,25.50,0.00,6.38,0.00,0.00,0.00,6.38,0,0,2027-02-15T00:00:00.000Z");
+assert.equal(lines[2], "October to December 2026,\"'=Example, \"\"Rescue\"\"\",EXAMPLERESCUE,25,2,59.99,0.00,0.00,35.00,0.00,8.75,2.50,0.00,0.00,8.75,1,0,2027-02-15T00:00:00.000Z");
 console.log("PASS quarters are counted in UTC, a statement that cannot be read in full is refused, and the export is a clean spreadsheet");
 
 // ── What the screens say ────────────────────────────────────────────────────

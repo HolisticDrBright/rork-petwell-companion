@@ -3809,6 +3809,8 @@ export type Database = {
           code: string; name: string; share_percent: number; term_months: number; hold_days: number; active: boolean;
           subscribers: number; payments_usd: number; refunds_usd: number; settled_proceeds_usd: number; held_proceeds_usd: number;
           payable_usd: number; held_usd: number; unpriced_payments: number;
+          refunds_reversed_usd: number; prior_balance_usd: number; paid_usd: number; balance_usd: number;
+          unmatched_adjustments: number; included_hold_days: number;
         }[];
       };
       admin_creator_partners: {

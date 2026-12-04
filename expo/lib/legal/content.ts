@@ -62,7 +62,7 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       title: "Who helps us run Petwell",
       paragraphs: [
-        "We use a small number of service providers that process data on our behalf: Supabase (database, file storage, sign-in, and server functions), Resend (delivery of account emails), Sentry (crash and performance diagnostics), RevenueCat together with Apple and Google (purchase status and payment records; a creator code you enter is also attached to your purchase record there), and OpenAI (only if you turn on AI features — see below).",
+        "We use Supabase for storage, sign-in and server functions, Resend for account email, Sentry for diagnostics, RevenueCat together with Apple and Google for purchase status and payment records, and OpenAI for features you opt into. Petwell can send a creator code you redeem to RevenueCat as part of tracking which creator referred you.",
         "When you look up a product by barcode, the barcode is sent to Open Pet Food Facts, a public product database, to identify it. Your account and your pet's records are not sent with it.",
         "If you invite someone to a pet's Care Circle, that person can see the records you share for that pet until you remove them. Unless you turn it off for that person, this includes the pet's Medical ID and the contact numbers on it.",
         "If your version offers share links and you create one, anyone with that link can read what it shows without a Petwell account. A vet-visit link shows a copy of the summary at the time you made it and expires after 30 days. A Medical ID link shows the current card and its contact details until you turn the link off. You can revoke either kind of link in the app.",

@@ -5,7 +5,7 @@ Petwell pays the creator a share of what it receives from that person's Petwell 
 payments.
 
 The terms this was built to, agreed on 2 December 2026: **25% of what Petwell receives
-after store fees, tax and refunds, for 24 months per subscriber, paid quarterly.** Each
+after store fees, tax and refunds, for 12 months per subscriber, paid quarterly.** Each
 creator's row holds their own share, term and hold, so one creator can be on other terms
 without touching anyone else's.
 
@@ -43,8 +43,9 @@ that leaves open.
 
 1. A payment counts for a creator when the account **already held that creator's code
    when the payment was made**. A payment made before the code was entered never counts.
-2. A refund goes to whoever was credited for the payment it reverses. If that payment
-   is not on file, nobody is charged for the refund.
+2. Refunds and refund reversals match their original payment by store and transaction ID.
+   If an adjustment arrives before that payment, the statement flags the missing payment
+   and applies the adjustment once it arrives.
 3. Only production payments are recorded. Sandbox purchases, free trials and access
    shared by a family member move no money from that person and are ignored.
 4. A refund is a cancellation with a negative price, or one whose reason is a refund by
@@ -59,45 +60,34 @@ that leaves open.
 
 Worked out by the database function `private.creator_payouts`, one quarter at a time.
 
-1. **Proceeds, not price.** The share is taken from what Petwell receives: the price,
-   less the store's commission and tax as RevenueCat reports them, in US dollars.
-2. **The term.** A payment counts for `term_months` (24) from the subscriber's **first
-   payment to Petwell**. See [Choices you can change](#choices-you-can-change).
+1. **Estimated proceeds.** RevenueCat estimates the store commission and tax in US dollars.
+   Reconcile the statement against the store reports before paying.
+2. **The term.** A payment counts for `term_months` (12) from the subscriber's **first
+   payment to Petwell**. Changing the offer only affects newly redeemed codes.
 3. **The hold.** A payment becomes payable `hold_days` (30) after it was made. Until
    then it is shown as on hold.
 4. **Refunds inside the hold** come off the quarter of the payment they reverse, so the
    two cancel before anything is paid.
-5. **Refunds after the hold** come off the quarter they arrive in. That quarter can
-   come out negative for a creator. Take it off their next payment.
+5. **Refunds after the hold** come off the quarter they arrive in. A negative balance
+   automatically offsets future earnings for that creator.
 6. **Quarters** are calendar quarters in UTC.
 7. **No proceeds reported.** If the store did not report what it kept, the payment is
    recorded with its proceeds empty. It is counted, flagged on the statement, and earns
    nothing until the figure is filled in. It is never guessed.
-8. **A refund takes back what its payment earned.** If the store reported no proceeds
-   for the refund, they are worked out from the payment's, in proportion to the amount
-   refunded. If it reported none for the payment, the refund takes nothing back.
+8. **Refund reversals restore commission.** The ledger uses the original payment's
+   proceeds and rate for the amount refunded or restored. A reversal can restore up
+   to the amount already refunded.
 
-A quarter is **closed** 30 days after its last day (the hold). The statement says
-"Closed on" with the date. From then its amounts change only if you fill in missing
-proceeds or change the creator's terms. Pay from closed quarters.
+The screen shows when the quarter's hold ends. Delayed adjustments can still change the
+calculated balance. Keep a copy of the reconciled statement and record the actual transfer.
 
 Worked example, the one the database test uses (`supabase/tests/creator-codes.sql`):
 three $10.00 payments at $8.50 proceeds each, the third refunded eight days later, plus
 one payment from a second subscriber. Payments $40.00, refunds -$10.00, proceeds
 $25.50, share at 25% **$6.38**.
 
-### Choices you can change
-
-These were my calls where the agreement did not say. Each is a small change in the
-migration or the webhook, with a test to update alongside it.
-
-| Choice | As built | The alternative |
-| --- | --- | --- |
-| When the 24 months start | At the subscriber's first payment to Petwell, whoever it was credited to | At the first payment credited to the creator. Costs more for people who subscribed first and entered a code later |
-| An existing subscriber enters a code | Later payments count, inside the term above | Refuse a code once the account has paid |
-| Refund after the hold | Comes off the quarter it arrives in | Claw back from the original quarter and reissue its statement |
-| Tax | Taken off before the share, with the commission | Share calculated before tax |
-| Payments from someone with no code | Recorded, credited to nobody | Not recorded at all. Then the term can only start at the first credited payment |
+An existing subscriber who enters a code can earn commission on later payments within
+12 months of their first Petwell payment. Payments before the referral stay unattributed.
 
 ## Setting it up
 
@@ -164,7 +154,7 @@ In the SQL editor. A code is 3 to 20 capital letters and digits, and no two crea
 can share one.
 
 ```sql
--- On the standard terms: 25%, 24 months, 30-day hold.
+-- On the standard terms: 25%, 12 months, 30-day hold.
 insert into public.creator_partners (name, code) values ('Sample Creator', 'SAMPLE');
 
 -- On other terms.
@@ -186,13 +176,26 @@ one now are credited from their first payment.
 ## Reading the statement
 
 Settings, Admin, "Creator codes & payouts". One quarter at a time, with arrows to step
-back. For each creator: payable now, on hold, paying subscribers, payments, refunds, and
-how many accounts have entered the code. "Export this quarter (.csv)" gives a file a
-spreadsheet opens.
+back. Each row shows quarter commission, prior balance, recorded payout, and remaining
+balance. The CSV includes these figures and separately shows refunds and reversals.
 
 It works in the web build too, which is easier for this than a phone.
 
-**When to pay.** When the quarter says "Closed on". Pay "Payable now".
+**When to pay.** After the hold ends, clear any unmatched adjustments and fill in any
+missing proceeds. Compare estimates with the App Store and Google Play reports. Pay
+the reconciled positive remaining balance, then record the transfer by its unique
+payment reference. A negative balance offsets the next eligible payout.
+
+```sql
+-- Use the actual amount, payment reference, and quarter from the reconciled statement.
+insert into public.creator_payout_payments
+  (partner_id, quarter_start, paid_usd, paid_at, payment_reference)
+select id, date '2027-01-01', 20.00, now(), 'replace-with-actual-reference'
+  from public.creator_partners where code = 'SAMPLE';
+```
+
+Keep the reconciled CSV with the transfer receipt. The database allows one recorded
+transfer per creator per quarter and rejects reuse of a payment reference.
 
 **Payments with no proceeds on file.** The statement points these out. Find them, look
 up what the store paid for each in its own financial report, and fill it in:
@@ -223,10 +226,12 @@ recorded stay with the creator they were credited to. Deleting the row instead t
 code off the account, and later payments are then credited to nobody.
 
 ```sql
-update public.creator_attributions
-   set partner_id = (select id from public.creator_partners where code = 'EXAMPLERESCUE'),
-       code = 'EXAMPLERESCUE'
- where user_id = '<the account id>';
+update public.creator_attributions a
+   set partner_id = p.id, code = p.code, share_percent = p.share_percent,
+       term_months = p.term_months, hold_days = p.hold_days,
+       attributed_at = now()
+  from public.creator_partners p
+ where a.user_id = '<the account id>' and p.code = 'EXAMPLERESCUE' and p.active;
 ```
 
 ## What is stored, and who can read it
@@ -234,8 +239,9 @@ update public.creator_attributions
 | Table | Holds | Who can read it |
 | --- | --- | --- |
 | `creator_partners` | Creators, codes, terms | Admins through the statement. No app user directly |
-| `creator_attributions` | Which account holds which code, and since when | The account itself. It is in "Export all my data" |
-| `subscription_payments` | Every production payment and refund: date, amount, proceeds, plan, store, transaction number, creator credited | Admins through the statement, as totals. No app user directly |
+| `creator_attributions` | Which account holds which code, when it was redeemed, and its saved terms | The account can export its code and date. The terms are available to the payment server |
+| `subscription_payments` | Production payments, refunds and reversals, with store transaction identifiers and saved creator terms | Admins through the statement, as totals |
+| `creator_payout_payments` | Actual payout amount, quarter, date and unique transfer reference | Admins see amounts in the statement. Only a database operator can enter transfers |
 
 The ledger holds **no account id, email or name**. A subscriber is told apart from the
 next by a one-way hash of the account id. Deleting an account removes its code and
@@ -291,16 +297,9 @@ The code is also attached to the subscriber's record at RevenueCat (attribute
 
 - A screen for adding, retiring or re-terming creators. SQL, above.
 - Anything a creator can log in to. They see what you send them.
-- Payouts. The statement says what is owed; paying is by hand.
-- A refund that is later reversed by the store. The reversal is ignored, so the creator
-  stays charged for the refund. Rare; correct it by hand if it happens.
-- Carrying a negative quarter forward. Take it off the next payment by hand.
-- Terms with a start date. The statement is worked out afresh each time it is read,
-  from the creator's terms as they stand. Changing a creator's share, term or hold
-  changes every quarter's statement, the ones already paid included. Export each
-  quarter when you pay it and keep the file as the record of what was paid.
+- Automatic transfers. The operator sends the payout and records the actual transfer.
 - One subscriber under two names. Someone who buys without an account and creates one
-  later can be counted as two subscribers, which can start their 24 months again.
+  later can be counted as two subscribers, which can restart the 12-month period.
   The production app asks for an account before anything else, so this should be rare.
 - A statement run from the SQL editor. The statement function answers only to a
   signed-in admin, so read it in the app.

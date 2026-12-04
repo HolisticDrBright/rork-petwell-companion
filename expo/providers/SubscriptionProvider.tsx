@@ -60,35 +60,19 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
     let active = true;
     (async () => {
-      const auth = getAuthInfo();
-      await subscriptionService.identify(auth.userId, auth.isAnonymous);
-      const snap = await subscriptionService.getSnapshot();
-      const offs = await subscriptionService.getOfferings();
+      // Read the saved session before exposing purchases or syncing a pending code.
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      const user = data.session?.user ?? null;
+      const anon = user ? (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email : true;
+      if (!active) return;
+      await subscriptionService.identify(user?.id ?? null, anon);
+      await creatorCodeService.sync();
+      const [snap, offs] = await Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
       if (!active) return;
       setIsPro(snap.isPro);
       setCustomerInfo(snap.customerInfo);
       setOfferings(offs);
       setReady(true);
-
-      // The saved session is read from storage after the first draw, so the lines
-      // above can run before the app knows who is signed in. Wait for it here,
-      // after `ready`, because renewing a session can take a network round trip.
-      // Someone who is signed in must be the purchase account before anything is
-      // bought, or the purchase is filed under an anonymous one that no account
-      // can be found from.
-      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-      const user = data.session?.user ?? null;
-      const anon = user ? (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email : true;
-      if (user && !anon && user.id !== auth.userId) {
-        await subscriptionService.identify(user.id, false);
-        const now = await subscriptionService.getSnapshot();
-        if (!active) return;
-        setIsPro(now.isPro);
-        setCustomerInfo(now.customerInfo);
-      }
-      // With the purchase account settled: redeem a creator code typed at sign-up,
-      // and attach the account's code to that purchase account. Never rejects.
-      void creatorCodeService.sync();
     })();
 
     return () => {

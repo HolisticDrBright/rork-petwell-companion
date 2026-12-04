@@ -29,7 +29,10 @@ select what, coalesce(ok, false) as ok from (values
       and p.policyname = 'creator_attribution_own_read' and p.cmd = 'SELECT')
     and (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'creator_attributions') = 1),
   ('A signed-in account can read its own code, subject to that policy',
-    has_table_privilege('authenticated', to_regclass('public.creator_attributions'), 'SELECT')),
+    has_column_privilege('authenticated', to_regclass('public.creator_attributions'), 'code', 'SELECT')
+    and exists (select 1 from pg_attribute a
+      where a.attrelid = to_regclass('public.creator_attributions') and a.attname = 'share_percent' and not a.attisdropped
+      and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT'))),
   ('A signed-in account cannot write a code directly, only by redeeming one',
     not has_table_privilege('authenticated', to_regclass('public.creator_attributions'), 'INSERT')
     and not has_table_privilege('authenticated', to_regclass('public.creator_attributions'), 'UPDATE')
@@ -38,8 +41,13 @@ select what, coalesce(ok, false) as ok from (values
   ('An account can hold only one code',
     exists (select 1 from pg_constraint k where k.conrelid = to_regclass('public.creator_attributions') and k.contype = 'u'
       and (select array_agg(a.attname::text) from pg_attribute a where a.attrelid = k.conrelid and a.attnum = any (k.conkey)) = array['user_id'])),
-  ('The payment ledger exists',
-    to_regclass('public.subscription_payments') is not null),
+  ('The payment ledger and private payout receipt table exist',
+    to_regclass('public.subscription_payments') is not null
+    and (select relrowsecurity from pg_class where oid = to_regclass('public.creator_payout_payments'))
+    and not has_table_privilege('anon', to_regclass('public.creator_payout_payments'), 'SELECT')
+    and not has_table_privilege('authenticated', to_regclass('public.creator_payout_payments'), 'SELECT')
+    and not has_table_privilege('authenticated', to_regclass('public.creator_payout_payments'), 'INSERT')
+    and not has_table_privilege('service_role', to_regclass('public.creator_payout_payments'), 'INSERT')),
   ('No app user can read or write the payment ledger',
     (select c.relrowsecurity from pg_class c where c.oid = to_regclass('public.subscription_payments'))
     and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = 'subscription_payments')

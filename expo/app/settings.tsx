@@ -548,7 +548,7 @@ function ActionRow({
   danger?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
       <Icon size={19} color={danger ? Colors.red600 : Colors.teal700} />
       <Text style={[styles.rowLabel, danger && { color: Colors.red600 }]}>{label}</Text>
       <ChevronRight size={17} color={Colors.inkFaint} />

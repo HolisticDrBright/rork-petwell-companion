@@ -74,8 +74,7 @@ export default function AdminCreatorsScreen() {
 
   const totals = useMemo(() => payoutTotals(rows), [rows]);
   const accountsByCode = useMemo(() => new Map(partners.map(partner => [partner.code, partner.accounts])), [partners]);
-  // The quarter is final once the longest hold among the creators has run out after its last day.
-  const longestHold = rows.reduce((longest, row) => Math.max(longest, row.holdDays), 0);
+  const longestHold = rows.reduce((longest, row) => Math.max(longest, row.includedHoldDays), 0);
   const settlesOn = quarterSettlesOn(quarter, longestHold);
   const settled = isQuarterSettled(quarter, longestHold, readAt);
 
@@ -139,10 +138,8 @@ export default function AdminCreatorsScreen() {
               {state === "ready" && settlesOn ? (
                 <Text style={styles.sub}>
                   {settled
-                    ? totals.unpricedPayments > 0
-                      ? `Closed on ${longDate(settlesOn)}. These amounts are final, apart from payments with no proceeds on file.`
-                      : `Closed on ${longDate(settlesOn)}. These amounts are final.`
-                    : `Still open. Amounts for this quarter can change until ${longDate(settlesOn)}: a payment is held before it is payable, and a refund in that time comes off this quarter.`}
+                    ? `Hold ended on ${longDate(settlesOn)}. Reconcile the statement with store reports before paying.`
+                    : `The quarter remains on hold through ${longDate(settlesOn)}.`}
                 </Text>
               ) : null}
             </Card>
@@ -157,7 +154,7 @@ export default function AdminCreatorsScreen() {
             ) : (
               <>
                 <Card style={styles.block}>
-                  <Figure label="Payable now, all creators" value={usd(totals.payableUsd)} strong />
+                  <Figure label="Positive balances, all creators" value={usd(totals.positiveBalanceUsd)} strong />
                   <Figure label="On hold, all creators" value={usd(totals.heldUsd)} last />
                 </Card>
 
@@ -169,6 +166,12 @@ export default function AdminCreatorsScreen() {
                     <Text style={styles.sub}>
                       The store did not report what it kept, so nothing is owed on {totals.unpricedPayments === 1 ? "it" : "them"} yet. Fill the figure in from the store’s own report: the steps are in docs/CREATOR_CODES.md.
                     </Text>
+                  </Card>
+                ) : null}
+                {totals.unmatchedAdjustments > 0 ? (
+                  <Card style={[styles.block, styles.warn]}>
+                    <Text accessibilityRole="alert" style={styles.msg}>A store adjustment is missing its original payment.</Text>
+                    <Text style={styles.sub}>Reconcile the missing payments before issuing a payout.</Text>
                   </Card>
                 ) : null}
 
@@ -184,14 +187,22 @@ export default function AdminCreatorsScreen() {
                       <Text style={styles.code}>{row.code}</Text>
                     </View>
                     <Text style={styles.sub}>
-                      {row.sharePercent}% of proceeds for {row.termMonths} months per subscriber, {row.holdDays}-day hold.
+                      New referrals earn {row.sharePercent}% of proceeds for {row.termMonths} months, with a {row.holdDays}-day hold.
                       {row.active ? "" : " Retired: the code takes no new accounts."}
                     </Text>
-                    <Figure label="Payable now" value={usd(row.payableUsd)} strong />
+                    <Figure label="Quarter commission" value={usd(row.payableUsd)} />
+                    <Figure label="Prior balance" value={usd(row.priorBalanceUsd)} />
+                    <Figure label="Payout recorded this quarter" value={usd(row.paidUsd)} />
+                    <Figure
+                      label={row.balanceUsd < 0 ? "Offset against future earnings" : "Remaining balance"}
+                      value={usd(Math.abs(row.balanceUsd))}
+                      strong
+                    />
                     <Figure label="On hold" value={usd(row.heldUsd)} />
                     <Figure label="Paying subscribers this quarter" value={String(row.subscribers)} />
                     <Figure label="Payments" value={usd(row.paymentsUsd)} />
                     <Figure label="Refunds" value={usd(row.refundsUsd)} />
+                    <Figure label="Refunds reversed" value={usd(row.refundsReversedUsd)} />
                     <Figure label="Accounts that entered this code" value={String(accountsByCode.get(row.code) ?? 0)} last={row.unpricedPayments === 0} />
                     {row.unpricedPayments > 0 ? <Figure label="Payments with no proceeds on file" value={String(row.unpricedPayments)} last /> : null}
                   </Card>
@@ -209,7 +220,7 @@ export default function AdminCreatorsScreen() {
                 {exportNote ? <Text accessibilityRole="alert" style={[styles.sub, { color: Colors.red600, marginTop: 8 }]}>{exportNote}</Text> : null}
 
                 <Text style={[styles.sub, { marginTop: Space.lg }]}>
-                  Payable is the creator’s share of what Petwell received after the store’s commission and tax, for payments that have passed their hold, less refunds. Amounts are in US dollars. Quarters are counted in UTC.
+                  The balance includes settled commission, prior balances and recorded payouts. Refund debits carry forward against future earnings. Amounts are in US dollars and quarters use UTC.
                 </Text>
               </>
             )}

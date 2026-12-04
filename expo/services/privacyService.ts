@@ -82,7 +82,9 @@ export const privacyService = {
     };
     if (!uid) return out;
     const { tables, notOnServer } = await collectOwnedRows(OWNED_TABLES,
-      (table, from, to) => supabase.from(table).select("*").order("id").range(from, to));
+      (table, from, to) => supabase.from(table)
+        .select(table === "creator_attributions" ? "id,user_id,partner_id,code,attributed_at" : "*")
+        .order("id").range(from, to));
     Object.assign(out, tables);
     // A server that is behind this build of the app does not have every table
     // on the list. It holds nothing of the person's in a table it does not

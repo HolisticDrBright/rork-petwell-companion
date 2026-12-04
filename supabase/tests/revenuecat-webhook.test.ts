@@ -27,6 +27,7 @@ const GONE = "f0e0d0c0-b0a0-4000-8000-000000000099";
 const NOBODY = "f0e0d0c0-b0a0-4000-8000-000000000070";
 const SAMPLE = "partner-sample";
 const RESCUE = "partner-rescue";
+const PILOT_TERMS = { share_percent: 25, term_months: 12, hold_days: 30 };
 const at = (iso: string) => new Date(iso).getTime();
 
 function server(start: { secret?: string | null } = {}) {
@@ -42,13 +43,13 @@ function server(start: { secret?: string | null } = {}) {
     secret: start.secret === undefined ? SECRET : start.secret,
     async attributionFor(userIds) {
       asked.attribution.push(userIds);
-      for (const id of userIds) { const found = attributions.get(id); if (found) return found; }
+      for (const id of userIds) { const found = attributions.get(id); if (found) return { ...found, terms: PILOT_TERMS }; }
       return null;
     },
     async accountExists(userIds) { return userIds.some(id => accounts.has(id)); },
     async partnerByCode(code) { asked.code.push(code); return partners.get(code) ?? null; },
-    async paymentByTransaction(transactionId) {
-      const found = ledger.find(row => row.kind === "payment" && row.transaction_id === transactionId);
+    async paymentByTransaction(transactionId, store) {
+      const found = ledger.find(row => row.kind === "payment" && row.transaction_id === transactionId && row.store === store);
       return found ? { partnerId: found.partner_id } : null;
     },
     async record(row) {
@@ -119,6 +120,7 @@ assert.deepEqual(m({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", pr
 // RevenueCat documents a refund's price as negative. A refund is recorded as money out whichever way the amount is signed,
 // because a missed refund is a creator paid for money that went back.
 assert.deepEqual(m({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: 9.99 }), { kind: "refund", gross: -9.99, proceeds: -6.99 }, "a refund reported with a positive amount");
+assert.deepEqual(m({ type: "REFUND_REVERSED", price: 9.99 }), { kind: "refund_reversal", gross: 9.99, proceeds: 6.99 }, "a restored refund is a distinct credit");
 // The older field, on an event that carries no commission figure.
 assert.deepEqual(m({ commission_percentage: undefined, tax_percentage: undefined, takehome_percentage: 0.85 }), { kind: "payment", gross: 9.99, proceeds: 8.49 });
 // The store reported nothing about what it kept. The amount is left empty for someone to fill in. It is not guessed.
@@ -153,6 +155,7 @@ console.log("PASS payments, renewals, lifetime purchases and refunds are money, 
     event_id: first.event.id, kind: "payment", subscriber_key: `hash(${ALICE})`, partner_id: SAMPLE,
     store: "APP_STORE", product_id: "monthly", transaction_id: "tx-first", original_transaction_id: "otx-alice",
     gross_usd: 9.99, proceeds_usd: 6.99, occurred_at: "2026-12-01T10:00:00.000Z",
+    ...PILOT_TERMS,
   }]);
   assert.ok(!JSON.stringify(ledger).replaceAll(`hash(${ALICE})`, "").includes(ALICE), "the account id reaches the ledger only inside the hash");
   assert.ok(!("user_id" in ledger[0]) && !("app_user_id" in ledger[0]), "the ledger row has no account id field");
@@ -187,6 +190,23 @@ console.log("PASS payments, renewals, lifetime purchases and refunds are money, 
     { kind: "refund", partner: SAMPLE, gross: -9.99, proceeds: -6.99, at: "2027-01-09T16:30:00.000Z", tx: "tx-second" });
 }
 console.log("PASS a payment is recorded once, without the account's id, and its refund is charged to the same creator");
+
+{
+  const { handler, ledger } = server();
+  const refund = event({ type: "CANCELLATION", price: -9.99, transaction_id: "late-purchase",
+    event_timestamp_ms: at("2026-12-07T10:00:00Z") });
+  await handler(post(refund));
+  await handler(post(refund));
+  await handler(post(event({ transaction_id: "late-purchase" })));
+  await handler(post(event({ type: "REFUND_REVERSED", transaction_id: "late-purchase",
+    event_timestamp_ms: at("2026-12-09T10:00:00Z") })));
+  assert.deepEqual(ledger.map(row => [row.kind, row.partner_id, row.occurred_at]), [
+    ["refund", null, "2026-12-07T10:00:00.000Z"],
+    ["payment", SAMPLE, "2026-12-01T10:00:00.000Z"],
+    ["refund_reversal", SAMPLE, "2026-12-09T10:00:00.000Z"],
+  ]);
+  assert.equal(ledger[1].term_months, 12, "the purchase stores the referral's terms");
+}
 
 // ── Who is credited ─────────────────────────────────────────────────────────
 {
