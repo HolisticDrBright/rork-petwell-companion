@@ -1,3 +1,4 @@
+import { careHold, holdCopy } from "./eligibility";
 import { TOXINS } from "@/lib/toxins/data";
 import type { ToxinEntry } from "@/lib/toxins/types";
 
@@ -140,16 +141,8 @@ export function checkItemSafety(item: CatalogItem, pet: PetLite): SafetyVerdict 
       note: `${item.name} is not considered safe for ${pet.species}s — skip it and ask your vet about alternatives.`,
     };
   }
-  const allergen = allergyConflict(item.name, pet.allergies);
-  if (allergen) {
-    return {
-      allowed: false,
-      askVetFirst: true,
-      level: "avoid",
-      reasons: [`Conflicts with a known allergy (${allergen}).`],
-      note: `${item.name} may conflict with ${pet.name}'s ${allergen} history.`,
-    };
-  }
+  const hold = careHold(pet);
+  if (hold) return {allowed:false,askVetFirst:true,level:"avoid",reasons:[holdCopy[hold]],note:holdCopy[hold]};
   const condition = conditionConflict(item, pet);
   if (condition) {
     return {

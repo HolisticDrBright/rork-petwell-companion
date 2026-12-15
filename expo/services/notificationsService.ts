@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+import { followUpKey } from "@/lib/careFollowUp";
 import * as Notifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
 
@@ -36,7 +38,11 @@ if (!isWeb) {
 export function initNotificationLinkHandler(): () => void {
   if (isWeb) return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    const url = response.notification.request.content.data?.url;
+    const {followUp,petId,url}=response.notification.request.content.data ?? {};
+    if (typeof followUp==="string" && typeof petId==="string" && /^[a-zA-Z0-9-]+$/.test(followUp) && /^[a-zA-Z0-9-]+$/.test(petId)) {
+      router.push({pathname:"/health-score",params:{focus:followUp,petId}});
+      return;
+    }
     if (typeof url === "string" && /^https:\/\//.test(url)) {
       Linking.openURL(url).catch(() => {});
     }
@@ -190,3 +196,13 @@ export const notificationsService = {
   syncReminder,
   cancelReminder,
 };
+
+// The timeline is authoritative. A private local alert is optional.
+export async function scheduleCheckIn(petId:string,followUp:string,due:string):Promise<boolean> {
+  if (isWeb || !(await ensureReady()) || Date.parse(due)<=Date.now()) return false;
+  await Notifications.scheduleNotificationAsync({identifier:followUpKey(petId,followUp),content:{title:"Petwell check-in",body:"Open Petwell to update a care note.",data:{petId,followUp}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(due),channelId:"reminders"}});
+  return true;
+}
+export async function cancelCheckIn(petId:string,followUp:string){
+  if(!isWeb) await Notifications.cancelScheduledNotificationAsync(followUpKey(petId,followUp));
+}

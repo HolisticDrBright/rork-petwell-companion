@@ -13,7 +13,7 @@ import type { ConcernModule, Question } from "./types";
 const screener: Question = {
   id: "screen",
   text: "Quick safety check first — is {name} showing any of these right now?",
-  why: "A few signs mean 'go now' no matter the cause — breathing trouble, pale or blue gums, collapse, or a seizure. I always check these first so we never miss an emergency.",
+  why: "These signs need immediate veterinary attention. This screen cannot rule out other emergencies.",
   kind: "redflag",
   shortCircuit: true,
   options: [
@@ -28,6 +28,12 @@ const screener: Question = {
       label: "Collapsed, seizuring, or won't wake up",
       redFlag: "collapse",
       urgencyFloor: "red",
+    },
+    {
+      id: "safety_toxin", label:"Possible poisoning or toxin exposure", redFlag:"toxin", urgencyFloor:"red",
+    },
+    {
+      id: "safety_urine", label:"Straining with little or no urine", redFlag:"cantUrinate", urgencyFloor:"red",
     },
     {
       id: "none",
@@ -376,7 +382,7 @@ const URINARY: ConcernModule = {
     "Straining with little or no urine (especially a male cat)",
     "Crying out, vomiting, or hiding",
     "A hard, painful belly",
-    "Blood clots or no urine for many hours",
+    "Any blood in urine or inability to pass urine",
     "Lethargy or not eating",
   ],
   homeCare: [
@@ -402,25 +408,28 @@ const URINARY: ConcernModule = {
     screener,
     {
       id: "stream",
+      shortCircuit: true,
       text: "Is {name} able to pass urine normally?",
       why: "A pet — especially a male cat — that strains but can't pass urine is a true emergency.",
       kind: "redflag",
       options: [
         { id: "normal", label: "Yes, normal amounts", support: "Producing urine normally" },
+        { id: "uncertain_stream", label: "Repeated attempts, unsure anything comes out", redFlag: "cantUrinate", urgencyFloor: "red" },
         { id: "straining", label: "Straining, only small amounts", redFlag: "cantUrinate", urgencyFloor: "orange", points: 2, causeWeights: { obstruction: 2, stones: 1 } },
-        { id: "none", label: "Nothing comes out / crying in the box", redFlag: "cantUrinate", urgencyFloor: "orange", points: 3, causeWeights: { obstruction: 3 } },
+        { id: "none", label: "Nothing comes out or crying while trying", redFlag: "cantUrinate", urgencyFloor: "orange", points: 3, causeWeights: { obstruction: 3 } },
       ],
     },
     {
       id: "blood",
       text: "Any blood in the urine?",
+      shortCircuit:true,
       why: "Blood points toward infection, crystals, or stones.",
       kind: "redflag",
       allowUnsure: true,
       options: [
         { id: "no", label: "No visible blood", support: "No visible blood in urine" },
-        { id: "tinge", label: "Pink or red tinge", points: 1, causeWeights: { uti: 2, fic: 1, stones: 1 } },
-        { id: "clots", label: "Lots of blood or clots", urgencyFloor: "orange", points: 2, causeWeights: { stones: 2 } },
+        { id: "tinge", label: "Pink or red tinge", redFlag:"bloodUrine", points: 1, causeWeights: { uti: 2, fic: 1, stones: 1 } },
+        { id: "clots", label: "Lots of blood or clots", redFlag:"bloodUrine", urgencyFloor: "red", points: 2, causeWeights: { stones: 2 } },
       ],
     },
     {

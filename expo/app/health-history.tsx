@@ -1,3 +1,4 @@
+import { scheduleKey, careScheduleService } from "@/services/careScheduleService";
 import { Stack } from "expo-router";
 import { Text, TextInput, View, Pressable } from "react-native";
 import { useState } from "react";
@@ -22,6 +23,7 @@ function History({pet,remote}:{pet:import("@/types/pet").Pet;remote:boolean}) {
   const [meds,setMeds]=useState("");
   const [notice,setNotice]=useState("");
   const {saving,runSave,saveError}=useSaveAction();
+  const schedules=useQuery({queryKey:[...scheduleKey(pet.id),"rules"],queryFn:()=>careScheduleService.list(pet.id),enabled:remote});
   const list=useQuery({queryKey:["review-medications",pet.id],queryFn:()=>petsService.getMedications(pet.id),enabled:remote});
   function save(){setNotice("");void runSave(async()=>{
     const {error}=await supabase.rpc("confirm_pet_history",{p_pet_id:pet.id,p_sex:sex,
@@ -39,6 +41,7 @@ function History({pet,remote}:{pet:import("@/types/pet").Pet;remote:boolean}) {
       <Text style={Fonts.body}>Earlier notes · {pet.conditions.join(", ")||"No entries"}</Text>
       <Text style={Fonts.body}>Allergies · {pet.allergies.join(", ")||"Unconfirmed"}</Text>
       <Text style={Fonts.body}>Medications · {remote ? list.isError?"Unavailable":list.isPending?"Loading…":list.data.map(m=>m.name).join(", ")||"Unconfirmed":pet.medications?.join(", ")||"Unconfirmed"}</Text>
+      {remote && <Text style={Fonts.body}>Active medication schedules · {schedules.isError?"Unavailable":schedules.isPending?"Loading…":schedules.data.filter(s=>s.active && s.kind==="med").map(s=>s.title).join(", ") || "None listed"}</Text>}
       <Text style={Fonts.small}>If an allergy or medication is only in earlier notes, add it below. Earlier notes are preserved. Check the list with your vet.</Text>
     </Card>
     {remote ? <>

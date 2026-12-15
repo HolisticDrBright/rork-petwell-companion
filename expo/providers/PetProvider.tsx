@@ -296,7 +296,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
     [remoteMode, queryClient, petId, persist]
   );
 
-  const addLog = useCallback(async (pid: string, entry: TimelineEntry, food?: { label: string; productId?: string; foodScanId?: string }): Promise<void> => {
+  const addLog = useCallback(async (pid: string, entry: TimelineEntry, food?: { label: string; productId?: string; foodScanId?: string }): Promise<TimelineEntry> => {
     if (remoteMode) {
       const saved = await timelineService.addEvent(pid, {
         category: entry.category, title: entry.title, detail: entry.detail,
@@ -305,10 +305,11 @@ export const [PetProvider, usePets] = createContextHook(() => {
       });
       queryClient.setQueryData(["timeline", pid], (old: TimelineEntry[] = []) => [saved, ...old.filter(e => e.id !== saved.id)]);
       void queryClient.invalidateQueries({ queryKey: ["timeline", pid] });
-      return;
+      return saved;
     }
     if (config.isProduction) throw new Error("Sign in before saving a log. Your entry has not been saved.");
     await persist(prev => ({ ...prev, logs: { ...prev.logs, [pid]: [entry, ...(prev.logs[pid] ?? [])] } }));
+    return entry;
   }, [remoteMode, queryClient, persist]);
 
   const addPet = useCallback(

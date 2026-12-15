@@ -1,6 +1,6 @@
 import { useCareWarning } from "@/hooks/useCareWarning";
 import { CarePause } from "@/components/CarePause";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Droplets, Flame, Leaf, Package, Scale, ShieldAlert, Snowflake, Utensils, Wheat } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -39,7 +39,9 @@ export default function MealPlannerScreen() {
   const { selectedPet } = usePets();
   const care = useCareWarning();
   const [chosen,choose] = useState<{pet:string; id:string} | null>(null);
-  const planId = chosen?.pet === selectedPet?.id ? chosen?.id : undefined;
+  const {condition} = useLocalSearchParams<{condition?:string}>();
+  const available = MEAL_PLANS.filter(m=>m.species==="both" || m.species===selectedPet?.species);
+  const planId = chosen?.pet === selectedPet?.id ? available.find(m=>m.id===chosen?.id)?.id : condition ? available.find(m=>m.conditionId===condition)?.id : undefined;
   const plan: MealPlan = (planId ? mealPlanById(planId) : undefined) ?? MEAL_PLANS[0];
   const t = THERMAL[plan.thermalNature];
 
@@ -55,14 +57,14 @@ export default function MealPlannerScreen() {
 
   if (!selectedPet) return <NoPetSelected />;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
-  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
+  if (care.hold) return <CarePause allergy={care.hold==="allergy"} medication={care.hold==="medication"} />;
 
   if (!planId) return <ScrollView style={styles.container} contentContainerStyle={{padding:Space.md,gap:12}}>
     <Stack.Screen options={{title:"Meal planner",headerShown:true}}/>
     <Text style={Fonts.h2}>What would you like to discuss with your vet?</Text>
     <Text style={Fonts.body}>These are educational topics. Check {selectedPet.name}’s allergies and medications before exploring a diet. Do not change a prescribed diet without your vet.</Text>
     <Pressable accessibilityRole="button" onPress={()=>router.push("/health-history")} style={{paddingVertical:12}}><Text style={Fonts.h3}>Review health history</Text></Pressable>
-    {MEAL_PLANS.filter(m=>m.species==="both" || m.species===selectedPet.species).map(m=><Pressable key={m.id} accessibilityRole="button" onPress={()=>choose({pet:selectedPet.id,id:m.id})}><Card><Text style={Fonts.body}>{m.title}</Text></Card></Pressable>)}
+    {available.map(m=><Pressable key={m.id} accessibilityRole="button" onPress={()=>choose({pet:selectedPet.id,id:m.id})}><Card><Text style={Fonts.body}>{m.title}</Text></Card></Pressable>)}
   </ScrollView>;
   const catCaution = selectedPet.species === "cat" ? plan.catCaution : undefined;
 
@@ -78,7 +80,7 @@ export default function MealPlannerScreen() {
           contentContainerStyle={{ gap: 8, paddingRight: Space.md }}
           style={{ marginBottom: Space.md }}
         >
-          {MEAL_PLANS.map((m) => {
+          {available.map((m) => {
             const active = m.id === planId;
             return (
               <Pressable
@@ -100,7 +102,7 @@ export default function MealPlannerScreen() {
             <Text style={styles.title}>{plan.title}</Text>
             <View style={[styles.thermalPill, { backgroundColor: t.bg }]}>
               <t.Icon size={12} color={t.color} />
-              <Text style={[styles.thermalText, { color: t.color }]}>{plan.thermalNature}</Text>
+              <Text style={[styles.thermalText, { color: t.color }]}>Traditional · {plan.thermalNature}</Text>
             </View>
           </View>
           <Text style={styles.who}>{plan.whoFor}</Text>
@@ -115,7 +117,7 @@ export default function MealPlannerScreen() {
         ) : null}
 
         {/* Nutrient targets */}
-        <Text style={styles.section}>Nutrition targets</Text>
+        <Text style={styles.section}>Nutrition questions for your vet</Text>
         <Card style={{ gap: 14 }}>
           <Row icon={Scale} label="Calories" value={plan.caloriesNote} />
           <Row icon={Flame} label="Fat" value={plan.fatNote} />
@@ -132,7 +134,7 @@ export default function MealPlannerScreen() {
             <Text style={{ textTransform: "capitalize" }}>{plan.thermalNature}</Text>
           </Text>
           <Text style={styles.kv}>
-            <Text style={styles.kvKey}>Pattern support · </Text>
+            <Text style={styles.kvKey}>Traditional description · </Text>
             {plan.tcmPattern}
           </Text>
           <Text style={styles.kv}>

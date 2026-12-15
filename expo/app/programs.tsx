@@ -1,3 +1,5 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
 import { Stack, useRouter } from "expo-router";
 import { CalendarCheck, ChevronRight, PlayCircle } from "lucide-react-native";
 import React, { useMemo } from "react";
@@ -14,6 +16,7 @@ import { usePets } from "@/providers/PetProvider";
 export default function ProgramsScreen() {
   const router = useRouter();
   const { selectedPet } = usePets();
+  const care=useCareWarning();
   const programs = useMemo(() => (selectedPet ? programsForSpecies(selectedPet.species) : []), [selectedPet]);
   const { runs } = useProgramRuns(selectedPet?.id);
   const activeByTemplate = useMemo(() => {
@@ -23,6 +26,7 @@ export default function ProgramsScreen() {
   }, [runs]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (care.alert || care.unavailable || care.hold) return <CarePause label={care.alert} allergy={!care.alert && care.hold==="allergy"} medication={!care.alert && care.hold==="medication"}/>;
 
   return (
     <View style={styles.container}>

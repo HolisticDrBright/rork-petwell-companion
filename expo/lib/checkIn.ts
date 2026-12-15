@@ -17,8 +17,8 @@ export function openConcerns(logs:TimelineEntry[]) {
   const closed = resolvedIds(logs);
   return logs.filter(e=>(e.category==="symptom" || e.category==="scan") && !e.title.startsWith("Follow-up ·") && !closed.has(e.id));
 }
-export function followUpEntry(item:TimelineEntry,state:"Better"|"Same"|"Worse"|"Resolved",date:string):TimelineEntry {
+export function followUpEntry(item:TimelineEntry,state:"Better"|"Same"|"Worse"|"Resolved",date:string,note=""):TimelineEntry {
   return {id:"follow-"+Date.now(),petId:item.petId,date,time:new Date().toLocaleTimeString(),category:"symptom",
     refId:item.id, title:state==="Resolved"?completedTitle:"Follow-up · "+state,
-    detail:"Regarding "+item.date+" · "+item.title};
+    detail:"Regarding "+item.date+" · "+item.title+(note.trim()?"\nUpdate · "+note.trim():"")};
 }

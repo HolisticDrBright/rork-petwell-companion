@@ -178,9 +178,9 @@ export const CONDITION_TEMPLATES: ConditionTemplate[] = [
         source: "Dermatology consensus on elimination trials.",
       },
       {
-        title: "Consider a novel / cooling protein",
+        title: "Ask about a supervised diet trial",
         detail:
-          "Some itchy pets do better on a novel protein; in TCM, cooling proteins (duck, white fish, rabbit) may suit heat-pattern itch while warming proteins (lamb, chicken) may aggravate it.",
+          "Ask whether an elimination trial is appropriate and how to avoid accidental exposure. Traditional food temperatures cannot identify an allergen.",
         evidence: "C",
         source: "Diet trials in allergic skin disease; TCM food energetics.",
       },
@@ -275,7 +275,7 @@ export const CONDITION_TEMPLATES: ConditionTemplate[] = [
     whoFor: "Overweight pets cleared by a vet to begin a measured weight-loss plan.",
     whoNotFor: "Pets with sudden weight change plus excess thirst/urination (possible diabetes) before a vet check; cats must never be crash-dieted.",
     environment: ["Feed in puzzle feeders to slow eating", "Increase activity gradually", "Weigh in every 2 weeks"],
-    timeline: "Aim for slow, steady loss (~1–2% body weight/week for dogs; even slower for cats). Expect months, not weeks.",
+    timeline: "Ask for an individual target and recheck date. Avoid rapid weight loss.",
     evidence: "A",
     vetSummary: "Owner on a measured-calorie weight-loss plan. Tracking weight, body condition, food/treat calories, activity. Requesting a target weight, calorie goal, and metabolic-disease screen.",
     redFlags: [
@@ -319,7 +319,7 @@ export const CONDITION_TEMPLATES: ConditionTemplate[] = [
       "Excessive thirst/urination or rapid weight change",
       "Trouble breathing or exercise intolerance",
     ],
-    notes: ["Aim for ~1–2% body weight loss per week — faster isn't safer, especially for cats (risk of fatty liver)."],
+    notes: ["Ask your vet to set a safe pace. A cat eating less needs prompt veterinary advice."],
     catGuidance:
       "Cats must lose weight slowly and never be crash-dieted or fasted — rapid weight loss can cause hepatic lipidosis. Always do feline weight loss under veterinary supervision.",
   },
@@ -591,4 +591,18 @@ export function conditionById(id: string): ConditionTemplate | undefined {
 export function defaultConditionForSystem(systemId: string): ConditionTemplate | undefined {
   const id = DEFAULT_CONDITION_FOR_SYSTEM[systemId];
   return id ? conditionById(id) : undefined;
+}
+
+export function conditionForPet(id:string, species:"cat"|"dog"): ConditionTemplate | undefined {
+  if (id!=="pancreatitis" || species!=="cat") return conditionById(id);
+  return {
+    id, title:"Feline pancreatitis care", system:"hepatic",pattern:"Veterinary nutrition review",
+    whoFor:"Cats with a veterinary diagnosis and a feeding plan.",whoNotFor:"If your cat stops eating, becomes weak or vomits, call your vet now.",
+    redFlags:["Collapse, breathing difficulty or severe pain need emergency care."],
+    catGuidance:"Contact your vet promptly about any reduction in eating. Never withhold food or force-feed without veterinary direction.",
+    foodFirst:[{title:"Review the prescribed feeding plan",detail:"Ask how to meet this cat’s energy needs and what to do if a meal is missed.",evidence:"B",source:"Cornell Feline Health Center · Feline pancreatitis"}],
+    lifestyle:["Keep the feeding area quiet and separate from other pets."],considerItems:[],
+    whatToTrack:["Time and amount eaten, vomiting, energy and weight"],whenToAskVet:["Call promptly if appetite drops, vomiting recurs or your cat hides."],notes:["Make any diet changes with your veterinarian."],
+    vetSummary:"Can we review intake, nausea, pain control and the next recheck for my cat?"
+  };
 }

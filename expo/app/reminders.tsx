@@ -1,3 +1,6 @@
+import { pendingCheckIns } from "@/lib/careFollowUp";
+import { currentWarnings } from "@/lib/safetySignals";
+import { UrgentNotice } from "@/components/UrgentNotice";
 import { Stack, useRouter } from "expo-router";
 import { Bell, Clock, Plus, Repeat } from "lucide-react-native";
 import React, { useCallback, useState } from "react";
@@ -19,7 +22,7 @@ import type { Reminder } from "@/types/pet";
 
 export default function RemindersScreen() {
   const router = useRouter();
-  const { selectedPet, reminders, toggleReminder, mode } = usePets();
+  const { selectedPet, reminders, toggleReminder, mode, timeline, timelineFailed, todayIso } = usePets();
   const queryClient = useQueryClient();
 
   const [addOpen, setAddOpen] = useState<boolean>(false);
@@ -82,6 +85,11 @@ export default function RemindersScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Stack.Screen options={{ title: "Reminders" }} />
+      <UrgentNotice label={currentWarnings(timeline,todayIso)[0]?.label}/>
+      {timelineFailed ? <Text style={Fonts.body}>Couldn’t check linked reminders. Reopen when connected.</Text> : pendingCheckIns(timeline).map(({item,due})=><Pressable accessibilityRole="button" key={item.id} onPress={()=>router.push({pathname:"/health-score",params:{focus:item.id,petId:selectedPet.id}})} style={{padding:16,marginBottom:10,borderRadius:16,backgroundColor:Colors.teal50}}>
+        <Text style={Fonts.h3}>{Date.parse(due)<=Date.now()?"Check-in due":"Upcoming check-in"} · {new Date(due).toLocaleString()}</Text>
+        <Text style={Fonts.body}>{item.title}</Text><Text style={Fonts.small}>Open this check-in</Text>
+      </Pressable>)}
 
       <View style={{ marginBottom: Space.md }}>
         <PetSwitcher />

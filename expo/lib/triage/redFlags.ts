@@ -30,6 +30,7 @@ export const RED_FLAGS: Record<RedFlagKey, { label: string; urgency: UrgencyKey 
   trauma: { label: "Recent trauma or injury", urgency: "orange" },
   repeatedVomiting: { label: "Repeated vomiting", urgency: "orange" },
   bloodStoolVomit: { label: "Blood in stool or vomit", urgency: "orange" },
+  bloodUrine: { label: "Possible blood in urine", urgency: "red" },
   cantUrinate: { label: "Straining or unable to pass urine", urgency: "red" },
   youngWithGI: { label: "Very young pet with vomiting or diarrhea", urgency: "orange" },
   seniorWorsening: { label: "Senior pet worsening quickly", urgency: "orange" },

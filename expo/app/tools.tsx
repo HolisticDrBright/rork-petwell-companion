@@ -40,7 +40,7 @@ const HUB: Entry[] = [
   { label: "Health history", sub: "Allergies & meds", route: "/health-history", Icon: FileText },
   { label: "Health check-in", sub: "Photos & follow-ups", route: "/health-score", Icon: HeartPulse },
   { label: "Patterns", sub: "Watch from logs", route: "/patterns", Icon: Eye },
-  { label: "Support plans", sub: "Food-first protocols", route: "/protocols", Icon: Leaf },
+  { label: "Support plans", sub: "Care guides & nutrition", route: "/protocols", Icon: Leaf },
   { label: "Meal planner", sub: "Condition meals", route: "/meal-planner", Icon: Utensils },
   { label: "Treat audit", sub: "Check any treat", route: "/treat-audit", Icon: Cookie },
   { label: "Home check", sub: "Environment", route: "/environment", Icon: HomeIcon },

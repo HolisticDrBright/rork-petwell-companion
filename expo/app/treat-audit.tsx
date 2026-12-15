@@ -121,18 +121,18 @@ export default function TreatAuditScreen() {
 
   const result = useMemo(() => {
     if (!selectedPet || !submitted || !submitted.name.trim()) return null;
-    return auditTreat({ name: submitted.name, ingredients: submitted.ingredients }, selectedPet);
-  }, [submitted, selectedPet]);
+    return auditTreat({ name: submitted.name, ingredients: submitted.ingredients }, {...selectedPet,medications:care.medications,historyUnavailable:care.unavailable || !!care.alert});
+  }, [selectedPet, submitted, care.medications, care.unavailable, care.alert]);
 
   // Best-effort: save each audit in remote mode (no-op locally).
   const lastSaved = useRef<string>("");
   useEffect(() => {
-    if (!selectedPet || mode !== "remote" || !result) return;
+    if (!selectedPet || care.unavailable || care.alert || mode !== "remote" || !result) return;
     const key = `${selectedPet.id}:${result.name}:${result.verdict}`;
     if (lastSaved.current === key) return;
     lastSaved.current = key;
     integrativeService.saveTreatAudit(selectedPet.id, result).catch(() => {});
-  }, [mode, result, selectedPet]);
+  }, [mode, result, selectedPet, care.unavailable, care.alert]);
 
   if (!selectedPet) return <NoPetSelected />;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;

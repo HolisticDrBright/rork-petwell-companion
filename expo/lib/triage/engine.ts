@@ -120,6 +120,7 @@ export function computeUrgency(
     }
   }
 
+  if (module.id==="urinary" || module.id==="eye" || (ctx.pet.species==="cat" && module.id==="appetite")) urgency=maxUrgency(urgency,"orange");
   urgency = maxUrgency(urgency, bandFromPoints(points));
   return { urgency, redFlags: flags };
 }
@@ -179,26 +180,24 @@ function buildSteps(module: ConcernModule, urgency: UrgencyKey, pet: Pet): strin
   if (urgency === "red") {
     steps = [
       "Treat this as urgent — contact an emergency vet or your regular vet right now.",
-      `Keep ${name} calm and warm, and limit movement on the way.`,
+      `Keep ${name} calm, and limit movement on the way.`,
       "If a toxin or injury may be involved, bring the packaging or note what happened.",
       "Don't give food, water, or medication unless a vet tells you to.",
     ];
   } else if (urgency === "orange") {
     steps = [
-      "Call your vet today and ask for a same-day appointment.",
-      ...module.homeCare.slice(0, 2),
+      "Call your vet now and ask for a same-day assessment.",
+      "Tell the clinic when this started and what changed. Follow their instructions.",
       "Watch closely — escalate to emergency care if any red-flag sign appears.",
     ];
   } else if (urgency === "amber") {
     steps = [
-      "Book a vet visit in the next 1–2 days.",
-      ...module.homeCare,
+      "Call the clinic now to discuss when to be seen.",
       "Log symptoms with photos so the vet can see the trend.",
     ];
   } else {
     steps = [
-      ...module.homeCare,
-      `Keep logging in Petwell and recheck ${name} in 12–24 hours.`,
+      "Note when this began and what has changed. Check with your veterinarian before changing food or adding remedies.",
       "Book a vet if things get worse or don't improve.",
     ];
   }

@@ -21,6 +21,7 @@ export type RedFlagKey =
   | "trauma"
   | "repeatedVomiting"
   | "bloodStoolVomit"
+  | "bloodUrine"
   | "cantUrinate"
   | "youngWithGI"
   | "seniorWorsening";

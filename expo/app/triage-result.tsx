@@ -1,21 +1,21 @@
-import { useSaveAction } from "@/hooks/useSaveAction";
-import { SaveStatus } from "@/components/SaveStatus";
+import { FormScrollView } from "@/components/FormScrollView";
+import { CareObservation } from "@/components/CareObservation";
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { UrgentNotice } from "@/components/UrgentNotice";
 import { Stack, useRouter } from "expo-router";
 import {
-  Bell,
   Camera,
   Check,
   ChevronLeft,
   FileText,
-  ListPlus,
   Minus,
   Phone,
   ShieldAlert,
   Stethoscope,
   X,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useMemo, useRef } from "react";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmergencyContacts } from "@/components/EmergencyContacts";
@@ -32,36 +32,27 @@ import { EMERGENCY_VET_SEARCH_URL } from "@/lib/toxins/contacts";
 import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
 
-function nowLabel(): string {
-  const d = new Date();
-  let h = d.getHours();
-  const m = d.getMinutes();
-  const ap = h < 12 ? "a" : "p";
-  h = h % 12;
-  if (h === 0) h = 12;
-  return `${h}:${m.toString().padStart(2, "0")}${ap}`;
-}
-
 export default function TriageResultScreen() {
-  const { saving, saveError, runSave } = useSaveAction();
+  const care = useCareWarning();
+  const petId = useTriage(s=>s.outcomePetId);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { selectedPet, addLog, todayIso, mode } = usePets();
+  const { selectedPet, mode } = usePets();
 
   const outcome = useTriage((s) => s.outcome);
   const concernLabel = useTriage((s) => s.concernLabel) ?? "your concern";
   const tModule = useTriage((s) => s.module);
 
-  const [addedTimeline, setAddedTimeline] = useState<boolean>(false);
   const savedPlanRef = useRef<boolean>(false);
 
   // Generate the integrative support plan from the triage outcome. Red flags /
   // emergency urgency cause the engine to suppress all natural recommendations.
   const plan = useMemo(() => {
     const system = tModule && TRIAGE_TO_SYSTEM[tModule.id];
-    if (!outcome || !selectedPet || !system) return null;
+    if (!outcome || !selectedPet || selectedPet.id!==petId || !tModule || !system || care.alert || outcome.urgency==="red") return null;
     return buildPlan({
       system,
+      concernId:tModule.id,
       urgency: outcome.urgency,
       redFlags: outcome.redFlags,
       pet: {
@@ -70,42 +61,30 @@ export default function TriageResultScreen() {
         ageYears: selectedPet.ageYears,
         conditions: selectedPet.conditions,
         allergies: selectedPet.allergies,
+        medications:care.medications,
+        historyUnavailable:care.unavailable,
       },
       concernLabel,
     });
-  }, [outcome, tModule, selectedPet, concernLabel]);
+  }, [outcome, tModule, selectedPet, concernLabel, petId,care.alert,care.medications,care.unavailable]);
 
   // Guard against landing here without a computed result.
   useEffect(() => {
-    if (!outcome) router.replace("/(tabs)/ask");
-  }, [outcome, router]);
+    if (!outcome || (selectedPet && selectedPet.id!==petId)) router.replace("/(tabs)/ask");
+  }, [outcome, router, selectedPet, petId]);
 
   // Persist the generated plan (best-effort; no-op in local mode).
   useEffect(() => {
-    if (!plan || mode !== "remote" || savedPlanRef.current || !selectedPet) return;
+    if (!plan || care.unavailable || mode !== "remote" || savedPlanRef.current || !selectedPet) return;
     savedPlanRef.current = true;
     integrativeService.savePlan(selectedPet.id, { plan }).catch((e) => console.warn("[petwell] plan save failed:", e));
-  }, [plan, mode, selectedPet]);
-
-  const addToTimeline = useCallback(() => runSave(async () => {
-    if (!outcome || !selectedPet) return;
-    await addLog(selectedPet.id, {
-      id: `triage-${Date.now()}`,
-      petId: selectedPet.id,
-      date: todayIso,
-      time: nowLabel(),
-      category: "symptom",
-      title: `Triage: ${concernLabel} — ${Urgency[outcome.urgency].label}`,
-      detail: outcome.causes[0]?.name,
-      urgency: outcome.urgency,
-    });
-    setAddedTimeline(true);
-  }), [runSave, outcome, addLog, selectedPet, todayIso, concernLabel]);
+  }, [plan, mode, selectedPet, care.unavailable]);
 
   if (!selectedPet) return <NoPetSelected />;
-  if (!outcome) return null;
+  if (!outcome || selectedPet.id!==petId) return null;
+  const emergency=outcome.urgency==="red" || !!care.alert;
 
-  const u = Urgency[outcome.urgency];
+  const u = Urgency[emergency?"red":outcome.urgency];
   const needsVet = outcome.urgency !== "green";
   const escalated = outcome.urgency === "orange" || outcome.urgency === "red";
   const toxinExposure = outcome.redFlags.some((f) => /toxin|poison/i.test(f));
@@ -135,7 +114,7 @@ export default function TriageResultScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
+      <FormScrollView
         contentContainerStyle={{ padding: Space.md, paddingBottom: 50 }}
         showsVerticalScrollIndicator={false}
       >
@@ -148,6 +127,8 @@ export default function TriageResultScreen() {
           </Text>
         </View>
 
+        <UrgentNotice label={outcome.urgency==="red"?"Contact an emergency vet now":care.alert}/>
+        {!emergency && outcome.urgency==="orange" && <Text accessibilityRole="alert" style={Fonts.h3}>Call your vet now for a same-day assessment.</Text>}
         {/* Red flags present */}
         {outcome.redFlags.length > 0 ? (
           <View style={styles.redCard}>
@@ -183,6 +164,7 @@ export default function TriageResultScreen() {
           </View>
         ) : null}
 
+        {!emergency && <>
         {/* Possible causes */}
         <Text style={styles.sectionTitle}>Possible causes</Text>
         <Text style={styles.sectionHint}>Ranked by how well they fit — these are not a diagnosis.</Text>
@@ -231,6 +213,8 @@ export default function TriageResultScreen() {
           ))}
         </Card>
 
+        </>}
+        {(!emergency || outcome.urgency==="red") && <>
         {/* What to do now */}
         <Text style={styles.sectionTitle}>What to do now</Text>
         <Card style={{ gap: 14, marginTop: 8 }}>
@@ -244,6 +228,7 @@ export default function TriageResultScreen() {
           ))}
         </Card>
 
+        </>}
         {/* Integrative support plan */}
         {plan ? (
           <IntegrativePlanView plan={plan} />
@@ -251,20 +236,6 @@ export default function TriageResultScreen() {
 
         {/* Save actions */}
         <View style={styles.actions}>
-          <SaveStatus saving={saving} saveError={saveError} />
-        <PrimaryButton
-            label={addedTimeline ? "Added to timeline" : "Add to timeline"}
-            icon={
-              addedTimeline ? (
-                <Check size={18} color="#fff" />
-              ) : (
-                <ListPlus size={18} color="#fff" />
-              )
-            }
-            variant="primary"
-            onPress={addToTimeline}
-            style={{ flex: 1 }}
-          />
           <PrimaryButton
             label="Prepare for vet visit"
             icon={<FileText size={18} color={Colors.teal800} />}
@@ -295,7 +266,7 @@ export default function TriageResultScreen() {
                 style={{ flex: 1 }}
               />
             </View>
-            {escalated ? (
+            {escalated && !emergency ? (
               <Pressable
                 style={({ pressed }) => [styles.emergencyRow, pressed && { opacity: 0.7 }]}
                 accessibilityRole="link"
@@ -308,13 +279,10 @@ export default function TriageResultScreen() {
           </View>
         ) : null}
 
-        {/* Ask next */}
-        <Text style={styles.sectionTitle}>Ask next</Text>
-        <View style={styles.chipRow}>
-          <NextChip label="Log a photo" icon={<Camera size={16} color={Colors.teal700} />} onPress={() => router.push("/scan")} />
-          <NextChip label="12-hour check-in" icon={<Bell size={16} color={Colors.teal700} />} onPress={() => router.push("/reminders")} />
-        </View>
-
+        {!emergency && <View style={{marginTop:Space.md,gap:12}}>
+          <CareObservation key={petId} title={"Triage: "+(plan?.conditionTitle ?? concernLabel)+" — "+u.label} track={plan?.whatToTrack.join(" · ") ?? "Note changes since the last check."} urgency={outcome.urgency} allowReminder={!care.unavailable && !outcome.redFlags.length}/>
+          {!escalated && <NextChip label="Log a photo" icon={<Camera size={16} color={Colors.teal700} />} onPress={() => router.push("/scan")} />}
+        </View>}
         <View style={{ marginTop: Space.lg }}>
           <VetSources citations={triageReferences(outcome.urgency, concernLabel, selectedPet.species)} />
         </View>
@@ -322,7 +290,7 @@ export default function TriageResultScreen() {
         <View style={{ marginTop: Space.lg }}>
           <Disclaimer />
         </View>
-      </ScrollView>
+      </FormScrollView>
     </View>
   );
 }

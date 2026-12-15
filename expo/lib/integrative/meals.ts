@@ -36,11 +36,20 @@ export interface MealPlan {
 
 export const MEAL_PLANS: MealPlan[] = [
   {
+    id: "feline_pancreatitis", title:"Feline pancreatitis nutrition review",conditionId:"pancreatitis",systems:["hepatic"],species:"cat",
+    whoFor:"Cats under veterinary care. Contact the clinic promptly for reduced intake or vomiting.",
+    caloriesNote:"Ask the team for a daily intake target and a plan for missed meals.",fatNote:"Discuss individual needs and other diagnoses with the clinic.",
+    proteinNote:"Ask which complete feline diet meets these needs.",fiberNote:"Review any changes with the clinic.",hydrationNote:"Record drinking and report changes.",
+    commercial:["Review the prescribed feline diet with your veterinarian."],homemade:["Do not improvise a recovery diet."],contraindications:["Do not force-feed or change a prescribed diet on your own."],
+    catCaution:"Never withhold food without veterinary direction. Call the clinic now if your cat stops eating.",
+    needsNutritionist:true,thermalNature:"neutral",tcmPattern:"No traditional recommendation",prep:"Follow the clinic’s feeding instructions.",evidence:"B"
+  },
+  {
     id: "pancreatitis_lowfat",
     title: "Low-fat pancreatitis support",
     conditionId: "pancreatitis",
     systems: ["hepatic", "gut"],
-    species: "both",
+    species: "dog",
     whoFor: "Dogs recovering from or prone to pancreatitis, once your vet says it's safe to eat.",
     caloriesNote: "Small, frequent meals to a vet-set daily calorie target.",
     fatNote: "Low fat — for dogs, a therapeutic low-fat diet or roughly <10% fat on a dry-matter basis.",
@@ -250,7 +259,7 @@ export function selectMealPlan(pet: Pet, opts: { conditionId?: string; system?: 
     (opts.conditionId && CONDITION_TO_PLAN[opts.conditionId]) ||
     (opts.system && SYSTEM_TO_PLAN[opts.system]) ||
     "senior_maintenance_meals";
-  const plan = mealPlanById(id) ?? MEAL_PLANS[MEAL_PLANS.length - 1];
+  const plan = mealPlanById(pet.species==="cat" && id==="pancreatitis_lowfat" ? "feline_pancreatitis" : id) ?? MEAL_PLANS[MEAL_PLANS.length - 1];
   const speciesCaution = pet.species === "cat" ? plan.catCaution : undefined;
   return { plan, speciesCaution };
 }

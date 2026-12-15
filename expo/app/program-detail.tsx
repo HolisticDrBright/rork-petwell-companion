@@ -1,3 +1,6 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
+import { eligibleSpecies } from "@/lib/integrative/eligibility";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { CalendarCheck, CheckCircle2, ClipboardList, FileText, ListChecks, Play, Square } from "lucide-react-native";
 import React, { useMemo } from "react";
@@ -15,7 +18,9 @@ export default function ProgramDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { selectedPet } = usePets();
-  const template = id ? programById(id) : undefined;
+  const care = useCareWarning();
+  const candidate = id ? programById(id) : undefined;
+  const template = candidate && eligibleSpecies(candidate,selectedPet?.species) ? candidate : undefined;
   const { runs, start, logDay, stop } = useProgramRuns(selectedPet?.id);
 
   const run = useMemo(
@@ -39,6 +44,7 @@ export default function ProgramDetailScreen() {
     );
   }
 
+  if (care.alert || care.unavailable || care.hold) return <CarePause label={care.alert} allergy={!care.alert && care.hold==="allergy"} medication={!care.alert && care.hold==="medication"}/>;
   const done = run?.status === "completed";
   const percent = run?.progress.percent ?? 0;
 

@@ -45,7 +45,7 @@ function standIn(first: Species) {
     pets: { cat: empty(), dog: empty() },
     /** False: the timeline, the schedules or the symptom checks cannot be read. */
     timelineUp: true,
-    medicationsUp: true,
+    medicationsUp: true,medicated:false,medSchedule:false,
     allergies: [] as string[],
     schedulesUp: true,
     checksUp: true,
@@ -78,11 +78,12 @@ function standIn(first: Species) {
           ...PETS[species], owner_id: owner.id, status: "stable", status_note: "Stable", created_at: `2026-11-0${index + 1}T00:00:00Z`, pet_conditions: [], pet_allergies: state.allergies.map(label=>({label})),
         })));
       }
-      if (path === "/rest/v1/pet_medications") return state.medicationsUp ? json([]) : down();
+      if(path==="/rest/v1/care_schedules") return json(state.medSchedule?[{active:true,kind:"med",title:"Test medication"}]:[]);
+      if (path === "/rest/v1/pet_medications") return state.medicationsUp ? json(state.medicated?[{id:"test",name:"Test medication",status:"active"}]:[]) : down();
       if (path === "/rest/v1/rpc/add_timeline_event") {
         const {pet_id,entry}=request.postDataJSON();
         const species=speciesOf(pet_id);
-        if (!species || !state.pets[species].events.some(e=>e.id===entry.refId)) return down();
+        if (!species || (entry.refId && !state.pets[species].events.some(e=>e.id===entry.refId))) return down();
         const row=event(species,entry.category,entry.date,entry.title,null,{detail:entry.detail,ref_id:entry.refId});
         state.pets[species].events.unshift(row);
         return json(row);
@@ -507,3 +508,88 @@ test("household pricing is interactive and cannot start a trial",async({page,con
   await expect(page.getByText(/5 pets would cost \$30.00/)).toBeVisible();
   await expect(page.getByRole("button",{name:/subscribe|start trial/i})).toHaveCount(0);
 });
+
+for(const species of ["dog","cat"] as const){
+  test(species+" · observation guide, linked check-in and vet handoff survive reload",async({page,context})=>{
+    const {serve,state}=standIn(species);
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    await page.goto("/protocols");
+    const name=species==="cat"?"Cat ear discomfort":"Ear scratching or head shaking";
+    await page.getByLabel("Search care guides").fill("ear");
+    await expect(page.getByRole("button",{name:species==="dog"?"Cat ear discomfort":"Ear scratching or head shaking",exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name,exact:true}).click();
+    await page.getByLabel("When did it start?").fill("This morning");
+    await page.getByLabel("What did you observe?").fill("Three head shakes outside");
+    await page.getByRole("button",{name:"4 hr",exact:true}).click();
+    await page.getByText("Add to timeline",{exact:true}).click();
+    await expect(page.getByText(/Check-in saved for/)).toBeVisible();
+    await page.goto("/reminders");
+    await page.getByText("Open this check-in",{exact:true}).click();
+    await expect(page.getByText(/Three head shakes outside/)).toBeVisible();
+    await page.getByLabel(/Progress for Care note/).fill("One head shake today");
+    await page.getByRole("button",{name:"Better",exact:true}).click();
+    await expect(page.getByText(/Saved better/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/One head shake today/).first()).toBeVisible();
+    const [followUp,original]=state.pets[species].events;
+    expect(followUp.ref_id).toBe(original.id);
+    await page.goto("/reminders");
+    await expect(page.getByText(/Care, medication, and follow-up/)).toBeVisible();
+    await expect(page.getByText("Open this check-in")).toHaveCount(0);
+    await page.goto("/vet-report");
+    await expect(page.getByText(/One head shake today/).first()).toBeVisible();
+  });
+  test(species+" · medication and schedule records pause products and fail closed",async({page,context})=>{
+    const {serve,state}=standIn(species);
+    state.medicated=true;
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    await page.goto("/protocol-detail?id=itchy_skin");
+    await expect(page.getByText("Medication review needed")).toBeVisible();
+    state.medicated=false;
+    state.medSchedule=true;
+    await page.goto("/marketplace");
+    await expect(page.getByText("Medication review needed")).toBeVisible();
+    state.medSchedule=false;
+    state.medicationsUp=false;
+    await page.goto("/meal-planner");
+    await expect(page.getByText("Checking recent records")).toBeVisible();
+    await expect(page.getByText(/What would you like to discuss/)).toHaveCount(0);
+  });
+  test(species+" · program deep links and meal handoff respect species",async({page,context})=>{
+    const {serve}=standIn(species);
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    if(species==="dog"){
+      await page.goto("/protocol-detail?id=kidney_hydration");
+      await expect(page.getByText("Kidney hydration support",{exact:true}).first()).toBeVisible();
+      await expect(page.getByText(/Start: Senior Cat Hydration Watch/)).toHaveCount(0);
+    }
+    await page.goto("/program-detail?id="+(species==="dog"?"senior_cat_hydration_14":"pancreatitis_recovery_14"));
+    await expect(page.getByText(/program couldn.t be found/)).toBeVisible();
+    await page.goto("/protocol-detail?id=pancreatitis");
+    await expect(page.getByText(species==="dog"?"Pancreatitis low-fat support":"Feline pancreatitis care",{exact:true}).first()).toBeVisible();
+    if(species==="cat") await expect(page.getByText(/Feed a low-fat plan/)).toHaveCount(0);
+    await page.getByText("View the meal plan",{exact:true}).click();
+    await expect(page.getByText(species==="dog"?"Low-fat pancreatitis support":"Feline pancreatitis nutrition review",{exact:true}).first()).toBeVisible();
+    await expect(page.getByText(species==="cat"?"Low-fat pancreatitis support":"Feline pancreatitis nutrition review",{exact:true})).toHaveCount(0);
+  });
+}
+
+for(const species of ["dog","cat"] as const){
+  test(species+" · urgent answer stops guided questions and removes routine actions",async({page,context})=>{
+    const {serve}=standIn(species);
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    await page.goto("/ask-flow?concern=urinary");
+    await page.getByTestId("ask-opt-none").click();
+    await page.getByTestId("ask-opt-straining").click();
+    await expect(page).toHaveURL(/triage-result$/);
+    await expect(page.getByTestId("urgent-action").first()).toContainText("Find an emergency vet");
+    await expect(page.getByText(/Log a photo|12-hour check-in|Set a check-in|Integrative support plan|Possible causes/i)).toHaveCount(0);
+    await page.goto("/health-score?petId="+PETS[species==="cat"?"dog":"cat"].id+"&focus=example");
+    await expect(page.getByText("This check-in belongs to another pet.")).toBeVisible();
+    await expect(page.getByText("Resolved",{exact:true})).toHaveCount(0);
+  });
+}

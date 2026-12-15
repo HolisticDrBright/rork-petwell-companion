@@ -1,3 +1,4 @@
+import { careHold, holdCopy } from "./eligibility";
 import type { Pet } from "@/types/pet";
 
 import { allergyConflict, findToxins, TOXIC_FOODS } from "./safety";
@@ -83,7 +84,7 @@ function dailyTreatBudgetKcal(pet: Pet): number | null {
   return Math.round(mer * 0.1);
 }
 
-export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
+export function auditTreat(input: TreatInput, pet: Pet & {historyUnavailable?:boolean}): TreatAuditResult {
   const ingText = `${input.name} ${(input.ingredients ?? []).join(" ")}`;
   const notes: string[] = [];
 
@@ -151,6 +152,8 @@ export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
     headline = "Several listed ingredients matched. Review the flags and check the full label.";
   }
 
+  const hold=careHold(pet);
+  if(hold && verdict!=="avoid"){verdict="caution"; headline=holdCopy[hold];}
   const saferSwaps = ["Ask your vet which treats fit your pet's diet and allergy history."];
 
   if (verdict === "avoid" && toxins.length > 0) {
@@ -168,9 +171,9 @@ export function auditTreat(input: TreatInput, pet: Pet): TreatAuditResult {
     additiveFlags,
     dentalValue,
     saferSwaps,
-    dailyBudgetKcal,
-    dailyBudgetTreats: verdict === "avoid" ? null : dailyBudgetTreats,
-    budgetNote: verdict === "avoid" ? "Choose a different treat." : budgetNote,
+    dailyBudgetKcal:hold ? null : dailyBudgetKcal,
+    dailyBudgetTreats: hold || verdict === "avoid" ? null : dailyBudgetTreats,
+    budgetNote: hold ? holdCopy[hold] : verdict === "avoid" ? "Choose a different treat." : budgetNote,
     verdict,
     headline,
     notes,

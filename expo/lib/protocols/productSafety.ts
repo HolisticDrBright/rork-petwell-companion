@@ -7,7 +7,7 @@
  *
  * The governing principle is the same as lib/integrative/safety.ts: when we don't
  * know something that matters, we say the caution out loud rather than assume the
- * risk doesn't apply. Petwell does not store a pet's medication list or breeding
+ * risk doesn't apply. Petwell cannot verify the completeness of medication or breeding
  * status, so rules that depend on those (2, 8, 10, and the pregnancy rule) always
  * surface their warning instead of silently passing — an unnecessary "check with
  * your vet" costs a sentence, a missed interaction costs an animal.
@@ -41,6 +41,9 @@ export interface PetSafetyContext {
   ageYears?: number;
   /** Free-text conditions as the owner typed them. */
   conditions: string[];
+  allergies?: string[];
+  medications?: string[];
+  historyUnavailable?: boolean;
   /** Free-text current signs (e.g. from a triage answer or recent symptom log). */
   currentSigns?: string[];
 }
@@ -74,7 +77,7 @@ export interface SafetyRule {
    * saying its piece. Defaults to `applies`.
    *
    * The split matters. Rule 8 warns every owner that fish oil interacts with
-   * NSAIDs and blood thinners — Petwell doesn't store a medication list, so that
+   * NSAIDs and blood thinners — medication records can be incomplete, so that
    * note always shows. But it only downgrades the product when the pet actually
    * has pancreatitis on file. Without that split, the single best-evidenced
    * supplement in the catalogue would be marked "use with care" for every pet

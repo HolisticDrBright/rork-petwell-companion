@@ -23,6 +23,8 @@ export const TRIAGE_TO_SYSTEM: Record<string, string> = {
   urinary: "renal",
   mobility: "msk",
   teeth: "dental",
+  eye: "immune",
+  energy: "immune",
 };
 
 export const EVIDENCE_GRADES: Record<EvidenceGrade, { label: string; note: string }> = {

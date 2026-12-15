@@ -1,3 +1,4 @@
+import { careHold } from "../integrative/eligibility";
 /**
  * Resolve the graded product picks for one protocol and one pet.
  *
@@ -80,6 +81,7 @@ export function productsForCondition(conditionId: string, ctx: PetSafetyContext)
     GRADE_ORDER[a.product.grade] - GRADE_ORDER[b.product.grade] ||
     (a.product.priceUsd ?? Infinity) - (b.product.priceUsd ?? Infinity);
 
+  if (careHold(ctx) || (ctx.species==="cat" && conditionId==="pancreatitis")) return {picks:[],notRecommended:[],emergency};
   picks.sort(sort);
   notRecommended.sort((a, b) => a.product.name.localeCompare(b.product.name));
 

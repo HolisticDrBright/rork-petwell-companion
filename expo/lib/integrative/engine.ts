@@ -1,8 +1,10 @@
+import { careHold, holdCopy } from "./eligibility";
+import { forConcern, observationTemplate } from "./pathways";
 import { Urgency, type UrgencyKey } from "@/constants/colors";
 
 import { CATALOG, EVIDENCE_GRADES, getSystem, itemsForSystem } from "./catalog";
 import {
-  conditionById,
+  conditionForPet,
   defaultConditionForSystem,
   type ConditionTemplate,
   type FoodFirstStep,
@@ -25,18 +27,18 @@ type Tier = "emergency" | "vet_first" | "support";
 
 function tierFor(urgency: UrgencyKey, redFlags: string[]): Tier {
   if (urgency === "red") return "emergency";
-  if (urgency === "orange") return "vet_first";
+  if (urgency === "orange" || urgency === "amber") return "vet_first";
   // Any red flag, even at a lower band, suppresses herbs/supplements.
   if (redFlags.length > 0) return "vet_first";
   return "support";
 }
 
-function recFromItem(item: CatalogItem, pet: PetLite): Recommendation {
+function recFromItem(item: CatalogItem, pet: PetLite, safetyReview:boolean): Recommendation {
   const speciesLevel = item.speciesSafety[pet.species];
   // Cats get stricter gating: any herb/supplement → ask the vet first.
   const isHerbalOrSupp = item.kind === "herb" || item.kind === "supplement";
   const askVetFirst =
-    item.askVetFirst || speciesLevel === "caution" || (pet.species === "cat" && isHerbalOrSupp);
+    safetyReview || item.askVetFirst || speciesLevel === "caution" || (pet.species === "cat" && isHerbalOrSupp);
 
   const speciesNote =
     pet.species === "cat" && isHerbalOrSupp
@@ -94,9 +96,12 @@ function lifestyleRec(text: string): Recommendation {
 
 export function buildPlan(input: PlanInput): IntegrativePlan {
   const system = getSystem(input.system);
-  const template: ConditionTemplate | undefined = input.conditionId
-    ? conditionById(input.conditionId)
-    : defaultConditionForSystem(system.id);
+  const guide = input.concernId ? forConcern(input.concernId,input.pet.species) : undefined;
+  const condition = input.conditionId ?? defaultConditionForSystem(system.id)?.id;
+  const template: ConditionTemplate | undefined = guide ? observationTemplate(guide,system.id) :
+    !input.concernId && condition ? conditionForPet(condition,input.pet.species) : undefined;
+  const hold = careHold(input.pet);
+  const allowOptions = !!template && !guide && !hold && input.urgency==="green" && !input.redFlags.length;
   const pattern = template?.pattern ?? system.patterns[0];
   const pet = input.pet;
   const urgencyLabel = Urgency[input.urgency].label;
@@ -148,7 +153,7 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
     });
     return {
       system: system.id,
-      systemLabel: system.label,
+      systemLabel: guide?.group ?? system.label,
       pattern,
       urgency: input.urgency,
       urgencyLabel,
@@ -170,7 +175,7 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
       type: "vet",
       title: "Have your vet assess this first",
       detail:
-        "Book a prompt (same-day if advised) veterinary visit. The supportive steps below are for once your vet has checked the acute signs.",
+        "Call your vet now to discuss timing. Follow the clinic’s instructions before trying changes at home.",
       evidence: "A",
       askVetFirst: false,
       contraindications: [],
@@ -195,7 +200,7 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
     });
   }
 
-  // Food-first (always allowed; framed appropriately by tier).
+  if (hold) add({type:"avoid",title:"Food and products paused",detail:holdCopy[hold],askVetFirst:true,contraindications:[],whenToAskVet:"Before any change",whatToTrack:"Current prescriptions, diet and ingredient labels",source:"Petwell history check"});
   const foodSteps = template?.foodFirst ?? [
     {
       title: "A complete, balanced, species-appropriate diet",
@@ -204,10 +209,10 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
       source: "Nutrition fundamentals.",
     },
   ];
-  for (const s of foodSteps) add(foodRec(s, pet));
+  if (allowOptions) for (const s of foodSteps) add(foodRec(s, pet));
 
   // Lifestyle / environment.
-  for (const l of template?.lifestyle ?? ["Keep a calm, consistent routine and fresh water available."]) {
+  if ((allowOptions || guide) && input.urgency!=="orange" && !input.redFlags.length) for (const l of template?.lifestyle ?? ["Keep a calm, consistent routine and fresh water available."]) {
     add(lifestyleRec(l));
   }
 
@@ -224,7 +229,7 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
       whatToTrack: "Response to food and rest before adding anything.",
       source: "Safety rule.",
     });
-  } else {
+  } else if (allowOptions) {
     // support tier — optional species-safe supplements/herbs.
     //
     // Everything here goes through checkItemSafety(), the same gate the protocol
@@ -242,17 +247,17 @@ export function buildPlan(input: PlanInput): IntegrativePlan {
       .filter((x) => x.verdict.allowed)
       .sort((a, b) => Number(a.verdict.askVetFirst) - Number(b.verdict.askVetFirst))
       .slice(0, 4);
-    for (const { item } of items) add(recFromItem(item, pet));
+    for (const { item, verdict } of items) add(recFromItem(item, pet, verdict.askVetFirst));
   }
 
-  const headline =
-    tier === "vet_first"
+  const headline = guide ? guide.title :
+    tier === "vet_first" || !allowOptions
       ? `Vet-guided support for ${pet.name}.`
       : `A food-first integrative support plan for ${pet.name}.`;
 
   return {
     system: system.id,
-    systemLabel: system.label,
+    systemLabel: guide?.group ?? system.label,
     pattern,
     urgency: input.urgency,
     urgencyLabel,

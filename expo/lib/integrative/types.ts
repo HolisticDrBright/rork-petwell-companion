@@ -70,6 +70,8 @@ export interface PetLite {
   ageYears: number;
   conditions: string[];
   allergies: string[];
+  medications?: string[];
+  historyUnavailable?: boolean;
 }
 
 export interface PlanInput {
@@ -78,6 +80,7 @@ export interface PlanInput {
   redFlags: string[];
   pet: PetLite;
   conditionId?: string;
+  concernId?: string;
   concernLabel?: string;
 }
 

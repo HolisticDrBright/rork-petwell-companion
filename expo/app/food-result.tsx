@@ -1,3 +1,6 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
+import { holdCopy } from "@/lib/integrative/eligibility";
 import { useSaveAction } from "@/hooks/useSaveAction";
 import { SaveStatus } from "@/components/SaveStatus";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -105,6 +108,9 @@ function nowLabel(): string {
 }
 
 interface Loaded {
+  petId:string;
+  productId:string;
+  held:boolean;
   review: FoodReview;
   bundle: ProductBundle;
   alternatives: AlternativeItem[];
@@ -123,7 +129,11 @@ export default function FoodResultScreen() {
   }>();
   const { selectedPet, addLog, todayIso, mode } = usePets();
 
-  const [data, setData] = useState<Loaded | null>(null);
+  const care=useCareWarning();
+  const blocked=!!care.alert || care.unavailable;
+  const held=!!care.hold;
+  const [loaded, setData] = useState<Loaded | null>(null);
+  const data=loaded && loaded.petId===selectedPet?.id && loaded.productId===productId && loaded.held===held ? loaded : null;
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean>(false);
   const [reviewSubmitted, setReviewSubmitted] = useState<boolean>(false);
@@ -158,7 +168,7 @@ export default function FoodResultScreen() {
   }, [raw, productId, source, reviewSubmitted]);
 
   useEffect(() => {
-    if (!selectedPet) return;
+    if (!selectedPet || blocked) return;
     const petContext: PetContext = {
       name: selectedPet.name,
       species: selectedPet.species,
@@ -181,7 +191,7 @@ export default function FoodResultScreen() {
           return;
         }
         const review = buildReview({ bundle, pet: petContext, nowIso: todayIso });
-        const alternatives = await foodService
+        const alternatives = held ? [] : await foodService
           .getAlternatives(petContext, {
             currentId: bundle.id,
             species: petContext.species,
@@ -192,7 +202,9 @@ export default function FoodResultScreen() {
 
         // Paint the review immediately — don't block first render on the
         // best-effort persistence (which is a no-op in local mode anyway).
-        if (active) setData({ review, bundle, alternatives, scanId: null });
+        if (!active) return;
+        setData({ petId:selectedPet.id,productId,held,review, bundle, alternatives, scanId: null });
+        if(held) return;
 
         // Persist the scan + review in the background; attach the scanId when done
         // (used by "save to log"). Never blocks the review from showing.
@@ -220,7 +232,7 @@ export default function FoodResultScreen() {
     // Re-run when the product changes (tapping an alternative) or the active pet
     // changes, so the review + persisted scan always belong to the current pet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId, selectedPet]);
+  }, [productId, selectedPet,blocked,held]);
 
   const recUrgency = useCallback((rec: FoodReview["recommendation"]) => {
     return rec === "good_fit" ? ("green" as const) : rec === "use_caution" ? ("amber" as const) : ("red" as const);
@@ -258,6 +270,7 @@ export default function FoodResultScreen() {
   }, [data, mode, router]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (blocked) return <CarePause label={care.alert}/>;
 
   const petContext: PetContext = {
     name: selectedPet.name,
@@ -290,6 +303,17 @@ export default function FoodResultScreen() {
   }
 
   const { review, bundle, alternatives } = data;
+  if(care.hold) return <ScrollView contentContainerStyle={{padding:Space.md,gap:14}}>
+    <Stack.Screen options={{headerShown:true,title:"Label review"}}/>
+    <Text style={Fonts.h2}>{bundle.name}</Text>
+    <Text style={Fonts.h3}>Food suggestions paused</Text>
+    <Text style={Fonts.body}>{holdCopy[care.hold]}</Text>
+    {review.recallStatus.status==="active" && <Text accessibilityRole="alert" style={Fonts.h3}>Recall reported. Do not feed until you verify the affected product and lot.</Text>}
+    {review.allergyConflicts.map((a,i)=><Text key={i} style={Fonts.body}>Possible allergy conflict · {a.allergen} · {a.ingredient}</Text>)}
+    <Text style={Fonts.h3}>Ingredients on record</Text><Text style={Fonts.body}>{bundle.ingredients.map(i=>i.name).join(", ") || "Unavailable"}</Text>
+    <Text style={Fonts.body}>A missing warning cannot establish safety. Check the full package against the record with your vet.</Text>
+    <Text accessibilityRole="link" style={Fonts.h3} onPress={()=>router.push("/health-history")}>Review health history</Text>
+  </ScrollView>;
   const rec = REC_STYLE[review.recommendation];
   const lab = labBadge(review.purity);
   const src = sourceBadge(review.sources);

@@ -1,39 +1,45 @@
+import { FormScrollView } from "@/components/FormScrollView";
+import { GUIDES } from "@/lib/integrative/pathways";
+import { eligibleSpecies } from "@/lib/integrative/eligibility";
 import { Stack, useRouter } from "expo-router";
 import { ChevronRight, Leaf } from "lucide-react-native";
-import React, { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { TextInput, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card } from "@/components/ui";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { EvidenceBadge, InfoNote, ScreenHeader } from "@/components/integrative";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
-import { CONDITION_TEMPLATES, PROTOCOL_ORDER } from "@/lib/integrative/conditions";
+import { conditionForPet, PROTOCOL_ORDER } from "@/lib/integrative/conditions";
 import { getSystem } from "@/lib/integrative/catalog";
 import { usePets } from "@/providers/PetProvider";
 
 export default function ProtocolsScreen() {
   const router = useRouter();
   const { selectedPet } = usePets();
-  const ordered = useMemo(
-    () =>
-      PROTOCOL_ORDER.map((id) => CONDITION_TEMPLATES.find((c) => c.id === id)).filter(
-        (c): c is (typeof CONDITION_TEMPLATES)[number] => !!c,
-      ),
-    [],
-  );
-
+  const [query,setQuery]=useState("");
+  const [group,setGroup]=useState("All");
   if (!selectedPet) return <NoPetSelected />;
+  const match=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase());
+  const list=GUIDES.filter(g=>eligibleSpecies(g,selectedPet.species));
+  const topics=["All",...new Set(list.map(g=>g.group)),"Nutrition & support"];
+  const guides=list.filter(g=>(group==="All" || g.group===group) && match([g.title,g.context,g.group,g.track].join(" ")));
+  const ordered=PROTOCOL_ORDER.map(id=>conditionForPet(id,selectedPet.species)).filter(c=>!!c).filter(c=>(group==="All"||group==="Nutrition & support") && match(c.title+" "+c.whoFor));
 
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenHeader title="Natural support library" subtitle="Food-first ideas to discuss with your vet" />
-      <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
-        <InfoNote>
-          Each protocol is supportive care — never a treatment for disease. Content is curated from veterinary and
-          traditional sources and is not individually vet-reviewed for your pet — confirm with your vet. Options are
-          filtered for {selectedPet.name}&apos;s species and safety on the detail page.
-        </InfoNote>
+      <ScreenHeader title="Natural support library" subtitle={"Observation and support for "+selectedPet.name} />
+      <FormScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
+        <InfoNote>Use these guides to describe changes and prepare for a vet visit. They are educational and awaiting veterinary review. Seek emergency care now for severe signs, trouble breathing or straining without urine.</InfoNote>
+        <TextInput accessibilityLabel="Search care guides" placeholder="Search ears, paws, appetite…" style={{...Fonts.body,backgroundColor:"white",padding:14,marginVertical:12,borderRadius:14}} value={query} onChangeText={setQuery}/>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">{topics.map(t=><Pressable key={t} accessibilityRole="button" accessibilityState={{selected:group===t}} style={{padding:12,marginRight:6,borderRadius:16,backgroundColor:group===t?Colors.teal700:Colors.cream2}} onPress={()=>setGroup(t)}><Text style={{...Fonts.body,color:group===t?"white":Colors.ink}}>{t}</Text></Pressable>)}</ScrollView>
+        <Text style={{...Fonts.h3,marginVertical:12}}>{guides.length+ordered.length} matching topics</Text>
+        {guides.map(g=><Pressable key={g.id} accessibilityRole="button" accessibilityLabel={g.title} onPress={()=>router.push({pathname:"/protocol-detail",params:{id:g.id}})}>
+          <Card style={styles.row}><View style={{flex:1,gap:4}}><Text style={styles.sub}>{g.group} · {g.species==="both"?"Dogs and cats":g.species==="cat"?"Cats":"Dogs"}</Text><Text style={Fonts.h3}>{g.title}</Text><Text style={styles.who}>{g.track}</Text></View><ChevronRight size={18} color={Colors.teal700}/></Card>
+        </Pressable>)}
+        {!!ordered.length && <Text style={Fonts.h3}>Nutrition &amp; support</Text>}
+        {!guides.length && !ordered.length && <Text style={Fonts.body}>Try another term or choose All. Ask your veterinarian about signs you can’t find here.</Text>}
         <View style={{ height: Space.md }} />
         {ordered.map((c) => {
           const system = getSystem(c.system);
@@ -68,7 +74,7 @@ export default function ProtocolsScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </FormScrollView>
     </View>
   );
 }

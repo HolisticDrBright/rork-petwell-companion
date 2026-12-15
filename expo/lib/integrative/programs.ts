@@ -131,7 +131,7 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
     days: 14,
     system: "hepatic",
     conditionId: "pancreatitis",
-    species: "both",
+    species: "dog",
     who: "Dogs recovering from a vet-confirmed pancreatitis episode (post-acute).",
     summary: "Two weeks of strict low-fat feeding and close symptom tracking to support recovery and prevent relapse.",
     dailyTasks: [

@@ -103,7 +103,7 @@ export default function MarketplaceScreen() {
 
   if (!selectedPet) return <NoPetSelected />;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
-  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
+  if (care.hold) return <CarePause allergy={care.hold==="allergy"} medication={care.hold==="medication"} />;
 
   return (
     <View style={styles.container}>

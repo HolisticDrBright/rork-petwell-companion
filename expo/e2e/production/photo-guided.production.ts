@@ -20,7 +20,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     weight_lb: 20,
     status: "stable",
     pet_conditions: [],
-    pet_allergies: [],
+    pet_allergies: [{label:"Fish"}],
   };
   let storePhotos = false;
   let uploads = 0;
@@ -52,6 +52,8 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
       } };
     } else if (path === "/rest/v1/symptom_answers") {
       savedAnswers = request.postDataJSON();
+    } else if(path==="/rest/v1/triage_results" && request.method()==="GET") {
+      body=[];
     } else if (path === "/rest/v1/symptom_sessions" || path === "/rest/v1/triage_results") {
       body = { id: "f0000000-0000-4000-8000-000000000003" };
     }
@@ -118,4 +120,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   await expect(page).toHaveURL(/triage-result$/);
   await expect.poll(() => savedAnswers.filter((a) => a.question_id === "signs").map((a) => a.answer_id))
     .toEqual(["shake", "odor"]);
+  await expect(page.getByText("Ear scratching or head shaking",{exact:true}).first()).toBeVisible();
+  await expect(page.getByText(/cross-contact risks/).first()).toBeVisible();
+  await expect(page.getByText(/sardines|fish.oil|white fish|elimination diet/i)).toHaveCount(0);
 });

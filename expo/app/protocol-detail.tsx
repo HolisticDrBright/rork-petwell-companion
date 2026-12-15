@@ -1,3 +1,8 @@
+import { FormScrollView } from "@/components/FormScrollView";
+import { CareObservation } from "@/components/CareObservation";
+import { guideFor, concernForGuide } from "@/lib/integrative/pathways";
+import { holdCopy } from "@/lib/integrative/eligibility";
+import { MEAL_PLANS } from "@/lib/integrative/meals";
 import { useCareWarning } from "@/hooks/useCareWarning";
 import { CarePause } from "@/components/CarePause";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -15,7 +20,7 @@ import {
   Utensils,
 } from "lucide-react-native";
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Card, PrimaryButton } from "@/components/ui";
 import { NoPetSelected } from "@/components/NoPetSelected";
@@ -23,8 +28,8 @@ import { AskVetFlag, Bullet, EvidenceBadge, InfoNote, SafetyCaution, ScreenHeade
 import { ProductPicks } from "@/components/ProductPicks";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { catalogById, getSystem } from "@/lib/integrative/catalog";
-import { conditionById } from "@/lib/integrative/conditions";
-import { PROGRAM_TEMPLATES } from "@/lib/integrative/programs";
+import { conditionForPet } from "@/lib/integrative/conditions";
+import { programsForSpecies } from "@/lib/integrative/programs";
 import { checkItemSafety } from "@/lib/integrative/safety";
 import type { CatalogItem, ThermalNature } from "@/lib/integrative/types";
 import { productsForCondition } from "@/lib/protocols/productPicks";
@@ -41,7 +46,7 @@ export default function ProtocolDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { selectedPet } = usePets();
   const care = useCareWarning();
-  const template = id ? conditionById(id) : undefined;
+  const template = id && selectedPet ? conditionForPet(id,selectedPet.species) : undefined;
 
   const { supps, foods } = useMemo(() => {
     if (!selectedPet) return { supps: [], foods: [] };
@@ -58,8 +63,8 @@ export default function ProtocolDetailScreen() {
   }, [template, selectedPet]);
 
   const program = useMemo(
-    () => (template ? PROGRAM_TEMPLATES.find((p) => p.conditionId === template.id) : undefined),
-    [template],
+    () => (template && selectedPet ? programsForSpecies(selectedPet.species).find((p) => p.conditionId === template.id) : undefined),
+    [template, selectedPet],
   );
 
   // Graded commercial options for this condition. Each one is run through the
@@ -72,14 +77,28 @@ export default function ProtocolDetailScreen() {
       species: selectedPet.species,
       sex: selectedPet.sex,
       ageYears: selectedPet.ageYears,
-      conditions: selectedPet.conditions,
+      conditions: selectedPet.conditions, allergies:selectedPet.allergies, medications:care.medications, historyUnavailable:care.unavailable,
       currentSigns: [selectedPet.statusNote, selectedPet.recentChange, selectedPet.riskWatch].filter(Boolean),
     });
-  }, [template, selectedPet]);
+  }, [template, selectedPet, care.medications, care.unavailable]);
 
   if (!selectedPet) return <NoPetSelected />;
+  const guide=guideFor(id,selectedPet.species);
+  const concern=guide && concernForGuide(guide.id,selectedPet.species);
+  if (guide && !care.alert) return <FormScrollView keyboardShouldPersistTaps="handled" style={styles.container} contentContainerStyle={{padding:Space.md,gap:14,paddingBottom:60}}>
+    <Stack.Screen options={{headerShown:true,title:guide.group}}/>
+    <Text style={Fonts.h2}>{guide.title}</Text>
+    <Text style={Fonts.body}>{guide.context}</Text>
+    <Card style={{gap:8,backgroundColor:Colors.coral100}}><Text style={Fonts.h3}>When to seek care</Text><Text style={Fonts.body}>{guide.escalate}</Text></Card>
+    <PrimaryButton label="Start a guided check" variant="outline" onPress={()=>concern?router.push({pathname:"/ask-flow",params:{concern}}):router.push("/ask")}/>
+    <Card style={{gap:10}}><Text style={Fonts.h3}>One practical step</Text><Text style={Fonts.body}>{guide.action}</Text>
+      <Text style={Fonts.h3}>Ask your vet</Text><Text style={Fonts.body}>{guide.question}</Text></Card>
+    {care.hold && <InfoNote>{holdCopy[care.hold]}</InfoNote>}
+    <CareObservation key={selectedPet.id+guide.id} title={"Care note · "+guide.title} track={guide.track} allowReminder={!care.unavailable && !["cat_appetite","cat_urine","dog_urine","eyes","constipation"].includes(guide.id)}/>
+    <Text style={Fonts.small}>Educational observation guide · Veterinary review pending. Do not delay care to complete this form.</Text>
+  </FormScrollView>;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
-  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
+  if (care.hold) return <CarePause allergy={care.hold==="allergy"} medication={care.hold==="medication"} />;
 
   if (!template) {
     return (
@@ -101,7 +120,7 @@ export default function ProtocolDetailScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenHeader title={template.title} subtitle={system.label} />
-      <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         {/* Evidence + pattern */}
         <Card style={{ gap: 10 }}>
           <Text style={styles.pattern}>{template.pattern}</Text>
@@ -171,7 +190,8 @@ export default function ProtocolDetailScreen() {
         {/* Food energetics (TCM) */}
         {foods.length > 0 ? (
           <>
-            <Text style={styles.section}>Food energetics (TCM)</Text>
+            <Text style={styles.section}>Traditional food concepts</Text>
+            <Text style={Fonts.body}>Warming and cooling are traditional labels. They cannot diagnose illness or establish that a food works.</Text>
             <Text style={styles.sectionHint}>A traditional lens on supportive whole foods — not a diagnosis.</Text>
             {foods.map(({ item }) => {
               const nature = item.thermalNature ?? "neutral";
@@ -283,12 +303,12 @@ export default function ProtocolDetailScreen() {
 
         {/* CTAs */}
         <View style={{ gap: 10, marginTop: Space.lg }}>
-          <PrimaryButton
+          {MEAL_PLANS.some(m=>m.conditionId===template.id && (m.species==="both" || m.species===selectedPet.species)) && <PrimaryButton
             label="View the meal plan"
             icon={<Utensils size={18} color="#fff" />}
             variant="primary"
             onPress={() => router.push({ pathname: "/meal-planner", params: { condition: template.id } })}
-          />
+          />}
           {program ? (
             <PrimaryButton
               label={`Start: ${program.title}`}
@@ -308,7 +328,7 @@ export default function ProtocolDetailScreen() {
         <Text style={{ color: Colors.inkFaint, fontSize: 11, lineHeight: 15, marginTop: Space.sm, textAlign: "center" }}>
           Curated from veterinary and traditional sources · not individually vet-reviewed — confirm with your vet.
         </Text>
-      </ScrollView>
+      </FormScrollView>
     </View>
   );
 }

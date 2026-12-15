@@ -23,7 +23,7 @@ import type { ReportData } from "@/lib/report/types";
 import { getQuestion } from "@/lib/triage/engine";
 import { useTriage } from "@/lib/triage/store";
 import { getActiveProgramRuns, type ProgramRunView } from "@/lib/programs/store";
-import { programById } from "@/lib/integrative/programs";
+import { programById, programsForSpecies } from "@/lib/integrative/programs";
 import { detectPatterns, PATTERN_CONFIDENCE_LABEL } from "@/lib/integrative/patterns";
 import { usePets } from "@/providers/PetProvider";
 import { reportService } from "@/services";
@@ -73,7 +73,7 @@ export default function VetReportScreen() {
     let active = true;
     getActiveProgramRuns(selectedPet.id)
       .then((runs) => {
-        if (active) setPrograms(runs);
+        if (active) setPrograms(runs.filter(r=>programsForSpecies(selectedPet.species).some(t=>t.id===r.templateId)));
       })
       .catch(() => {});
     return () => {
