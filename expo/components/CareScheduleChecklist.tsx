@@ -25,11 +25,13 @@ export function CareScheduleChecklist({
     refetchInterval: 20_000,
   });
   const showAlerts = reminders && Platform.OS !== "web";
+  const [lastAlert, setLastAlert] = useState<number|null>(null);
   const [alerts, setAlerts] = useState(false);
   const [alertError, setAlertError] = useState(false);
 
   useEffect(() => {
     if (!showAlerts) return;
+    setLastAlert(null); setAlerts(false); setAlertError(false);
     let current = true;
     void recurringAlertsEnabled(petId).then(enabled => { if (current) setAlerts(enabled); });
     return () => { current = false; };
@@ -37,7 +39,9 @@ export function CareScheduleChecklist({
 
   useEffect(() => {
     if (!showAlerts || !data || isError) return;
-    void reconcileRecurringAlerts(petId, data).catch(() => setAlertError(true));
+    let active = true;
+    void reconcileRecurringAlerts(petId, data).then(last=>{if(active){setLastAlert(last); setAlertError(false);}}).catch(() => { if(active) setAlertError(true); });
+    return () => { active = false; };
   }, [data, isError, petId, showAlerts]);
 
   async function toggleAlerts() {
@@ -46,7 +50,7 @@ export function CareScheduleChecklist({
       if (!alerts && !await requestNotificationPermission()) throw new Error("Permission denied");
       await setRecurringAlertsEnabled(petId, !alerts);
       setAlerts(!alerts);
-      await reconcileRecurringAlerts(petId, data ?? []);
+      setLastAlert(await reconcileRecurringAlerts(petId, data ?? []));
     } catch {
       setAlertError(true);
     }
@@ -107,7 +111,8 @@ export function CareScheduleChecklist({
       {showAlerts ? <>
         <PrimaryButton label={alerts ? "Turn off device alerts" : "Enable device alerts"} variant="outline"
           disabled={!data || isError} onPress={toggleAlerts} />
-        <Text style={Fonts.small}>Open Reminders regularly to refresh upcoming alerts on this device.</Text>
+        <Text style={Fonts.small}>Alerts refresh when you open Petwell. Keep a separate reminder for time-sensitive care.</Text>
+        {alerts && !alertError && !isError ? <Text style={Fonts.small}>{lastAlert ? "Last scheduled alert on this device · " + new Date(lastAlert).toLocaleString() : "No upcoming alerts confirmed on this device."}</Text> : null}
         {alertError ? <Text accessibilityRole="alert" style={Fonts.small}>Couldn’t update device alerts. Check notification permissions and try again.</Text> : null}
       </> : null}
       {onManage ? <PrimaryButton label="Manage recurring schedules" variant="outline" onPress={onManage} /> : null}

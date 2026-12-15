@@ -78,17 +78,19 @@ export const triageService = {
     let concernLabel: string | null = null;
     let answers: { question: string; answer: string }[] = [];
     if (res.session_id) {
-      const { data: sess } = await supabase
+      const { data: sess, error: sessionError } = await supabase
         .from("symptom_sessions")
         .select("concern_label")
         .eq("id", res.session_id)
         .maybeSingle();
+      if (sessionError) throw sessionError;
       concernLabel = sess?.concern_label ?? null;
-      const { data: a } = await supabase
+      const { data: a, error: answerError } = await supabase
         .from("symptom_answers")
         .select("question_id, question_text, answer_label")
         .eq("session_id", res.session_id)
         .order("sort", { ascending: true });
+      if (answerError) throw answerError;
       const byQuestion = new Map<string, { question: string; labels: string[] }>();
       for (const row of a ?? []) {
         const entry = byQuestion.get(row.question_id) ?? { question: row.question_text, labels: [] };

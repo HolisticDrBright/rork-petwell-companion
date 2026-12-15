@@ -3824,6 +3824,8 @@ export type Database = {
         Returns: { schedule_id: string; kind: string; title: string; instructions: string | null; amount: string | null; scheduled_at: string; completed_at: string | null }[];
       };
       complete_care_schedule: { Args: { p_schedule_id: string; p_scheduled_at: string }; Returns: string };
+      create_pet_with_history: { Args: {input:Json}; Returns:Json };
+      confirm_pet_history: { Args: {p_pet_id:string; p_sex:string; p_allergies:string[]; p_medications:string[]}; Returns:undefined };
       create_pet_with_conditions: { Args: { input: Json }; Returns: Json }
       add_timeline_event: { Args: { pet_id: string; entry: Json }; Returns: Database["public"]["Tables"]["timeline_events"]["Row"] }
 

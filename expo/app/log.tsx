@@ -1,3 +1,5 @@
+import { UrgentNotice } from "@/components/UrgentNotice";
+import { warningSigns } from "@/lib/safetySignals";
 import { useSaveAction } from "@/hooks/useSaveAction";
 import { FormScrollView } from "@/components/FormScrollView";
 import { SaveStatus } from "@/components/SaveStatus";
@@ -111,14 +113,15 @@ export default function LogScreen() {
 
   const active = KINDS.find((k) => k.id === kind)!;
 
+  const warnings = kind === "symptom" ? warningSigns(symptom + " " + notes) : [];
   const valid = useMemo(() => {
     switch (kind) {
       case "food":
         return food.trim().length > 0;
       case "weight":
-        return weight.trim().length > 0 && !Number.isNaN(Number(weight));
+        return weight.trim().length > 0 && Number.isFinite(Number(weight)) && Number(weight) > 0;
       case "activity":
-        return minutes.trim().length > 0 && !Number.isNaN(Number(minutes));
+        return minutes.trim().length > 0 && Number.isInteger(Number(minutes)) && Number(minutes) > 0 && Number(minutes) <= 1440;
       case "meds":
         return med.trim().length > 0;
       case "symptom":
@@ -192,6 +195,7 @@ export default function LogScreen() {
           ...base,
           category: "symptom",
           title: symptom.trim(),
+          urgency: warningSigns(symptom + " " + notes).length ? "red" : undefined,
           detail: note || undefined,
         };
       case "vet":
@@ -229,7 +233,7 @@ export default function LogScreen() {
     if (kind === "vet") {
       const date = visitDate.trim();
       const day = new Date(`${date}T00:00:00Z`);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) {
+      if (date > todayIso || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) {
         setVisitDateError(true);
         return;
       }
@@ -396,6 +400,7 @@ export default function LogScreen() {
               multiline
               style={[styles.input, styles.multiline]}
             />
+            <UrgentNotice label={warnings[0]} />
             <Text style={styles.symptomHint}>
               Worried about this? The Ask tab can walk you through it safely.
             </Text>
@@ -452,6 +457,8 @@ export default function LogScreen() {
         style={[styles.input, styles.multiline]}
       />
 
+      {kind === "weight" && !valid && weight !== "" ? <Text accessibilityRole="alert">Enter a positive weight.</Text> : null}
+      {kind === "activity" && !valid && minutes !== "" ? <Text accessibilityRole="alert">Enter 1 to 1440 whole minutes.</Text> : null}
       <SaveStatus saving={saving} saveError={saveError} />
       <PrimaryButton
         testID="log-save"

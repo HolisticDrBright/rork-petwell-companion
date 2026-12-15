@@ -57,6 +57,9 @@ export default function AddPetScreen() {
   const [breed, setBreed] = useState<string>("");
   const [age, setAge] = useState<string>("");
   const [weight, setWeight] = useState<string>("");
+  const [sex,setSex] = useState<"male"|"female"|undefined>();
+  const [allergies,setAllergies] = useState("");
+  const [medications,setMedications] = useState("");
   const [conditions, setConditions] = useState<string>("");
   const [photo, setPhoto] = useState<string>("");
   const [touched, setTouched] = useState<boolean>(false);
@@ -84,7 +87,8 @@ export default function AddPetScreen() {
   }, [breed, species]);
 
   const nameError = touched && name.trim().length === 0;
-  const canSave = name.trim().length > 0 && !saving;
+  const validMetrics = (!weight.trim() || (Number.isFinite(+weight) && +weight>0)) && (!age.trim() || (Number.isFinite(+age) && +age>=0));
+  const canSave = name.trim().length > 0 && !saving && validMetrics;
 
   const pickPhoto = useCallback(async () => {
     try {
@@ -122,6 +126,9 @@ export default function AddPetScreen() {
         ageYears: Number(age) || 0,
         weightLb: Number(weight) || 0,
         photo: savedPhoto,
+        sex,
+        allergies: allergies.split(/[,\n]/).map(s=>s.trim()).filter(Boolean),
+        medications: medications.split(/\n/).map(s=>s.trim()).filter(Boolean),
         conditions: conditions.split(/[,\n]/).map((item) => item.trim()).filter(Boolean),
       });
       router.replace("/");
@@ -131,7 +138,7 @@ export default function AddPetScreen() {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [canSave, addPet, mode, name, species, breed, age, weight, photo, conditions, router]);
+  }, [canSave, addPet, mode, name, species, breed, age, weight, photo, conditions, sex, allergies, medications, router]);
 
   return (
     <FormScrollView
@@ -215,11 +222,18 @@ export default function AddPetScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Health background</Text>
-      <Text style={styles.sectionHint}>Known conditions, allergies, medications, or diet notes.</Text>
+      <Text style={styles.sectionHint}>Sex</Text>
+      <View style={{flexDirection:"row", gap:8, flexWrap:"wrap"}}>{([undefined,"female","male"] as const).map(value => <Pressable key={value ?? "unknown"} accessibilityRole="radio" accessibilityState={{checked:sex===value}} onPress={()=>setSex(value)} style={{backgroundColor:sex===value?Colors.teal800:Colors.cream2,borderRadius:14,padding:14}}><Text style={{color:sex===value?"white":Colors.ink}}>{value === "male" ? "Male" : value === "female" ? "Female" : "Unknown"}</Text></Pressable>)}</View>
+      <Text style={styles.sectionHint}>Known food and other allergies, separated by commas</Text>
+      <TextInput style={styles.input} accessibilityLabel="Allergies" placeholder="e.g. Duck, fish" value={allergies} onChangeText={setAllergies} />
+      <Text style={styles.sectionHint}>Current medications, one per line</Text>
+      <TextInput style={styles.input} multiline accessibilityLabel="Current medications" value={medications} onChangeText={setMedications} />
+      <Text style={styles.sectionHint}>Known conditions, separated by commas</Text>
+      {!validMetrics ? <Text accessibilityRole="alert">Check age and weight. Leave unknown values blank.</Text> : null}
       <TextInput
         value={conditions}
         onChangeText={setConditions}
-        placeholder="e.g. Chicken allergy, itchy skin, on Apoquel"
+        placeholder="e.g. Itchy skin, arthritis"
         placeholderTextColor={Colors.inkFaint}
         multiline
         style={[styles.input, styles.multiline]}

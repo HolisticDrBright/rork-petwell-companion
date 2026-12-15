@@ -39,6 +39,9 @@ export interface SubscriptionSnapshot {
 export interface SubscriptionService {
   /** False on web / when no key is configured — UIs can hide purchase affordances. */
   readonly isSupported: boolean;
+  /** Opening the Apple sheet never establishes access. Only an active entitlement does. */
+  readonly canRedeemOffer: boolean;
+  redeemOffer(): Promise<void>;
   /** Configure the SDK once. `appUserId` ties purchases to a stable account (or null = anonymous). */
   configure(appUserId?: string | null): void;
   /** Re-identify after auth changes. Anonymous users stay on RevenueCat's own anonymous id. */

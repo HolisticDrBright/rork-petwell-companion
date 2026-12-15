@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { Check, Download, FileText, HelpCircle, Minus, Share2, X } from "lucide-react-native";
+import { Check, Download, FileText, HelpCircle, Minus, Share2 } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { UrgentNotice } from "@/components/UrgentNotice";
+import { currentWarnings } from "@/lib/safetySignals";
 import { EmergencyContacts } from "@/components/EmergencyContacts";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { PetPhoto } from "@/components/PetPhoto";
@@ -49,13 +51,16 @@ const SectionHeader = memo(function SectionHeader({ children }: { children: stri
 });
 
 function toTimelineItems(timeline: TimelineEntry[]) {
-  return timeline.map((t) => ({ date: t.date, title: t.title, detail: t.detail, category: t.category, hasPhoto: !!t.imagePath }));
+  return timeline.map((t) => ({ refId:t.refId, urgency:t.urgency, date: t.date, title: t.title, detail: t.detail, category: t.category, hasPhoto: !!t.imagePath }));
 }
 
 export default function VetReportScreen() {
   const { prepare } = useLocalSearchParams<{ prepare?: string }>();
-  const { selectedPet, timeline, mode, todayIso } = usePets();
-  const [data, setData] = useState<ReportData | null>(null);
+  const { selectedPet, timeline, mode, todayIso, timelineFailed, timelineLoading, retryTimeline } = usePets();
+  const [report,setReport] = useState<{petId:string; events:TimelineEntry[]; data:ReportData} | null>(null);
+  const data = report && report.petId === selectedPet?.id && report.events === timeline ? report.data : null;
+  const [failed,setFailed] = useState(false);
+  const [attempt,retry] = useState(0);
   const [saved, setSaved] = useState<boolean>(false);
   const [status, setStatus] = useState<string | null>(null);
   const [programs, setPrograms] = useState<ProgramRunView[]>([]);
@@ -109,6 +114,8 @@ export default function VetReportScreen() {
   useEffect(() => {
     if (!selectedPet) return;
     let active = true;
+    setReport(null); setFailed(false); setAiRewrite(null); setSaved(false); setStatus(null);
+    if (timelineLoading || timelineFailed) return;
     (async () => {
       const base: Omit<CompileInput, "triage" | "scans" | "medications"> = {
         generatedAt: new Date().toISOString(),
@@ -130,7 +137,7 @@ export default function VetReportScreen() {
 
       let input: CompileInput;
       if (mode === "remote") {
-        const g = await reportService.gather(selectedPet.id).catch(() => null);
+        const g = await reportService.gather(selectedPet.id);
         input = {
           ...base,
           triage: storeTriage ?? g?.triage ?? null,
@@ -154,15 +161,15 @@ export default function VetReportScreen() {
           scans: timeline
             .filter((t) => t.category === "scan")
             .map((t) => ({ type: t.title, score: t.detail ?? null, urgency: t.urgency ?? null, date: t.date, note: null })),
-          medications: localMeds,
+          medications: [...localMeds, ...(selectedPet.medications ?? []).map(name=>({name}))],
         };
       }
-      if (active) setData(compileReport(input));
-    })();
+      if (active) setReport({ petId: selectedPet.id, events: timeline, data: compileReport(input) });
+    })().catch(() => { if (active) setFailed(true); });
     return () => {
       active = false;
     };
-  }, [selectedPet, timeline, mode, storeTriage]);
+  }, [selectedPet, timeline, mode, storeTriage, timelineLoading, timelineFailed, attempt]);
 
   const saveSnapshot = useCallback(async (): Promise<boolean> => {
     if (!data || !selectedPet || mode !== "remote") return true;
@@ -226,7 +233,15 @@ export default function VetReportScreen() {
 
   if (!selectedPet) return <NoPetSelected />;
 
-  if (!data) {
+  const alert = currentWarnings(timeline,todayIso)[0]?.label;
+  if (failed || timelineFailed) return <ScrollView contentContainerStyle={{padding:Space.md,gap:Space.md}}>
+    <UrgentNotice label={alert} />
+    <Text accessibilityRole="alert" style={Fonts.h3}>Couldn’t load the complete vet report</Text>
+    <Text style={Fonts.body}>Check the connection and retry. Sharing is paused because some records may be missing.</Text>
+    <PrimaryButton label="Retry report" onPress={() => { if (timelineFailed) retryTimeline(); retry(n => n+1); }} />
+    <EmergencyContacts />
+  </ScrollView>;
+  if (!data || timelineLoading) {
     return (
       <View style={[styles.container, styles.center]}>
         <Stack.Screen options={{ title: "Vet-ready summary" }} />
@@ -242,6 +257,7 @@ export default function VetReportScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ title: "Vet-ready summary" }} />
       <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <UrgentNotice label={alert} />
         {/* Header */}
         <View style={styles.reportHeader}>
           <View style={styles.reportIcon}>
@@ -340,18 +356,10 @@ export default function VetReportScreen() {
                 <Minus size={13} color={Colors.amber600} strokeWidth={3} />
               </View>
               <Text style={styles.bulletText}>{f}</Text>
-              <Text style={[styles.flagStatus, { color: Colors.amber600 }]}>Present</Text>
+              <Text style={[styles.flagStatus, { color: Colors.amber600 }]}>Reported</Text>
             </View>
           ))}
-          {data.redFlagsAbsent.map((f) => (
-            <View key={f} style={styles.flagRow}>
-              <View style={[styles.flagDot, { backgroundColor: Colors.green100 }]}>
-                <X size={13} color={Colors.green600} strokeWidth={3} />
-              </View>
-              <Text style={styles.bulletText}>{f}</Text>
-              <Text style={[styles.flagStatus, { color: Colors.green600 }]}>Absent</Text>
-            </View>
-          ))}
+          <Text style={styles.bodyText}>Other warning signs have not been assessed. Verify with the owner.</Text>
         </Card>
 
         {/* Poison-control contacts when a toxin exposure is flagged */}
@@ -368,9 +376,9 @@ export default function VetReportScreen() {
         <SectionHeader>Allergies & conditions</SectionHeader>
         <Card style={{ gap: 8 }}>
           <Text style={styles.subLabel}>Allergies</Text>
-          <Text style={styles.bodyText}>{data.allergies.length ? data.allergies.join(", ") : "None reported."}</Text>
+          <Text style={styles.bodyText}>{data.allergies.length ? data.allergies.join(", ") : "Unconfirmed."}</Text>
           <Text style={[styles.subLabel, { marginTop: 6 }]}>Conditions</Text>
-          <Text style={styles.bodyText}>{data.conditions.length ? data.conditions.join(", ") : "None reported."}</Text>
+          <Text style={styles.bodyText}>{data.conditions.length ? data.conditions.join(", ") : "Unconfirmed."}</Text>
         </Card>
 
         {/* Meds */}
@@ -387,7 +395,7 @@ export default function VetReportScreen() {
               </View>
             ))
           ) : (
-            <Text style={styles.bodyText}>None on file.</Text>
+            <Text style={styles.bodyText}>No entries on file. Confirm with the owner.</Text>
           )}
         </Card>
 
@@ -463,7 +471,7 @@ export default function VetReportScreen() {
         </Card>
 
         {/* Food changes */}
-        <SectionHeader>Food & diet changes</SectionHeader>
+        <SectionHeader>Food history</SectionHeader>
         <Card style={{ gap: 10 }}>
           {data.foodChanges.length ? (
             data.foodChanges.map((f, i) => (
@@ -476,7 +484,7 @@ export default function VetReportScreen() {
               </View>
             ))
           ) : (
-            <Text style={styles.bodyText}>No recent diet changes logged.</Text>
+            <Text style={styles.bodyText}>No recent food entries.</Text>
           )}
         </Card>
 

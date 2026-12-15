@@ -37,7 +37,7 @@ export function strictestAction(a: ProductAction, b: ProductAction): ProductActi
 export interface PetSafetyContext {
   name: string;
   species: "dog" | "cat";
-  sex?: "male" | "female";
+  sex?: "male" | "female" | "unknown";
   ageYears?: number;
   /** Free-text conditions as the owner typed them. */
   conditions: string[];

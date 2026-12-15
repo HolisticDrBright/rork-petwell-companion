@@ -143,7 +143,7 @@ for (const [screen, label] of [
   ck(`7 ${label} distinguishes a failed load from an empty one`, /timelineFailed/.test(s) && /<LoadFailed/.test(s));
   ck(`7 ${label} offers a retry`, /onRetry=\{retryTimeline\}/.test(s));
 }
-ck("7 the health score refuses to score on data that didn't load", /if \(timelineFailed\) \{[\s\S]{0,700}Can't score right now/.test(file("app/health-score.tsx")));
+ck("7 check-in offers a retry before presenting any record and never scores missing data", /timelineFailed \? <LoadFailed/.test(file("app/health-score.tsx")) && !/computeHealthScore/.test(file("app/health-score.tsx")));
 ck("7 patterns never reports 'no patterns' when the logs failed", /timelineFailed \?[\s\S]{0,800}No clear patterns yet/.test(file("app/patterns.tsx")));
 // Today's status line is built by lib/home/statusLine, which is told when the
 // logs failed and then states that instead of a score (tests/homeFeed.test.ts

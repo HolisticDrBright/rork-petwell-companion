@@ -31,6 +31,8 @@ export interface ReportScan {
 }
 
 export interface ReportTimelineItem {
+  refId?: string;
+  urgency?: string;
   date: string;
   title: string;
   detail?: string;

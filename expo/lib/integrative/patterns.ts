@@ -1,3 +1,4 @@
+import { positiveClauses, warningSigns } from "../safetySignals";
 import type { UrgencyKey } from "@/constants/colors";
 import type { Pet, TimelineEntry } from "@/types/pet";
 
@@ -37,7 +38,8 @@ export interface DetectedPattern {
 const CONFIDENCE_RANK: Record<PatternConfidence, number> = { high: 3, moderate: 2, low: 1 };
 
 function textOf(e: TimelineEntry): string {
-  return `${e.title} ${e.detail ?? ""}`.toLowerCase();
+  if (e.title.startsWith("Follow-up ·")) return "";
+  return positiveClauses(e.title + " " + (e.detail ?? "")).join(" ");
 }
 
 interface Index {
@@ -50,7 +52,7 @@ function buildIndex(timeline: TimelineEntry[]): Index {
     all: timeline,
     find: (words, categories) =>
       timeline.filter((e) => {
-        if (categories && !categories.includes(e.category)) return false;
+        if ((e.category === "skin" && e.value === 0) || (categories && !categories.includes(e.category))) return false;
         const t = textOf(e);
         return words.some((w) => t.includes(w));
       }),
@@ -281,9 +283,7 @@ const gutAdaptation: Detector = (_pet, idx) => {
 // 7 ── Urinary obstruction risk (male cat) — URGENT ─────────────
 const urinaryObstructionMaleCat: Detector = (pet, idx) => {
   if (pet.species !== "cat" || pet.sex !== "male") return null;
-  const urinary = idx.find([
-    "urin", "pee", "litter", "strain", "blood in urine", "crying in box", "in and out of box", "frequent trips", "can't urinate", "cannot urinate",
-  ]);
+  const urinary = idx.all.filter(e => (e.category === "symptom" || e.category === "scan") && warningSigns(textOf(e)).some(s => s.includes("urine")));
   if (urinary.length === 0) return null;
   return {
     id: "urinary_obstruction_male_cat",

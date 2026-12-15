@@ -95,53 +95,15 @@ for (const species of ["cat", "dog"] as const) {
 }
 console.log("PASS no score reads as still learning, a failed load says so, and neither shows a number");
 
-// ── A real score: the number the breakdown shows, with its basis ────────────
-for (const species of ["cat", "dog"] as const) {
-  const pet = PETS[species];
-  const two = [log("stool", "2026-11-30", "Stool check", 8), log("activity", "2026-11-29", "Evening walk", 6)];
-  const low = computeHealthScore(pet, two, undefined, TODAY);
-  assert.ok(low.overall !== null && low.confidence === "low" && low.loggedSignals === 2);
-  const lowLine = composeStatusLine(input({
-    petName: pet.name, score: readScore(low, { loading: false, failed: false }), history: [saved("2026-11-24", 40, "high")],
-  }));
-  assert.equal(lowLine.sentences[0], `${pet.name}’s health score is ${low.overall} so far, from 2 logged areas.`,
-    `${species}: thin coverage is stated, and no trend is drawn from it`);
-  assert.equal(lowLine.hasScore, true);
-
-  const four = [
-    ...two, log("skin", "2026-11-28", "Itch check", 2),
-    log("weight", "2026-11-27", "Weigh-in", pet.weightLb), log("weight", "2026-11-01", "Weigh-in", pet.weightLb),
-  ];
-  const medium = computeHealthScore(pet, four, undefined, TODAY);
-  assert.ok(medium.overall !== null && medium.confidence === "medium" && medium.loggedSignals === 4);
-  const reading = readScore(medium, { loading: false, failed: false });
-  const line = (history: StatusLineInput["history"]) => composeStatusLine(input({ petName: pet.name, score: reading, history })).sentences[0];
-  const n = medium.overall;
-  assert.equal(line([]), `${pet.name}’s health score is ${n}.`, `${species}: with nothing to compare against, no trend is claimed`);
-  assert.equal(line([saved("2026-11-24", n - 5)]), `${pet.name}’s health score is ${n}, up 5 since Nov 24.`);
-  assert.equal(line([saved("2026-11-24", n + 9, "high")]), `${pet.name}’s health score is ${n}, down 9 since Nov 24.`);
-  assert.equal(line([saved("2026-11-24", n + 2)]), `${pet.name}’s health score is ${n}, steady since Nov 24.`);
-  assert.equal(line([saved("2026-11-24", n - 2)]), `${pet.name}’s health score is ${n}, steady since Nov 24.`);
-  assert.equal(line([saved("2026-11-24", n - 3)]), `${pet.name}’s health score is ${n}, up 3 since Nov 24.`);
-  // The comparison is with the last day before today that has a saved score.
-  assert.equal(line([saved("2026-11-10", 10), saved("2026-11-29", n - 4), saved(TODAY, 1)]),
-    `${pet.name}’s health score is ${n}, up 4 since Nov 29.`, `${species}: today's own saved score is not "before"`);
-  assert.equal(line([saved("2026-10-20", n - 20)]), `${pet.name}’s health score is ${n}.`,
-    `${species}: a score from more than 30 days ago is too old to call a trend`);
-  // Both ends of a comparison need coverage. An earlier score that rested on
-  // two or three logged areas, or on an unrecorded number of them, measured
-  // something else, and the difference from it is not a trend.
-  assert.equal(line([saved("2026-11-24", n - 30, "low")]), `${pet.name}’s health score is ${n}.`,
-    `${species}: no trend is drawn from an earlier score with thin coverage`);
-  assert.equal(line([saved("2026-11-24", n - 30, null)]), `${pet.name}’s health score is ${n}.`,
-    `${species}: no trend is drawn from an earlier score whose coverage is not recorded`);
-  assert.equal(line([{ date: "2026-11-24", overall: n - 30 }]), `${pet.name}’s health score is ${n}.`,
-    `${species}: a saved score with no coverage field is treated as unrecorded`);
-  assert.equal(line([saved("2026-11-20", n - 6, "high"), saved("2026-11-27", n - 30, "low")]),
-    `${pet.name}’s health score is ${n}, up 6 since Nov 20.`, `${species}: a thin score in between is passed over, not compared with`);
+// Scores are suppressed even when a prior score exists.
+for (const pet of Object.values(PETS)) {
+ const reading=readScore(computeHealthScore(pet,[log("stool","2026-11-30","Stool",8), log("activity","2026-11-29","Walk",6)],undefined,TODAY),{loading:false,failed:false});
+ for (const history of [[],[saved("2026-11-24",40,"high")]]) {
+ const line=composeStatusLine(input({petName:pet.name,score:reading,history}));
+ assert.equal(line.sentences[0],pet.name+"’s check-in covers 2 logged areas.");
+ assert.equal(line.hasScore,false);
+ }
 }
-console.log("PASS a score is shown as computed, thin coverage is said, and a trend needs coverage and a recent earlier score");
-
 // ── Watch items from symptom checks ─────────────────────────────────────────
 const watch = (id: string, label: string, urgency: WatchItem["urgency"], date: string): WatchItem => ({ id, label, urgency, date });
 assert.equal(OPEN_WATCH_DAYS, 14);
@@ -207,14 +169,14 @@ for (const score of scores) for (const w of watches) for (const tasks of taskSet
     assert.equal(line.hasScore, false);
     assert.ok(!line.sentences[0] || !/\d/.test(line.sentences[0]), `no number stands in for a missing score: ${line.sentences[0]}`);
   } else {
-    assert.ok(line.sentences[0].includes(` ${score.overall}`), "the number shown is the number computed");
+    assert.ok(!line.hasScore && !/health score is/.test(line.text));
   }
   // The tone is the worse of the score and the most urgent open check, so a
   // calm colour never sits beside an emergency.
   if (!line.pending && w?.some(item => item.urgency === "red")) assert.equal(line.tone, "attention");
 }
 assert.equal(combinations, 6 * 4 * 4 * 2);
-assert.equal(composeStatusLine(input({ petName: "Luna", score: ready(91, "high", 6) })).tone, "good");
+assert.equal(composeStatusLine(input({ petName: "Luna", score: ready(91, "high", 6) })).tone, "learning");
 assert.equal(composeStatusLine(input({ petName: "Luna", score: ready(91, "high", 6), watch: [watch("a", "Vomiting", "amber", TODAY)] })).tone, "watch");
 assert.equal(composeStatusLine(input({ petName: "Luna" })).tone, "learning");
 console.log(`PASS the line is one or two plain sentences in all ${combinations} combinations, and none of them is a prompt`);
@@ -305,7 +267,7 @@ const homeSources = [["app/(tabs)/index.tsx", homeScreen], ...homeParts.map(name
 
 // Layout: the pets, three shortcuts, then the feed, in that order, and nothing else.
 const used = [...new Set([...homeScreen.matchAll(/<([A-Z][A-Za-z0-9]*)/g)].map(match => match[1]))].sort();
-assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Text", "View"],
+assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Text", "UrgentNotice", "View"],
   "every component the home screen draws is on this list; a new one has to be added here on purpose");
 const order = ["<PetCarousel", "<HomeShortcuts", "<HomeFeed"].map(tag => homeScreen.indexOf(tag));
 assert.ok(order.every(at => at > 0) && order[0] < order[1] && order[1] < order[2], "pets, then shortcuts, then the feed");

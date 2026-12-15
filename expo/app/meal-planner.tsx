@@ -1,4 +1,6 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
+import { Stack, useRouter } from "expo-router";
 import { Droplets, Flame, Leaf, Package, Scale, ShieldAlert, Snowflake, Utensils, Wheat } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -7,7 +9,7 @@ import { Card } from "@/components/ui";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { EvidenceBadge, InfoNote, ScreenHeader, VetNote } from "@/components/integrative";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
-import { MEAL_PLANS, mealPlanById, selectMealPlan, type MealPlan } from "@/lib/integrative/meals";
+import { MEAL_PLANS, mealPlanById, type MealPlan } from "@/lib/integrative/meals";
 import type { ThermalNature } from "@/lib/integrative/types";
 import { matchToxinsInText } from "@/lib/toxins/search";
 import { usePets } from "@/providers/PetProvider";
@@ -35,16 +37,10 @@ function Row({ icon: Icon, label, value }: { icon: React.ComponentType<{ size?: 
 export default function MealPlannerScreen() {
   const router = useRouter();
   const { selectedPet } = usePets();
-  const params = useLocalSearchParams<{ condition?: string; system?: string }>();
-  const initial = useMemo(
-    () =>
-      selectedPet
-        ? selectMealPlan(selectedPet, { conditionId: params.condition, system: params.system }).plan.id
-        : MEAL_PLANS[0].id,
-    [selectedPet, params.condition, params.system],
-  );
-  const [planId, setPlanId] = useState<string>(initial);
-  const plan: MealPlan = mealPlanById(planId) ?? MEAL_PLANS[0];
+  const care = useCareWarning();
+  const [chosen,choose] = useState<{pet:string; id:string} | null>(null);
+  const planId = chosen?.pet === selectedPet?.id ? chosen?.id : undefined;
+  const plan: MealPlan = (planId ? mealPlanById(planId) : undefined) ?? MEAL_PLANS[0];
   const t = THERMAL[plan.thermalNature];
 
   // Defensive safety net: never let a plan's ideas silently include a food that's
@@ -58,13 +54,22 @@ export default function MealPlannerScreen() {
   );
 
   if (!selectedPet) return <NoPetSelected />;
+  if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
+  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
 
+  if (!planId) return <ScrollView style={styles.container} contentContainerStyle={{padding:Space.md,gap:12}}>
+    <Stack.Screen options={{title:"Meal planner",headerShown:true}}/>
+    <Text style={Fonts.h2}>What would you like to discuss with your vet?</Text>
+    <Text style={Fonts.body}>These are educational topics. Check {selectedPet.name}’s allergies and medications before exploring a diet. Do not change a prescribed diet without your vet.</Text>
+    <Pressable accessibilityRole="button" onPress={()=>router.push("/health-history")} style={{paddingVertical:12}}><Text style={Fonts.h3}>Review health history</Text></Pressable>
+    {MEAL_PLANS.filter(m=>m.species==="both" || m.species===selectedPet.species).map(m=><Pressable key={m.id} accessibilityRole="button" onPress={()=>choose({pet:selectedPet.id,id:m.id})}><Card><Text style={Fonts.body}>{m.title}</Text></Card></Pressable>)}
+  </ScrollView>;
   const catCaution = selectedPet.species === "cat" ? plan.catCaution : undefined;
 
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenHeader title="Meal planner" subtitle={`Food-first support for ${selectedPet.name}`} />
+      <ScreenHeader title="Meal planner" subtitle={`Discussion guide for ${selectedPet.name}`} />
       <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         {/* Plan selector */}
         <ScrollView
@@ -78,7 +83,7 @@ export default function MealPlannerScreen() {
             return (
               <Pressable
                 key={m.id}
-                onPress={() => setPlanId(m.id)}
+                onPress={() => choose({pet:selectedPet.id,id:m.id})}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 style={[styles.chip, active && styles.chipActive]}
@@ -120,7 +125,7 @@ export default function MealPlannerScreen() {
         </Card>
 
         {/* TCM */}
-        <Text style={styles.section}>TCM food energetics</Text>
+        <Text style={styles.section}>Traditional food energetics · evidence limited</Text>
         <Card style={{ gap: 6 }}>
           <Text style={styles.kv}>
             <Text style={styles.kvKey}>Thermal nature · </Text>

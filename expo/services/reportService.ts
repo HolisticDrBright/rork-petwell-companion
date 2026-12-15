@@ -43,12 +43,12 @@ export const reportService = {
     return data.id;
   },
 
-  /** Pull the stored pieces the vet report compiles (best-effort each). */
+  /** Pull the stored pieces the vet report compiles (all must be available before export). */
   async gather(petId: string): Promise<GatheredReport> {
     const [medications, scans, triage] = await Promise.all([
-      petsService.getMedications(petId).catch(() => []),
-      scanService.listScans(petId).catch(() => []),
-      triageService.getLatest(petId).catch(() => null),
+      petsService.getMedications(petId),
+      scanService.listScans(petId),
+      triageService.getLatest(petId),
     ]);
     return { medications, scans, triage };
   },

@@ -1,5 +1,5 @@
 import { Urgency } from "@/constants/colors";
-import { RED_FLAGS } from "@/lib/triage/redFlags";
+import { warningHistory } from "../safetySignals";
 
 import type {
   ReportData,
@@ -8,26 +8,6 @@ import type {
   ReportScan,
   ReportTimelineItem,
 } from "./types";
-
-// The core OBSERVABLE critical red flags for the present/absent checklist, each
-// with keyword matchers. Matchers (not fuzzy first-token matching) decide
-// present/absent so a relabeled flag like "Male cat unable to urinate —
-// possible urinary blockage" maps to the urinary flag (via "urinate"/"urinary")
-// and NOT to the toxin flag (it merely contains the word "possible").
-// Contextual qualifiers (young-pet-GI / senior-worsening) are intentionally
-// excluded — they're pet-state qualifiers, not signs an owner checks off.
-const CANONICAL_RED_FLAGS: { label: string; match: string[] }[] = [
-  { label: RED_FLAGS.breathing.label, match: ["breath"] },
-  { label: RED_FLAGS.collapse.label, match: ["collapse", "faint"] },
-  { label: RED_FLAGS.seizure.label, match: ["seizure"] },
-  { label: RED_FLAGS.paleGums.label, match: ["pale", "blue", "white"] },
-  { label: RED_FLAGS.severeLethargy.label, match: ["letharg", "rouse", "unrespons"] },
-  { label: RED_FLAGS.toxin.label, match: ["toxin", "poison"] },
-  { label: RED_FLAGS.trauma.label, match: ["trauma", "injur"] },
-  { label: RED_FLAGS.repeatedVomiting.label, match: ["vomit"] },
-  { label: RED_FLAGS.bloodStoolVomit.label, match: ["blood"] },
-  { label: RED_FLAGS.cantUrinate.label, match: ["urinate", "urinary", "urine", "straining"] },
-];
 
 export interface CompileInput {
   generatedAt: string;
@@ -50,13 +30,6 @@ export interface CompileInput {
 
 function urgencyLabel(key: string): string {
   return (Urgency as Record<string, { label: string }>)[key]?.label ?? key;
-}
-
-function splitRedFlags(present: string[]): { present: string[]; absent: string[] } {
-  const presentLc = present.map((p) => p.toLowerCase());
-  const isPresent = (c: { match: string[] }) =>
-    presentLc.some((p) => c.match.some((m) => p.includes(m)));
-  return { present, absent: CANONICAL_RED_FLAGS.filter((c) => !isPresent(c)).map((c) => c.label) };
 }
 
 function dedupe(arr: string[]): string[] {
@@ -97,7 +70,7 @@ function generateQuestions(input: CompileInput): string[] {
     qs.push(`Could ${name}'s signs be linked to the known ${input.allergies[0].toLowerCase()} sensitivity?`);
   }
   if (input.timeline.some((t) => t.category === "food")) {
-    qs.push(`We recently changed ${name}'s food or treats — could diet be a factor?`);
+    qs.push(`Could the current food or treats be a factor?`);
   }
   if (input.medications.length) {
     qs.push(`Is ${name}'s ${input.medications[0].name} still the right choice and dose?`);
@@ -112,7 +85,7 @@ function generateQuestions(input: CompileInput): string[] {
 }
 
 export function compileReport(input: CompileInput): ReportData {
-  const { present, absent } = splitRedFlags(input.triage?.redFlags ?? []);
+  const present = dedupe([...(input.triage?.redFlags ?? []), ...warningHistory(input.timeline).map(item => item.label + " · owner log " + item.date)]);
 
   return {
     generatedAt: input.generatedAt,
@@ -132,7 +105,8 @@ export function compileReport(input: CompileInput): ReportData {
         }
       : null,
     redFlagsPresent: present,
-    redFlagsAbsent: absent,
+    // An unanswered sign is unknown. Preserve the field for older readers.
+    redFlagsAbsent: [],
     scans: input.scans,
     foodChanges: input.timeline.filter((t) => t.category === "food").slice(0, 6),
     medications: input.medications,

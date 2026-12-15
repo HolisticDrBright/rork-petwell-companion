@@ -37,7 +37,8 @@ const QUICK: Entry[] = [
 
 const HUB: Entry[] = [
   { label: "Medical ID", sub: "Emergency card", route: "/medical-id", Icon: IdCard },
-  { label: "Health Score", sub: "8 system check-in", route: "/health-score", Icon: HeartPulse },
+  { label: "Health history", sub: "Allergies & meds", route: "/health-history", Icon: FileText },
+  { label: "Health check-in", sub: "Photos & follow-ups", route: "/health-score", Icon: HeartPulse },
   { label: "Patterns", sub: "Watch from logs", route: "/patterns", Icon: Eye },
   { label: "Support plans", sub: "Food-first protocols", route: "/protocols", Icon: Leaf },
   { label: "Meal planner", sub: "Condition meals", route: "/meal-planner", Icon: Utensils },

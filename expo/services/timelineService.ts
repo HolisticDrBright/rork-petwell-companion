@@ -13,6 +13,7 @@ type EventRow = {
   urgency: string | null;
   event_date: string;
   event_time: string | null;
+  ref_id?: string | null;
   image_path?: string | null;
 };
 
@@ -25,6 +26,7 @@ function mapEvent(row: EventRow): TimelineEntry {
     category: row.category as LogCategory,
     title: row.title,
     detail: row.detail ?? undefined,
+    refId: row.ref_id ?? undefined,
     imagePath: row.image_path ?? undefined,
     value: row.value ?? undefined,
     urgency: (row.urgency as UrgencyKey) ?? undefined,

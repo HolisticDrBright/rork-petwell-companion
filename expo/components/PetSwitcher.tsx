@@ -53,7 +53,7 @@ export const PetSwitcher = memo(function PetSwitcher({
             ) : null}
             <View style={[styles.statusPill, { backgroundColor: status.bg }]}>
               <Text style={[styles.statusText, { color: status.color }]}>
-                {selectedPet.statusNote}
+                {selectedPet.species === "dog" ? "Dog" : "Cat"}
               </Text>
             </View>
           </View>
@@ -98,7 +98,7 @@ export const PetSwitcher = memo(function PetSwitcher({
                     <Text style={Fonts.small}>{speciesAge(p)}</Text>
                   </View>
                   <View style={[styles.statusPill, { backgroundColor: ps.bg }]}>
-                    <Text style={[styles.statusText, { color: ps.color }]}>{p.statusNote}</Text>
+                    <Text style={[styles.statusText, { color: ps.color }]}>{p.species === "dog" ? "Dog" : "Cat"}</Text>
                   </View>
                   {active ? <Check size={20} color={Colors.teal700} /> : null}
                 </Pressable>

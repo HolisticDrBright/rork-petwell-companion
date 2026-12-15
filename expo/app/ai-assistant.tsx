@@ -20,6 +20,8 @@ import { VetSources, type VetCitation } from "@/components/VetSources";
 import { CapabilityDisclosure } from "@/components/CapabilityDisclosure";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { aiService } from "@/services/aiService";
+import { warningSigns, urgentCopy } from "@/lib/safetySignals";
+import { UrgentNotice } from "@/components/UrgentNotice";
 import { usePets } from "@/providers/PetProvider";
 
 interface ChatMsg {
@@ -52,6 +54,11 @@ export default function AiAssistantScreen() {
     setInput("");
     // Instant local safety pre-check so the emergency/poison banner shows
     // immediately (during the network round-trip), before the server reply.
+    const flag = warningSigns(message)[0];
+    if (flag) {
+      setMessages(m => [...m,{role:"user",text:message},{role:"assistant",text:urgentCopy,banner:flag}]);
+      return;
+    }
     const pre = aiService.assessInput(message);
     setMessages((m) => [...m, { role: "user", text: message, banner: pre.banner }]);
     setBusy(true);
@@ -145,6 +152,7 @@ export default function AiAssistantScreen() {
           </View>
         </ScrollView>
 
+        <UrgentNotice label={warningSigns(input)[0]} />
         <View style={[styles.inputRow, { paddingBottom: insets.bottom + 8 }]}>
           <TextInput
             value={input}

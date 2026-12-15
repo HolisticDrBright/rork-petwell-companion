@@ -41,7 +41,7 @@ export interface HomeFeedProps {
   /** Whatever the caller has. Only the four allowed kinds are drawn. */
   items: readonly unknown[];
   petName: string;
-  /** Opens the score breakdown: the "why" behind the status line. */
+  /** Opens health check-ins and follow-ups: the "why" behind the status line. */
   onOpenStatus: () => void;
   onToggleChecklist: (checklistId: string) => void;
   onCompleteScheduled: (occurrence: ScheduleOccurrence) => Promise<void>;
@@ -238,7 +238,7 @@ export const HomeFeed = memo(function HomeFeed(props: HomeFeedProps) {
         <SectionTitle title="Today’s care" action={onManageSchedules ? "Schedules" : undefined} onAction={onManageSchedules} />
         {tasksFailed ? <Notice text="Couldn’t load scheduled tasks." onRetry={onRetryTasks} /> : null}
         {tasks.length > 0 ? <Rows>{tasks.map(item => draw(item, props))}</Rows>
-          : tasksFailed ? null : <Notice text="No care tasks today." />}
+          : tasksFailed ? null : <Notice text="Set a schedule for meals or medications." />}
       </View>
 
       <View style={styles.group}>

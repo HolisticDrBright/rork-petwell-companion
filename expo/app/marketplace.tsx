@@ -1,3 +1,5 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
 import { Stack } from "expo-router";
 import { BadgeCheck, ExternalLink, FlaskConical, Scale, ShieldAlert, ShieldCheck, ShoppingBag } from "lucide-react-native";
 import React, { useEffect, useMemo, useState } from "react";
@@ -25,6 +27,7 @@ import { usePets } from "@/providers/PetProvider";
 
 export default function MarketplaceScreen() {
   const { selectedPet } = usePets();
+  const care = useCareWarning();
   const [category, setCategory] = useState<ProductCategory>("food");
   const [liveCatalog, setLiveCatalog] = useState<MarketplaceProduct[] | null>(null);
   const [catalogFailed, setCatalogFailed] = useState(false);
@@ -99,6 +102,8 @@ export default function MarketplaceScreen() {
   }, [ranked, selectedPet]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
+  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
 
   return (
     <View style={styles.container}>

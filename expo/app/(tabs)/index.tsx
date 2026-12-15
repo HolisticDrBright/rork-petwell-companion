@@ -15,7 +15,9 @@ import { computeHealthScore } from "@/lib/health/score";
 import { buildHomeFeed, careTaskItems, recordEventItems, taskProgress, type RecordEventFeedItem, type ScheduleOccurrence } from "@/lib/home/feed";
 import { OPEN_WATCH_DAYS, composeStatusLine, readScore, watchItemsFromTimeline, type WatchItem } from "@/lib/home/statusLine";
 import { usePets } from "@/providers/PetProvider";
-import { integrativeService } from "@/services";
+import { UrgentNotice } from "@/components/UrgentNotice";
+import { currentWarnings } from "@/lib/safetySignals";
+import { useTriage } from "@/lib/triage/store";
 import { careScheduleService, localDateLabel, occurrenceRange, scheduleKey } from "@/services/careScheduleService";
 import { scheduleWeeklyDigest } from "@/services/notificationsService";
 import { recallAlertService } from "@/services/recallAlertService";
@@ -78,11 +80,7 @@ export default function TodayScreen() {
     enabled: remote && !!petId,
     refetchInterval: 20_000,
   });
-  const history = useQuery({
-    queryKey: ["health-score-history", petId],
-    queryFn: () => integrativeService.healthScoreHistory(petId),
-    enabled: remote && !!petId,
-  });
+  const sessionRed = useTriage(s => s.outcomePetId === petId && s.outcome?.urgency === "red");
   const checksSince = useMemo(() => {
     const since = new Date(`${todayIso}T00:00:00`);
     since.setDate(since.getDate() - OPEN_WATCH_DAYS);
@@ -110,16 +108,13 @@ export default function TodayScreen() {
       petName: selectedPet.name,
       today: todayIso,
       score: readScore(score, { loading: timelineLoading, failed: timelineFailed }),
-      history: (history.data ?? []).map(saved => ({
-        date: saved.generated_at, overall: saved.overall,
-        confidence: saved.confidence === "medium" || saved.confidence === "high" || saved.confidence === "low" ? saved.confidence : null,
-      })),
+      history: [],
       watch,
       tasks: tasksKnown ? taskProgress(tasks) : null,
     });
     return buildHomeFeed({ status, tasks, records: timelineFailed ? [] : recordEventItems(upcoming, timeline) });
   }, [selectedPet, timeline, trends, todayIso, remote, checks.isSuccess, checks.data, occurrences.isSuccess, occurrences.data,
-    careItems, now, timelineLoading, timelineFailed, history.data, upcoming]);
+    careItems, now, timelineLoading, timelineFailed, upcoming]);
 
   const onToggleChecklist = useCallback((id: string) => {
     if (!petId) return;
@@ -182,6 +177,7 @@ export default function TodayScreen() {
 
         <PetCarousel onAddPet={() => router.push("/add-pet")} />
 
+        <View style={{paddingHorizontal:Space.md}}><UrgentNotice label={currentWarnings(timeline,todayIso)[0]?.label ?? (sessionRed || checks.data?.some(c=>c.urgency==="red") ? "Recent emergency check for " + petName : undefined)} /></View>
         <HomeShortcuts onOpen={route => router.push(route)} />
 
         <HomeFeed

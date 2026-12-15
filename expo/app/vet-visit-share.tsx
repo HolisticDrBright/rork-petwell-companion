@@ -31,6 +31,10 @@ export default function VetVisitShareScreen() {
             <Text style={Fonts.body}>{data.report.pet.species} · Prepared {new Date(data.report.generatedAt).toLocaleDateString()}</Text>
             {data.report.triage ? <Text style={Fonts.body}>{data.report.triage.urgencyLabel} · {data.report.triage.concernLabel}</Text> : null}
             {data.report.concernSummary ? <Text style={Fonts.bodySoft}>{data.report.concernSummary}</Text> : null}
+            {(data.report.redFlagsPresent ?? []).map((sign,i)=><Text key={i} style={Fonts.body}>Reported warning · {sign}</Text>)}
+            <Text style={Fonts.small}>Unassessed signs are unknown. Confirm current details with the owner.</Text>
+            <Text style={Fonts.body}>Allergies · {data.report.allergies.join(", ")||"Unconfirmed"}</Text>
+            <Text style={Fonts.body}>Medications · {data.report.medications.map(m=>m.name).join(", ")||"Unconfirmed"}</Text>
             {(data.report.timeline ?? []).map((item, index) => <Text style={Fonts.small} key={index}>{item.date} · {item.title}{item.detail ? " · " + item.detail : ""}</Text>)}
             {data.photos.filter(photo => isEmbeddedPhoto(photo.dataUrl)).map((photo, index) => (
               <Image key={index} source={{ uri: photo.dataUrl }} style={{ width: "100%", height: 220 }} contentFit="contain" accessibilityLabel={photo.label} />

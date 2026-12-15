@@ -21,11 +21,12 @@ import { BarChart, LineChart } from "@/components/Charts";
 import { AttachedPhoto } from "@/components/AttachedPhoto";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { PetSwitcher } from "@/components/PetSwitcher";
-import { HealthScoreChip, PatternsPreview } from "@/components/longevitySurfaces";
+import { PatternsPreview } from "@/components/longevitySurfaces";
 import { WeeklyDigestCard } from "@/components/WeeklyDigestCard";
 import { Card, EmptyState, LoadFailed } from "@/components/ui";
 import Colors, { Fonts, Radius, Space, cardShadow } from "@/constants/colors";
-import { computeHealthScore, SCORE_BAND_LABEL } from "@/lib/health/score";
+import { currentWarnings } from "@/lib/safetySignals";
+import { UrgentNotice } from "@/components/UrgentNotice";
 import { detectPatterns } from "@/lib/integrative/patterns";
 import { usePets } from "@/providers/PetProvider";
 import type { LogCategory, TimelineEntry } from "@/types/pet";
@@ -180,7 +181,7 @@ export default function TimelineScreen() {
     );
   }
 
-  const healthScore = computeHealthScore(selectedPet, timeline, trends, todayIso);
+  const alert = currentWarnings(timeline,todayIso)[0]?.label;
 
   return (
     <ScrollView
@@ -208,12 +209,8 @@ export default function TimelineScreen() {
 
       {/* Health score + real patterns from logs */}
       <View style={styles.longevity}>
-        <HealthScoreChip
-          overall={healthScore.overall}
-          band={healthScore.band}
-          bandLabel={SCORE_BAND_LABEL[healthScore.band]}
-          onPress={() => router.push("/health-score")}
-        />
+        <UrgentNotice label={alert}/>
+        <Pressable accessibilityRole="button" style={{paddingVertical:14}} onPress={()=>router.push("/health-score")}><Text style={Fonts.h3}>Health check-in · Compare photos</Text></Pressable>
       </View>
       {patterns.length > 0 ? (
         <View style={styles.longevity}>

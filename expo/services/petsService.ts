@@ -35,7 +35,7 @@ function mapPet(row: PetRow): Pet {
     species: (row.species as Species) ?? "dog",
     breed: row.breed ?? "",
     ageYears: Number(row.age_years ?? 0),
-    sex: (row.sex as "male" | "female") ?? "male",
+    sex: row.sex === "male" || row.sex === "female" ? row.sex : "unknown",
     weightLb: Number(row.weight_lb ?? 0),
     photo: row.photo_url ?? "",
     status: (row.status as HealthStatus) ?? "stable",
@@ -59,6 +59,8 @@ export interface NewPetInput {
   weightLb?: number;
   photo?: string;
   conditions?: string[];
+  allergies?: string[];
+  medications?: string[];
 }
 
 export const petsService = {
@@ -84,7 +86,10 @@ export const petsService = {
 
   async createPet(input: NewPetInput): Promise<Pet> {
     requireUserId();
-    const { data, error } = await supabase.rpc("create_pet_with_conditions", { input: { ...input } });
+    const history = !!(input.allergies?.length || input.medications?.length);
+    const { data, error } = history
+      ? await supabase.rpc("create_pet_with_history", {input:{ ...input }})
+      : await supabase.rpc("create_pet_with_conditions", { input: { ...input } });
     if (error) throw error;
     if (!data) throw new Error("The server did not confirm this pet was saved. Please try again.");
     return mapPet(data as PetRow);

@@ -11,7 +11,7 @@ import type { TimelineEntry } from "@/types/pet";
  * It states and does not prompt. Each clause is a fact with its date or its
  * count attached, so it can be checked against the screen it came from:
  *
- *   the score      "Luna’s health score is 84, up 5 since Nov 24."
+ *   coverage   "Luna’s check-in covers 2 logged areas."
  *   symptom checks "Symptom check Nov 28: Vomiting, monitor at home"
  *   today's care   "2 of 3 care tasks done today"
  *
@@ -34,10 +34,7 @@ export interface WatchItem {
  * as resolved yet, so its age is the only honest test of "still open".
  */
 export const OPEN_WATCH_DAYS = 14;
-/** A saved score older than this is not compared with today's. */
-const TREND_WINDOW_DAYS = 30;
-/** A change this small is called steady. */
-const STEADY_WITHIN = 2;
+
 
 /** The score as the home screen can know it right now. */
 export type ScoreReading =
@@ -114,7 +111,7 @@ export function openWatchItems(items: WatchItem[], today: string): WatchItem[] {
   return items
     .filter(item => {
       const age = daysFrom(item.date, today);
-      return age !== null && age <= OPEN_WATCH_DAYS;
+      return age !== null && age >= 0 && age <= OPEN_WATCH_DAYS;
     })
     .sort((a, b) => URGENCY_RANK[b.urgency] - URGENCY_RANK[a.urgency] || b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }
@@ -135,26 +132,7 @@ function scoreSentence(input: StatusLineInput): string {
   const { petName: name, score } = input;
   if (score.state !== "ready") return `${name}’s logs didn’t load, so there is no score to show.`;
   if (score.overall === null) return `Still learning ${name}’s baseline.`;
-  const base = `${name}’s health score is ${score.overall}`;
-  // Two or three logged systems make a score, but which systems they are can
-  // differ from one day to the next. That is too thin to draw a trend from, so
-  // the basis is stated instead.
-  if (score.confidence === "low") return `${base} so far, from ${score.loggedSystems} logged areas.`;
-  // The same holds for the other end of the comparison. An earlier score with
-  // thin coverage, or with no coverage on record, is passed over.
-  const earlier = [...input.history]
-    .filter(saved => {
-      const age = daysFrom(saved.date, input.today);
-      return age !== null && age >= 1 && age <= TREND_WINDOW_DAYS && Number.isFinite(saved.overall) &&
-        (saved.confidence === "medium" || saved.confidence === "high");
-    })
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .at(-1);
-  if (!earlier) return `${base}.`;
-  const change = score.overall - earlier.overall;
-  const since = `since ${shortDate(earlier.date)}`;
-  if (Math.abs(change) <= STEADY_WITHIN) return `${base}, steady ${since}.`;
-  return `${base}, ${change > 0 ? "up" : "down"} ${Math.abs(change)} ${since}.`;
+  return name + "’s check-in covers " + score.loggedSystems + " logged areas.";
 }
 
 const TONE_RANK: Record<StatusTone, number> = { learning: 0, unavailable: 0, great: 0, good: 0, watch: 1, attention: 2 };
@@ -176,9 +154,9 @@ export function composeStatusLine(input: StatusLineInput): StatusLine {
   const second = clauses.join("; ");
   const sentences = [scoreSentence(input), ...(second ? [`${second[0].toUpperCase()}${second.slice(1)}.`] : [])];
 
-  const hasScore = score.state === "ready" && score.overall !== null;
+  const hasScore = false;
   let tone: StatusTone = score.state !== "ready" ? "unavailable"
-    : score.overall === null || score.band === "insufficient" ? "learning" : score.band;
+    : "learning";
   // The colour beside the line is the worse of the score and the most urgent
   // open check, so a calm colour never sits beside "same-day vet".
   const checked: StatusTone | null = open.length === 0 ? null

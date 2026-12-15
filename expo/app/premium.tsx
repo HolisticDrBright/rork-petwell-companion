@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, Text } from "react-native";
+import { subscriptionService } from "@/services/subscriptionService";
+import { PlanPreview } from "@/components/PlanPreview";
 import { CreatorCodeCard } from "@/components/CreatorCode";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Space } from "@/constants/colors";
@@ -34,6 +36,17 @@ export default function PremiumScreen() {
       </> : <Text style={Fonts.bodySoft}>To restore purchases or manage a subscription, use the app on the device where you subscribed, or your store account settings.</Text>}
       {status ? <Text accessibilityRole="alert" style={Fonts.small}>{status}</Text> : null}
     </Card>
+    <PlanPreview />
     <CreatorCodeCard />
+    {subscriptionService.canRedeemOffer ? <Card style={{marginTop:Space.md,gap:12}}>
+      <Text style={Fonts.h3}>Private App Store offer</Text>
+      <Text style={Fonts.bodySoft}>Only use an offer from your invitation here. Check the price, duration and renewal terms on Apple’s screen. Public creator codes go in the separate creator field.</Text>
+      <PrimaryButton label="Open Apple offer redemption" disabled={busy} onPress={()=>{
+        setBusy(true); setStatus(null);
+        void subscriptionService.redeemOffer().then(()=>setStatus("Check your subscription in the App Store. Restore purchases if your access has not updated."))
+          .catch(()=>setStatus("Couldn’t open Apple’s redemption screen. Please try again."))
+          .finally(()=>setBusy(false));
+      }}/>
+    </Card>:null}
   </ScrollView>;
 }

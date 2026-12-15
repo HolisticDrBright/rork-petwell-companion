@@ -1,3 +1,5 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import {
   Bone,
@@ -38,6 +40,7 @@ export default function ProtocolDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { selectedPet } = usePets();
+  const care = useCareWarning();
   const template = id ? conditionById(id) : undefined;
 
   const { supps, foods } = useMemo(() => {
@@ -75,6 +78,8 @@ export default function ProtocolDetailScreen() {
   }, [template, selectedPet]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
+  if (selectedPet.allergies.length || selectedPet.conditions.some(s=>/allerg|sensitiv|intoleran/i.test(s))) return <CarePause allergy />;
 
   if (!template) {
     return (

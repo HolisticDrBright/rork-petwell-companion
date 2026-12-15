@@ -11,6 +11,8 @@ const UNAVAILABLE = "Subscriptions aren't available on this platform.";
 
 export const subscriptionService: SubscriptionService = {
   isSupported: false,
+  canRedeemOffer: false,
+  async redeemOffer(){throw new Error(UNAVAILABLE);},
   configure() {},
   async identify() {},
   async signOut() {},

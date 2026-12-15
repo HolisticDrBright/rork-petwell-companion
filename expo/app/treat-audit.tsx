@@ -1,3 +1,5 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
+import { CarePause } from "@/components/CarePause";
 import { Stack } from "expo-router";
 import { AlertTriangle, CircleHelp, Cookie, Flame, Repeat, ShieldAlert, Sparkles } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -112,6 +114,7 @@ function ResultCard({ r }: { r: TreatAuditResult }) {
 
 export default function TreatAuditScreen() {
   const { selectedPet, mode } = usePets();
+  const care = useCareWarning();
   const [name, setName] = useState<string>("");
   const [ingredients, setIngredients] = useState<string>("");
   const [submitted, setSubmitted] = useState<{ name: string; ingredients?: string[] } | null>(null);
@@ -132,6 +135,7 @@ export default function TreatAuditScreen() {
   }, [mode, result, selectedPet]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
 
   const runCustom = () => {
     if (!name.trim()) return;

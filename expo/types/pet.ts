@@ -10,7 +10,8 @@ export interface Pet {
   species: Species;
   breed: string;
   ageYears: number;
-  sex: "male" | "female";
+  sex: "male" | "female" | "unknown";
+  medications?: string[];
   weightLb: number;
   photo: string;
   status: HealthStatus;
@@ -51,6 +52,7 @@ export interface TimelineEntry {
   detail?: string;
   value?: number; // numeric for charts (stool score, itching, weight)
   urgency?: UrgencyKey;
+  refId?: string;
   /** Attached photo: a storage path (remote mode) or a local file URI (local mode). */
   imagePath?: string;
 }

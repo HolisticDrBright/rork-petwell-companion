@@ -71,8 +71,8 @@ export function buildReportHtml(data: ReportData): string {
 
   const redFlags = `
     <table class="flags">
-      ${data.redFlagsPresent.map((f) => `<tr><td class="present">● Present</td><td>${esc(f)}</td></tr>`).join("")}
-      ${data.redFlagsAbsent.map((f) => `<tr><td class="absent">○ Absent</td><td>${esc(f)}</td></tr>`).join("")}
+      ${data.redFlagsPresent.map((f) => `<tr><td class="present">● Reported</td><td>${esc(f)}</td></tr>`).join("")}
+      <tr><td colspan="2">Other warning signs have not been assessed. Verify with the owner.</td></tr>
     </table>`;
 
   const scans = data.scans.length
@@ -88,11 +88,11 @@ export function buildReportHtml(data: ReportData): string {
 
   const meds = data.medications.length
     ? list(data.medications.map((m) => `<strong>${esc(m.name)}</strong>${m.purpose ? ` — ${esc(m.purpose)}` : ""}`))
-    : `<p class="muted">None on file.</p>`;
+    : `<p class="muted">No entries on file. Confirm with the owner.</p>`;
 
   const food = data.foodChanges.length
     ? list(data.foodChanges.map((f) => `${esc(f.title)}${f.detail ? ` <span class="muted">— ${esc(f.detail)}</span>` : ""}`))
-    : `<p class="muted">No recent diet changes logged.</p>`;
+    : `<p class="muted">No recent food entries.</p>`;
 
   const timeline = data.timeline.length
     ? `<table>${data.timeline
@@ -106,8 +106,8 @@ export function buildReportHtml(data: ReportData): string {
     : `<p class="muted">No recent activity.</p>`;
 
   const allergiesConditions =
-    `<p class="label">Allergies</p>${data.allergies.length ? list(data.allergies.map(esc)) : '<p class="muted">None reported.</p>'}` +
-    `<p class="label">Conditions</p>${data.conditions.length ? list(data.conditions.map(esc)) : '<p class="muted">None reported.</p>'}`;
+    `<p class="label">Allergies</p>${data.allergies.length ? list(data.allergies.map(esc)) : '<p class="muted">Unconfirmed.</p>'}` +
+    `<p class="label">Conditions</p>${data.conditions.length ? list(data.conditions.map(esc)) : '<p class="muted">Unconfirmed.</p>'}`;
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
@@ -152,7 +152,7 @@ export function buildReportHtml(data: ReportData): string {
   ${section("Red-flag screen", redFlags)}
   ${section("Allergies & conditions", allergiesConditions)}
   ${section("Medications & supplements", meds)}
-  ${section("Food & diet changes", food)}
+  ${section("Food history", food)}
   ${section("Photos & scans", scans)}
   ${section("Recent timeline", timeline)}
   ${section("Questions to ask the vet", list(data.questions.map(esc)))}
@@ -176,7 +176,8 @@ export function buildReportText(data: ReportData): string {
     lines.push(`\nTriage: ${data.triage.concernLabel} — ${data.triage.urgencyLabel} (${data.triage.confidence} confidence)`);
     data.triage.causes.slice(0, 3).forEach((c) => lines.push(`  • ${c.name}`));
   }
-  if (data.redFlagsPresent.length) lines.push(`\nRed flags present: ${data.redFlagsPresent.join("; ")}`);
+  lines.push("Unchecked warning signs are unknown. Verify with the owner.");
+  if (data.redFlagsPresent.length) lines.push(`\nReported warning signs: ${data.redFlagsPresent.join("; ")}`);
   if (data.allergies.length) lines.push(`\nAllergies: ${data.allergies.join(", ")}`);
   if (data.conditions.length) lines.push(`Conditions: ${data.conditions.join(", ")}`);
   if (data.medications.length) lines.push(`Medications: ${data.medications.map((m) => m.name).join(", ")}`);

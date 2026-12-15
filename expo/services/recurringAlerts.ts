@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { getUserId } from "@/lib/backend";
-import type { CareOccurrence } from "@/services/careScheduleService";
+import { careScheduleService, occurrenceRange, type CareOccurrence } from "@/services/careScheduleService";
 import { storage } from "@/services/storage";
 
 const PREFIX = "petwell-scheduled-care:";
@@ -24,10 +24,10 @@ export async function setRecurringAlertsEnabled(petId: string, enabled: boolean)
 
 export function reconcileRecurringAlerts(petId: string, slots: CareOccurrence[]) {
   const user = getUserId();
-  if (!user || Platform.OS === "web") return Promise.resolve();
+  if (!user || Platform.OS === "web") return Promise.resolve(null);
   const prefix = scope(user, petId);
   const sync = queue.then(async () => {
-    if (getUserId() !== user) return;
+    if (getUserId() !== user) return null;
     const enabled = await storage.getJSON(prefix, false);
     const permissions = await Notifications.getPermissionsAsync();
     const existing = await Notifications.getAllScheduledNotificationsAsync();
@@ -41,6 +41,7 @@ export function reconcileRecurringAlerts(petId: string, slots: CareOccurrence[])
         planned.set(`${prefix}${slot.schedule_id}:${date}`, date);
       }
     }
+    const scheduled = new Map(planned);
     for (const old of existing) {
       if (old.identifier.startsWith(prefix) && !planned.delete(old.identifier)) {
         await Notifications.cancelScheduledNotificationAsync(old.identifier);
@@ -54,6 +55,16 @@ export function reconcileRecurringAlerts(petId: string, slots: CareOccurrence[])
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(date) },
       });
     }
+    if (getUserId() !== user || !scheduled.size) return null;
+    const confirmed = await Notifications.getAllScheduledNotificationsAsync();
+    const ids = new Set(confirmed.map(item => item.identifier));
+    // Never claim coverage beyond the first missing alert.
+    let last: number | null = null;
+    for (const [id, date] of scheduled) {
+      if (!ids.has(id)) throw Error("Reminder could not be confirmed");
+      last = date;
+    }
+    return last;
   });
   queue = sync.catch(() => {});
   return sync;
@@ -68,4 +79,21 @@ export function clearRecurringAlerts() {
   }).catch(() => {});
   queue = cleanup;
   return cleanup;
+}
+
+/** Refill only opt-in schedules. A failed read leaves existing alerts intact. */
+export async function refreshDeviceAlerts(petIds: string[]) {
+  const user = getUserId();
+  if (!user || Platform.OS === "web") return;
+  const [start,end] = occurrenceRange(14);
+  for (const id of petIds) {
+    if (getUserId() !== user) return;
+    try {
+      if (!await recurringAlertsEnabled(id)) continue;
+      const slots = await careScheduleService.occurrences(id,start,end);
+      if (getUserId() === user) await reconcileRecurringAlerts(id,slots);
+    } catch {
+      // The Reminders screen retries and reports any remaining error.
+    }
+  }
 }

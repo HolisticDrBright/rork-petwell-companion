@@ -1,4 +1,4 @@
-import { clearRecurringAlerts } from "@/services/recurringAlerts";
+import { clearRecurringAlerts, refreshDeviceAlerts } from "@/services/recurringAlerts";
 import { localDateLabel } from "@/services/careScheduleService";
 import createContextHook from "@nkzw/create-context-hook";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -186,6 +186,13 @@ export const [PetProvider, usePets] = createContextHook(() => {
   );
 
   const hasPets = pets.length > 0;
+  useEffect(()=>{
+    if (!remoteMode || !pets.length) return;
+    const refresh = () => { void refreshDeviceAlerts(pets.map(p=>p.id)); };
+    refresh();
+    const listener = AppState.addEventListener("change",state=>{ if(state==="active") refresh(); });
+    return () => listener.remove();
+  },[remoteMode, pets, deviceToday]);
 
   // `null` when there are no pets yet — every consumer must handle that. The
   // first-pet gate (app/(tabs)/_layout) keeps pet screens from mounting until
@@ -293,7 +300,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
     if (remoteMode) {
       const saved = await timelineService.addEvent(pid, {
         category: entry.category, title: entry.title, detail: entry.detail,
-        value: entry.value, urgency: entry.urgency, date: entry.date,
+        refId: entry.refId, value: entry.value, urgency: entry.urgency, date: entry.date,
         time: entry.time, source: "manual", imagePath: entry.imagePath, food,
       });
       queryClient.setQueryData(["timeline", pid], (old: TimelineEntry[] = []) => [saved, ...old.filter(e => e.id !== saved.id)]);
@@ -324,7 +331,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
         species: input.species,
         breed: input.breed ?? "",
         ageYears: clampAge(input.ageYears),
-        sex: input.sex ?? "male",
+        sex: input.sex ?? "unknown",
         weightLb: clampWeight(input.weightLb),
         photo: input.photo ?? "",
         status: "stable",
@@ -332,7 +339,8 @@ export const [PetProvider, usePets] = createContextHook(() => {
         recentChange: "Profile created",
         riskWatch: "Nothing flagged yet",
         conditions: input.conditions ?? [],
-        allergies: [],
+        allergies: input.allergies ?? [],
+        medications: input.medications ?? [],
       };
       await persist((prev) => ({
         ...prev,

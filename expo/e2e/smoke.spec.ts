@@ -120,6 +120,17 @@ test.describe("core journey", () => {
       }
     });
 
+    // Buddy has known allergies. Verify the pause, then use a separate profile
+    // to check the ordinary non-allergy case and evidence/affiliate labels.
+    await page.goto("/protocol-detail?id=arthritis");
+    await expect(page.getByText("Allergy review needed")).toBeVisible();
+    await expect(page.getByText("Products people use for this")).toHaveCount(0);
+    await page.goto("/add-pet");
+    await page.getByLabel("Name", { exact: true }).fill("Example dog");
+    await page.getByLabel("Age (years)").fill("4");
+    await page.getByLabel("Weight (lb)").fill("40");
+    await page.getByTestId("add-pet-save").click();
+    await expect(page.getByTestId("pet-switcher")).toContainText("Example dog");
     await page.goto("/protocol-detail?id=arthritis");
     await expect(page.getByText("Products people use for this")).toBeVisible({ timeout: 30_000 });
     // The grade-A omega-3 should lead, and every card states what its grade means.

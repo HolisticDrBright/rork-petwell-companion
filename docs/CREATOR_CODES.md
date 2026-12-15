@@ -11,15 +11,14 @@ without touching anyone else's.
 
 | Piece | Status |
 | --- | --- |
-| Code box at sign-up and on the Pro screen | Built. Hidden until the migration is applied |
-| Which account holds which code | Built. Migration staged in the repository, not applied to any Supabase project |
-| Recording payments and refunds | Built. The function is in the repository, not deployed. Never run against RevenueCat |
+| Code box at sign-up and on the Pro screen | Available on a configured server. Tested in the browser |
+| Which account holds which code | Migration applied to Petwell on 2026-12-15. All 16 release checks passed |
+| Recording payments and refunds | Endpoint deployed. A signed nonfinancial test returned 200 and an invalid header returned 401. RevenueCat delivery unverified |
 | Quarterly statement for admins | Built. Settings, Admin, "Creator codes & payouts" |
 | Adding and retiring creators | By SQL, below. There is no screen for it |
 | Paying creators | By hand, from the statement. Nothing sends money |
 
-Nothing in this document has been run against the live database or a live RevenueCat
-project. The section [What has not been proven](#what-has-not-been-proven) lists what
+The database and receiving endpoint are ready for integration testing. No real creator or paid transaction was added during deployment. The section [What has not been proven](#what-has-not-been-proven) lists what
 that leaves open.
 
 ## What a subscriber sees
@@ -274,17 +273,13 @@ The code is also attached to the subscriber's record at RevenueCat (attribute
 
 ## What has not been proven
 
-- **Nothing here has touched the live database.** This session cannot reach the Petwell
-  project. The migration ran against a throwaway Postgres 16 with every repository
-  migration applied.
+- **No live transaction has been reconciled.** Keep new sales paused until the store and payment integration pass acceptance.
 - **The webhook has never received a real RevenueCat event.** The event fields it reads
   (`price`, `commission_percentage`, `tax_percentage`, `purchased_at_ms`,
   `subscriber_attributes` and the rest) are from RevenueCat's documentation, read on
   2 December 2026. The first real production payment is the first true test. Check it
   with the "Is the webhook recording?" query, and compare the proceeds with the store's
   own report.
-- **The function has not been deployed.** It is written for Supabase's Deno runtime and
-  tested under Bun.
 - **The code box on a phone.** Tested in the production web build in a browser. Not on
   an iPhone or Android device.
 - **Attaching the code at RevenueCat** (`Purchases.setAttributes`). The call is in the

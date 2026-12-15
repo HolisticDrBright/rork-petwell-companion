@@ -1,3 +1,4 @@
+import { positiveClauses, warningHistory } from "./petSafetySignals.ts";
 import { lifeStage } from "./petLifeStage.ts";
 
 type ScorePet = {
@@ -9,6 +10,8 @@ type ScorePet = {
 };
 type ScoreEntry = {
   category: string;
+  urgency?: string;
+  refId?: string;
   date: string;
   title: string;
   detail?: string;
@@ -98,7 +101,8 @@ const has = (text: string, words: string[]) => {
 };
 
 function entryText(e: ScoreEntry): string {
-  return `${e.title} ${e.detail ?? ""}`.toLowerCase();
+  if (e.refId && e.title.startsWith("Follow-up ·")) return "";
+  return positiveClauses(e.title + ". " + (e.detail ?? "")).join(" ");
 }
 
 /** A "needs data" sub-score: honest neutral baseline that asks for a log. */
@@ -405,7 +409,8 @@ export function computeHealthScore(
   ));
   const loggedSignals = observed.length;
   // At least two observed systems are needed for a cross-system summary.
-  const overall = loggedSignals >= 2 ? Math.round(observed.reduce((sum, s) => sum + s.score, 0) / loggedSignals) : null;
+  const hasWarning = warningHistory(recent(timeline, ref, 14)).length > 0;
+  const overall = !hasWarning && loggedSignals >= 2 ? Math.round(observed.reduce((sum, s) => sum + s.score, 0) / loggedSignals) : null;
   // Allocate the final rounding points to the largest remainders. The displayed
   // integer point contributions add up to the number the owner actually sees.
   const inputs = overall === null ? [] : observed.map(s => ({
@@ -430,7 +435,7 @@ export function computeHealthScore(
   };
   const confidence = loggedSignals >= 6 ? "high" : loggedSignals >= 4 ? "medium" : "low";
   const band: ScoreBand = overall === null ? "insufficient" : bandFor(overall);
-  const headline = overall === null
+  const headline = hasWarning ? "Review recent warning signs with your vet." : overall === null
     ? `Not enough recent logs to score ${pet.name} yet.`
     : `Summary of ${loggedSignals} logged systems — unlogged areas are unknown.`;
   return {

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
 
@@ -70,6 +71,13 @@ function purchaseError(e: unknown): { userCancelled: boolean; message: string } 
 
 export const subscriptionService: SubscriptionService = {
   isSupported: isPurchasesConfigured,
+  get canRedeemOffer() {
+    return configured && Platform.OS === 'ios' && PRO_SALES_ENABLED && process.env.EXPO_PUBLIC_IOS_PARTNER_OFFERS === '1';
+  },
+  async redeemOffer() {
+    if (!this.canRedeemOffer) throw new Error(UNAVAILABLE);
+    await Purchases.presentCodeRedemptionSheet();
+  },
 
   configure(appUserId) {
     if (configured || !isPurchasesConfigured) return;

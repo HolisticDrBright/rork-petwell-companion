@@ -36,6 +36,9 @@ jobs:
       - name: Safety tests
         run: bun tests/safety.test.ts
 
+      - name: Warning signs, check-ins, reports and household pricing preview
+        run: bun tests/careSafety.test.ts
+
       - name: Data-integrity tests
         run: bun tests/data.test.ts
 

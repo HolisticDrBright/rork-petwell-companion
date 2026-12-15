@@ -79,7 +79,7 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
     if (width === 0 || index < 0) return;
     const target = index * SLOT;
     const move = (animated: boolean) => row.current?.scrollTo({ x: target, animated });
-    if (Math.abs(offset.current - target) >= 1) {
+    if (Platform.OS === "web" || Math.abs(offset.current - target) >= 1) {
       movingTo.current = index;
       if (moveTimer.current) clearTimeout(moveTimer.current);
       // If the row has not arrived in time, put it there. The selection is the
@@ -91,6 +91,7 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
       // A glide on a phone. In a browser the row jumps, because a glide there
       // can stall part-way against scroll snapping.
       move(placed.current && Platform.OS !== "web");
+      if (Platform.OS === "web") { offset.current = target; movingTo.current = null; if (moveTimer.current) clearTimeout(moveTimer.current); }
     }
     placed.current = true;
   }, [index, width]);
