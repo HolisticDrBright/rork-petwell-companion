@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react-native";
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -73,13 +73,38 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
   const movingTo = useRef<number | null>(null);
   const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Browser focus, layout and our own scrollTo all generate scroll events.
+  // Only a wheel or touch gesture is allowed to change the selected pet.
+  const webGesture = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "web" || !width) return;
+    const node = row.current?.getScrollableNode() as HTMLElement | undefined;
+    if (!node) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.deltaX || event.shiftKey) webGesture.current = true;
+    };
+    const swipe = () => { webGesture.current = true; };
+    node.addEventListener("wheel", wheel, { passive: true });
+    node.addEventListener("touchmove", swipe, { passive: true });
+    return () => {
+      node.removeEventListener("wheel", wheel);
+      node.removeEventListener("touchmove", swipe);
+    };
+  }, [width]);
+
   // Keep the selected pet in the middle: on first layout, and afterwards
   // whenever the selection changes, from here or from another tab.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (width === 0 || index < 0) return;
+    if (settle.current) clearTimeout(settle.current);
     const target = index * SLOT;
+    if (Platform.OS === "web") {
+      webGesture.current = false;
+      row.current?.scrollTo({ x: target, animated: false });
+      return;
+    }
     const move = (animated: boolean) => row.current?.scrollTo({ x: target, animated });
-    if (Platform.OS === "web" || Math.abs(offset.current - target) >= 1) {
+    if (Math.abs(offset.current - target) >= 1) {
       movingTo.current = index;
       if (moveTimer.current) clearTimeout(moveTimer.current);
       // If the row has not arrived in time, put it there. The selection is the
@@ -88,10 +113,7 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
         if (movingTo.current === index) move(false);
         movingTo.current = null;
       }, MOVE_MS);
-      // A glide on a phone. In a browser the row jumps, because a glide there
-      // can stall part-way against scroll snapping.
-      move(placed.current && Platform.OS !== "web");
-      if (Platform.OS === "web") { offset.current = target; movingTo.current = null; if (moveTimer.current) clearTimeout(moveTimer.current); }
+      move(placed.current);
     }
     placed.current = true;
   }, [index, width]);
@@ -106,8 +128,13 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = event.nativeEvent.contentOffset.x;
     offset.current = x;
+    if (Platform.OS === "web" && !webGesture.current) return;
     if (settle.current) clearTimeout(settle.current);
     settle.current = setTimeout(() => {
+      if (Platform.OS === "web") {
+        if (!webGesture.current) return;
+        webGesture.current = false;
+      }
       const now = latest.current;
       const place = Math.min(now.pets.length - 1, Math.max(0, Math.round(x / SLOT)));
       if (movingTo.current !== null) {
@@ -150,7 +177,11 @@ export const PetCarousel = memo(function PetCarousel({ onAddPet }: { onAddPet: (
               // The label says which pet is selected. A selected state as well
               // would be read out twice on a phone and not at all in a browser.
               accessibilityLabel={selected ? `${pet.name}, selected` : `Switch to ${pet.name}`}
-              onPress={() => { if (!selected) selectPet(pet.id); }}
+              onPress={() => {
+                webGesture.current = false;
+                if (settle.current) clearTimeout(settle.current);
+                if (!selected) selectPet(pet.id);
+              }}
               style={({ pressed }) => [styles.slot, Platform.OS === "web" ? WEB_SNAP_SLOT : null, pressed && !selected && { opacity: 0.8 }]}
             >
               <View style={[styles.ring, selected && styles.ringSelected]}>
