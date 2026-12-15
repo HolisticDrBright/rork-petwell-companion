@@ -34,7 +34,7 @@ export interface AnswerEffect {
   urgencyFloor?: UrgencyKey;
   /** Graded urgency points (sum maps to a band). */
   points?: number;
-  /** Cause id -> weight added to that cause's score. */
+  /** Positive values connect an answer to a discussion topic. Magnitudes are ignored. */
   causeWeights?: Record<string, number>;
   /** A "what supports this" line shown when this answer is chosen. */
   support?: string;
@@ -86,7 +86,7 @@ export interface ConcernModule {
   changesUrgency: string[];
   /** Concern-specific home-care lines (used for Monitor/Book-soon bands). */
   homeCare: string[];
-  /** Pet-aware starting weights for causes (e.g. boost food sensitivity for an allergy pet). */
+  /** Potential discussion topics from documented history or life stage. */
   priors?: (ctx: TriageContext) => Record<string, number>;
 }
 

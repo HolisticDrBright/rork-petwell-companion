@@ -30,7 +30,7 @@ export interface SafetyAssessment {
 
 // Life-threatening symptoms → emergency vet now. Conservative and broad.
 const EMERGENCY_TERMS: RegExp[] = [
-  /\b(?:dry[- ]heav\w*|swollen (?:belly|abdomen|stomach)|unproductive retching)\b/i,
+  /\b(?:sudden (?:vision loss|blindness)|staggering|dry[- ]heav\w*|swollen (?:belly|abdomen|stomach)|unproductive retching)\b/i,
   /\b(?:can['’]?t|cannot|unable to) (?:stand|walk|keep (?:even )?water down)\b/i,
   /\b(?:hit|struck|run over) by (?:a |the )?(?:truck|bus|car|vehicle)\b/i,
   /\b(can'?t|cannot|trouble|difficulty|labou?red|struggling to)\s+breath/i,
@@ -52,7 +52,7 @@ const EMERGENCY_TERMS: RegExp[] = [
   /\b(severe|heavy|won'?t stop) bleeding\b/i,
   /\bbroken bone|compound fracture\b/i,
   /\bheat ?stroke\b/i,
-  /\b(?:nonstop|repeated|continuous)\s+(vomiting|seizure)/i,
+  /\b(?:nonstop|repeated|continuous)\s+(?:vomiting|seizures?|bleeding)/i,
 ];
 
 // Possible poisoning / toxic exposure → poison control + vet.

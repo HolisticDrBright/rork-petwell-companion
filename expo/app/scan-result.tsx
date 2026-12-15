@@ -117,7 +117,7 @@ export default function ScanResultScreen() {
         petId: selectedPet.id,
         notes: notes || undefined,
       });
-      if (res.safety?.routing) { setUrgentRouting(true); return; }
+      if (res.safety?.routing || res.data?.observedRedFlags?.some(f=>f!=="none")) { setUrgentRouting(true); return; }
       if (res.disabled) {
         setAiNote(res.disabledReason ?? "Turn on AI and document processing in Settings to read photos.");
         return;
@@ -185,16 +185,14 @@ export default function ScanResultScreen() {
       title: mockScan ? `${result.title} saved` : imagePath ? "Photo saved to timeline" : "Scan notes saved",
       detail: mockScan && result.score
         ? `${result.scoreLabel}: ${result.score}`
-        : aiObs
-          ? aiObs.summary.slice(0, 140)
-          : undefined,
+        : [notes?.trim(), aiObs?.summary && "Photo observation · "+aiObs.summary.slice(0, 300)].filter(Boolean).join("\n") || undefined,
       value: undefined,
       urgency: mockScan ? result.urgency : aiBanner ? "red" : undefined,
     });
     // The confirmed timeline entry is the saved observation. Do not write the
     // preview's illustrative scores into a real user's scan records.
     router.replace("/(tabs)/timeline");
-  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, aiObs, aiBanner, uploadedPath, photo]);
+  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, aiObs, aiBanner, uploadedPath, photo, notes]);
 
   if (!selectedPet) return <NoPetSelected />;
   const flag = warningSigns([notes, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];

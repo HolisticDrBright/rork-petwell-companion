@@ -1,3 +1,4 @@
+import { assessInput } from "../lib/ai/safety";
 import assert from "node:assert/strict";
 import { combinationQuestions, labTitle, panelDetail, previousLab, readPanel, realDate, careSummary } from "../lib/careJourney";
 import { feedbackTemplate, reviewFeedback } from "../lib/report/visitFeedback";
@@ -26,7 +27,11 @@ for(const [medicine,product] of [["warfarin","fish oil"],["meloxicam","Potent Se
 }
 assert.equal(combinationQuestions(["unknown"],"fish oil").length,0);
 assert.equal(combinationQuestions(["warfarin"],"unspecified").length,0);
-for(const sign of ["Hit by a car","cannot stand","vomiting blood","dry heaving","Her belly is swollen","Can't keep water down"]) assert.ok(warningSigns(sign).length,sign);
+for (const text of ["dry heaving","Hit by a truck","can’t keep water down","Unable to stand","Sudden vision loss","Continuous bleeding"]) {
+  assert.equal(assessInput(text).routing,"emergency_vet");
+}
+assert.equal(assessInput("repeated ear scratching").emergency,false);
+for(const sign of ["Heat stroke","pale gums","staggering","Hit by a car","cannot stand","vomiting blood","dry heaving","Her belly is swollen","Can't keep water down"]) assert.ok(warningSigns(sign).length,sign);
 for(const denial of ["No dry heaving","No swollen belly","No vomiting blood"]) assert.equal(warningSigns(denial).length,0);
 const page="https://adoredbeast.com/products/healthy-gut";
 for(const action of ["avoid","caution","vet_only","info_only",null] as const) assert.equal(shoppingLink(page,action),null);
@@ -38,6 +43,10 @@ for(const p of offers) assert.deepEqual(shoppingLink(p.url,p.action),{url:p.url,
 let checks=0;
 for(const species of ["dog","cat"] as const){
   const pet:Pet={id:"demo",species,name:"Moon",breed:"Mixed",ageYears:7,conditions:[],allergies:[],photo:"",weightLb:12,sex:"female",status:"stable",statusNote:"",recentChange:"",riskWatch:""};
+  const urinary=MODULES.find(m=>m.id==="urinary")!;
+  const stream=urinary.questions.find(q=>q.id==="stream")!;
+  const normal=applyAnswer(emptyContext({...pet,sex:"male"}),stream,stream.options.filter(o=>o.id==="normal"));
+  assert.doesNotMatch(JSON.stringify(buildOutcome(urinary,normal).causes),/urethral blockage/i);
   const feedback=feedbackTemplate(pet)+"Call if worse";
   assert.equal(reviewFeedback(pet,feedback),null);
   assert.ok(reviewFeedback({...pet,name:"Another"},feedback));

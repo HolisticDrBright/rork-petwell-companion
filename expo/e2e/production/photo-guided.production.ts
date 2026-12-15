@@ -11,6 +11,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     user_metadata: {},
     created_at: new Date().toISOString(),
   };
+  let storedRating:string|undefined;
   const pet = {
     id: "f0000000-0000-4000-8000-000000000002",
     owner_id: user.id,
@@ -55,6 +56,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     } else if(path==="/rest/v1/triage_results" && request.method()==="GET") {
       body=[];
     } else if (path === "/rest/v1/symptom_sessions" || path === "/rest/v1/triage_results") {
+      if(path==="/rest/v1/triage_results") storedRating=request.postDataJSON().confidence;
       body = { id: "f0000000-0000-4000-8000-000000000003" };
     }
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
@@ -118,6 +120,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   await expect(neither).not.toBeChecked();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/triage-result$/);
+  await expect.poll(()=>storedRating).toBe("Unrated");
   await expect.poll(() => savedAnswers.filter((a) => a.question_id === "signs").map((a) => a.answer_id))
     .toEqual(["shake", "odor"]);
   await expect(page.getByText("Ear scratching or head shaking",{exact:true}).first()).toBeVisible();

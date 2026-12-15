@@ -1,3 +1,4 @@
+import { redFlagUrgencyFor } from "@/lib/triage/redFlags";
 import { useCareWarning } from "@/hooks/useCareWarning";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -82,6 +83,10 @@ export default function AskFlowScreen() {
   const choose = (opt: AnswerOption) => {
     if (!q?.multiple) {
       onAnswer([opt]);
+      return;
+    }
+    if (opt.urgencyFloor==="red" || (opt.redFlag && selectedPet && redFlagUrgencyFor(opt.redFlag,selectedPet)==="red")) {
+      onAnswer([...selected.filter(o=>!o.exclusive),opt]);
       return;
     }
     setDraft((previous) => {

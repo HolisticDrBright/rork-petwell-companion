@@ -97,7 +97,7 @@ test("a completed vet visit can be logged with its actual date and notes", async
   await page.getByRole("button", { name: "Save vet visit" }).click();
   await expect(page).toHaveURL(/timeline$/);
   await page.reload();
-  await page.getByText("Vet visits", { exact: true }).click();
+  await page.getByText("Vet visits & records", { exact: true }).click();
   await expect(page.getByText("Vet visit: Annual checkup")).toBeVisible();
   await expect(page.getByText("February 28", { exact: true })).toBeVisible();
   await expect(page.getByText("Greenfield Animal Hospital · Recheck in six months")).toBeVisible();
