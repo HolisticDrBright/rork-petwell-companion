@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { shoppingLink } from "@/lib/integrative/shopping";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
 import { Card, Disclaimer, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Radius, Space, softShadow } from "@/constants/colors";
@@ -653,9 +654,9 @@ export default function FoodResultScreen() {
 
         {/* Outbound purchase link (brand program or retailer fallback) + FTC disclosure. */}
         {(() => {
-          const buyUrl = bundle.brand?.affiliateUrl ?? bundle.brand?.retailerFallbackUrl ?? null;
-          if (!buyUrl || !bundle.brand) return null;
-          const isAffiliate = !!bundle.brand.affiliateUrl;
+          const offer = shoppingLink(bundle.brand?.retailerFallbackUrl, review.recommendation==="good_fit" ? "recommend" : null);
+          if (!offer || !bundle.brand || review.allergyConflicts.length || ["active","watch"].includes(review.recallStatus.status)) return null;
+          const {url:buyUrl, affiliate:isAffiliate}=offer;
           return (
             <>
               <Pressable
@@ -670,7 +671,7 @@ export default function FoodResultScreen() {
                   {isAffiliate ? <Text style={Fonts.tiny}> · affiliate link</Text> : null}
                 </Text>
               </Pressable>
-              <AffiliateDisclosure />
+              {isAffiliate && <AffiliateDisclosure />}
             </>
           );
         })()}

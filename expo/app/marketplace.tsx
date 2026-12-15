@@ -9,8 +9,10 @@ import { Card, LoadFailed } from "@/components/ui";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { EvidenceBadge, ScreenHeader } from "@/components/integrative";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
-import { getMode } from "@/lib/backend";
+import { shoppingLink } from "@/lib/integrative/shopping";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
+import { GRADED_PRODUCTS } from "@/lib/protocols/productCatalog";
+import { ACTION_LABEL, type ProductAction } from "@/lib/protocols/productSafety";
 import { checkProductSafety } from "@/lib/protocols/productSafety";
 import {
   MARKETPLACE_STATUS,
@@ -26,26 +28,27 @@ import { marketplaceService } from "@/services/marketplaceService";
 import { usePets } from "@/providers/PetProvider";
 
 export default function MarketplaceScreen() {
-  const { selectedPet } = usePets();
+  const { selectedPet, mode } = usePets();
   const care = useCareWarning();
+  const [linkError,setLinkError]=useState(false);
+  const [comparison, setComparison] = useState<string[]>([]);
+  useEffect(()=>setComparison([]),[selectedPet?.id]);
   const [category, setCategory] = useState<ProductCategory>("food");
   const [liveCatalog, setLiveCatalog] = useState<MarketplaceProduct[] | null>(null);
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Load the researched catalog in remote mode; the bundled research preview
-  // stays as the offline/demo fallback so the screen never goes blank. A failed
-  // fetch is tracked separately — without it, "couldn't reach the catalog" and
-  // "this build has no live catalog" render the same way and the user is told
-  // the list is a research preview when it's really just stale.
+  // A restored session can arrive after the first render. Never substitute
+  // example products for an authenticated owner’s failed or empty catalog.
   useEffect(() => {
-    if (!(isSupabaseConfigured && getMode() === "remote")) return;
+    if (!isSupabaseConfigured || mode !== "remote") return;
+    setLiveCatalog(null);
     let alive = true;
     setCatalogFailed(false);
     marketplaceService
       .listCatalog()
       .then((products) => {
-        if (alive && products.length > 0) setLiveCatalog(products);
+        if (alive) setLiveCatalog(products);
       })
       .catch(() => {
         if (alive) setCatalogFailed(true);
@@ -53,26 +56,28 @@ export default function MarketplaceScreen() {
     return () => {
       alive = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey,mode]);
 
-  const isLive = (liveCatalog?.length ?? 0) > 0;
+  const isLive = mode==="remote" && liveCatalog!==null;
+  const catalog=mode==="remote" ? liveCatalog : undefined;
   const ranked = useMemo(
-    () => (selectedPet ? rankProducts(category, selectedPet, liveCatalog ?? undefined) : []),
-    [category, selectedPet, liveCatalog],
+    () => (selectedPet ? rankProducts(category, selectedPet, catalog ?? undefined) : []),
+    [category, selectedPet, catalog],
   );
   // Products Petwell argues against are kept OUT of the ranking and listed
   // separately with the reason — someone looking for colloidal silver should
   // find out why we don't recommend it rather than find nothing.
   const notRecommended = useMemo(
-    () => notRecommendedIn(category, liveCatalog ?? undefined),
-    [category, liveCatalog],
+    () => notRecommendedIn(category, catalog ?? undefined),
+    [category, catalog],
   );
 
   // The ranking is about merit; this is about THIS pet. Every ranked product is
   // run through the product safety rules, so a cat is never offered a tea-tree
   // product here any more than it would be inside a protocol — and if a rule
   // says the pet needs a vet now, that replaces the shelf.
-  const { safeRanked, emergency, notesById } = useMemo(() => {
+  const { safeRanked, emergency, notesById, actions } = useMemo(() => {
+    const actions:Record<string,ProductAction> = {};
     const notes: Record<string, { ruleId: number; copy: string }[]> = {};
     let emergencyCopy: string | null = null;
     const kept = ranked.filter((r) => {
@@ -94,21 +99,27 @@ export default function MarketplaceScreen() {
           currentSigns: [selectedPet.statusNote, selectedPet.recentChange, selectedPet.riskWatch].filter(Boolean),
         },
       );
+      actions[r.product.id]=verdict.action;
       if (verdict.emergency && verdict.emergencyCopy) emergencyCopy = verdict.emergencyCopy;
       if (verdict.notes.length) notes[r.product.id] = verdict.notes.map((n) => ({ ruleId: n.ruleId, copy: n.copy }));
       return verdict.action !== "avoid";
     });
-    return { safeRanked: kept, emergency: emergencyCopy, notesById: notes };
+    return { safeRanked: emergencyCopy ? [] : kept, actions, emergency: emergencyCopy, notesById: notes };
   }, [ranked, selectedPet]);
 
+  const comparing = safeRanked.filter(r=>comparison.includes(r.product.id));
   if (!selectedPet) return <NoPetSelected />;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
   if (care.hold) return <CarePause allergy={care.hold==="allergy"} medication={care.hold==="medication"} />;
 
+  if(mode==="remote" && !isLive) return <View style={[styles.container,{padding:Space.md,gap:15}]}>
+    <Stack.Screen options={{headerShown:true,title:"Trusted picks"}}/>
+    {catalogFailed ? <LoadFailed title="Couldn’t load products" subtitle="We couldn't reach the reviewed catalog. Check your connection and try again." onRetry={() => setReloadKey(k=>k+1)}/> : <Text style={Fonts.body}>Loading the reviewed catalog…</Text>}
+  </View>;
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScreenHeader title="Trusted picks" subtitle="Best fit on the evidence we can verify — never pay-to-rank" />
+      <ScreenHeader title="Trusted picks" subtitle="Compare ingredients and research for your pet" />
       <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         {/* Trust banner */}
         <Card style={styles.trustCard}>
@@ -124,6 +135,7 @@ export default function MarketplaceScreen() {
           </View>
         </Card>
 
+        {linkError && <Text accessibilityRole="alert" style={Fonts.body}>Couldn’t open that store. Please try again later.</Text>}
         {/* Category chips */}
         <ScrollView
           horizontal
@@ -136,7 +148,7 @@ export default function MarketplaceScreen() {
             return (
               <Pressable
                 key={c.id}
-                onPress={() => setCategory(c.id)}
+                onPress={() => {setCategory(c.id); setComparison([]);}}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 style={[styles.chip, active && styles.chipActive]}
@@ -154,6 +166,23 @@ export default function MarketplaceScreen() {
           </View>
         ) : null}
 
+        {comparing.length>0 && <Card style={styles.productCard}>
+          <Text style={Fonts.h3}>Compare for {selectedPet.name}</Text>
+          {comparing.length===1 && <Text style={Fonts.bodySoft}>Choose one more item from this category.</Text>}
+          {comparing.map(({product:p,whyRanked})=>{
+            const price=GRADED_PRODUCTS.find(g=>g.url===p.productUrl)?.priceUsd;
+            return <View key={p.id} style={styles.trustMeta}>
+              <Text style={styles.prodName}>{p.name}</Text>
+              <Text style={styles.prodBrand}>{ACTION_LABEL[actions[p.id]]} · Evidence {p.evidence}</Text>
+              <Text style={Fonts.small}>Ingredients {p.ingredientQuality}/5 · Transparency {p.transparency}/5</Text>
+              <Text style={Fonts.small}>{isLive && p.labTested ? "Testing reported" : "Testing unconfirmed"} · Batch certificate unverified</Text>
+              <Text style={Fonts.small}>{price!=null ? "$"+price.toFixed(2)+" when reviewed" : "Price unavailable"}</Text>
+              <Text style={Fonts.small}>{whyRanked.join(" ")}</Text>
+              {notesById[p.id]?.map(n=><Text key={n.ruleId} style={styles.safetyNote}>{n.copy}</Text>)}
+            </View>;
+          })}
+          <Pressable style={styles.linkBtn} accessibilityRole="button" onPress={()=>setComparison([])}><Text style={styles.linkBtnText}>Clear comparison</Text></Pressable>
+        </Card>}
         {safeRanked.map((r, idx) => (
           <Card key={r.product.id} style={[styles.productCard, !r.speciesSafe && styles.dimCard]}>
             <View style={styles.prodHead}>
@@ -172,7 +201,7 @@ export default function MarketplaceScreen() {
               {isLive && r.product.labTested ? (
                 <View style={styles.labBadge}>
                   <FlaskConical size={11} color={Colors.teal700} />
-                  <Text style={styles.labText}>Lab tested</Text>
+                  <Text style={styles.labText}>Testing reported</Text>
                 </View>
               ) : null}
               {isLive && r.product.nascSeal ? (
@@ -195,15 +224,21 @@ export default function MarketplaceScreen() {
               </View>
             ) : null}
 
-            {/* Trust provenance */}
+            <Text style={styles.prodBrand}>{ACTION_LABEL[actions[r.product.id]]}</Text>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked: comparison.includes(r.product.id)}}
+              accessibilityLabel={"Compare "+r.product.name}
+              onPress={()=>setComparison(prev=>prev.includes(r.product.id) ? prev.filter(id=>id!==r.product.id) : [...prev.slice(-1),r.product.id])}
+              style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>{comparison.includes(r.product.id) ? "Remove from comparison" : comparison.length===2 ? "Replace first selection" : "Compare"}</Text>
+            </Pressable>
             <View style={styles.trustMeta}>
               <Text style={styles.trustMetaLine}>
-                Third-party COA: {r.product.sourceUrl ? r.product.sourceUrl : "not linked in this research preview"}
+                Source · {r.product.sourceUrl ? r.product.sourceUrl : "not linked in this research preview"}
               </Text>
               {r.product.recallNote ? (
                 <Text style={[styles.trustMetaLine, { color: Colors.amber600 }]}>Recall note: {r.product.recallNote}</Text>
               ) : (
-                <Text style={styles.trustMetaLine}>Recalls: none on file</Text>
+                <Text style={styles.trustMetaLine}>Recall history not verified</Text>
               )}
               <Text style={styles.trustMetaLine}>Criteria last reviewed: {r.product.lastReviewed}</Text>
             </View>
@@ -225,19 +260,19 @@ export default function MarketplaceScreen() {
             ))}
 
             {(() => {
-              const link = r.product.affiliateUrl ?? r.product.productUrl ?? r.product.retailerFallbackUrl;
-              if (!link) return null;
-              const isAffiliate = !!r.product.affiliateUrl;
+              const offer = shoppingLink(r.product.productUrl,actions[r.product.id],r.product.retailerFallbackUrl);
+              if (!offer || !r.speciesSafe) return null;
+              const {url:link,affiliate:isAffiliate}=offer;
               return (
-                <Pressable
-                  onPress={() => Linking.openURL(link).catch(() => {})}
+                <><Pressable
+                  onPress={() => {setLinkError(false); void Linking.openURL(link).catch(()=>setLinkError(true));}}
                   accessibilityRole="link"
                   style={styles.linkBtn}
                 >
                   <ExternalLink size={13} color={Colors.teal700} />
                   <Text style={styles.linkBtnText}>View at {r.product.brand}</Text>
                   {isAffiliate ? <Text style={styles.affiliateTag}>affiliate link</Text> : null}
-                </Pressable>
+                </Pressable>{isAffiliate && <AffiliateDisclosure />}</>
               );
             })()}
           </Card>
@@ -256,15 +291,7 @@ export default function MarketplaceScreen() {
           </View>
         ) : null}
 
-        {catalogFailed ? (
-          <Card style={{ marginTop: Space.sm }}>
-            <LoadFailed
-              title="Couldn't load the latest picks"
-              subtitle="You're seeing the bundled research list, which may be out of date. Retry to pull the current one."
-              onRetry={() => setReloadKey((k) => k + 1)}
-            />
-          </Card>
-        ) : safeRanked.length === 0 ? (
+        {!emergency && safeRanked.length === 0 ? (
           <Card style={{ marginTop: Space.sm }}>
             <Text style={styles.placeholderText}>No reviewed products in this category yet.</Text>
           </Card>
@@ -276,10 +303,8 @@ export default function MarketplaceScreen() {
             <ShoppingBag size={15} color={Colors.inkFaint} />
             <Text style={styles.placeholderText}>
               {isLive
-                ? "Links open the brand's own site — Petwell doesn't sell or fulfill anything. Reviewed picks are not endorsements; ask your vet about any category before buying."
-                : catalogFailed
-                  ? "We couldn't reach the reviewed catalog, so these are the bundled research picks and may be out of date. Not endorsements; ask your vet about any category before buying."
-                  : "Shopping isn't connected — this is a research preview of ranking criteria, not endorsements or buy links. Ask your vet about any category before buying."}
+                ? "Links open a seller’s product page — Petwell doesn't sell or fulfill anything. Prices and availability can change. Check with your vet before buying."
+                : "Shopping isn't connected — this is a research preview of ranking criteria, not endorsements or buy links. Ask your vet about any category before buying."}
             </Text>
           </View>
           <AffiliateDisclosure />

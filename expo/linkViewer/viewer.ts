@@ -1,3 +1,4 @@
+import {feedbackTemplate} from "../lib/report/visitFeedback";
 import {contactLine,isMedicalIdCard,medicationLine,petSummaryLine} from "../lib/medicalId";
 import {isVetVisitPackage} from "../lib/report/visitPackage";
 
@@ -58,6 +59,9 @@ function render(data:unknown) {
       content.append(img);
       line("p",photo.label);
     }
+    line("h2","Return a visit note");
+    line("p","Copy the template below, fill it in using your clinic’s secure channel and send it to the owner. Keep the first line. The owner can review it in Care plan under Visit feedback.");
+    feedbackTemplate(r.pet).split("\n").forEach(row=>line("p",row));
     if (data.citations.length) group("References",data.citations.map(c=>join(c.title,c.publisher,c.url)));
   } else throw Error("Unsupported record");
   record.replaceChildren(content);

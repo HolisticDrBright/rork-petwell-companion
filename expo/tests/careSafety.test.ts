@@ -1,4 +1,5 @@
 import "./pathways.test";
+import "./careJourney.test";
 import assert from "node:assert/strict";
 import {currentWarnings,warningSigns,warningHistory} from "../lib/safetySignals";
 import {openConcerns, followUpEntry, weeklyCounts} from "../lib/checkIn";

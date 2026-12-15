@@ -15,12 +15,13 @@ export function CareObservation({title,track,urgency,allowReminder=true}:{title:
   const {selectedPet:pet,addLog,todayIso}=usePets();
   const {saving,saveError,runSave}=useSaveAction();
   const [onset,setOnset]=useState("");
+  const [goal,setGoal]=useState("");
   const [note,setNote]=useState("");
   const [hours,setHours]=useState(0);
   const [saved,setSaved]=useState<{id:string;due?:string;alert:boolean}>();
   const router=useRouter();
   if(!pet) return null;
-  const urgent=warningSigns(onset+". "+note)[0];
+  const urgent=warningSigns(onset+". "+note+". "+goal)[0];
   const canSchedule=allowReminder && !urgent && urgency!=="red" && urgency!=="orange";
   if (saved) return <Card style={{gap:10}}>
     <Text accessibilityRole="alert" style={Fonts.h3}>Added to timeline</Text>
@@ -37,6 +38,8 @@ export function CareObservation({title,track,urgency,allowReminder=true}:{title:
     <TextInput style={field} editable={!saving} value={note} onChangeText={setNote} accessibilityLabel="What did you observe?" placeholder="What changed, how often, and when?" multiline maxLength={500}/>
     <UrgentNotice label={urgent}/>
     {canSchedule && <>
+      <Text style={Fonts.h3}>One goal for the next check</Text>
+      <TextInput style={field} editable={!saving} value={goal} onChangeText={setGoal} accessibilityLabel="Follow-up goal" placeholder="What will you measure or track?" maxLength={160}/>
       <Text style={Fonts.h3}>Set a check-in</Text>
       <Text style={Fonts.small}>Optional reminder to update this note. Follow your vet’s timing and seek care sooner if signs worsen. Device alerts require permission.</Text>
       <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
@@ -50,7 +53,7 @@ export function CareObservation({title,track,urgency,allowReminder=true}:{title:
     <PrimaryButton label="Add to timeline" disabled={saving || !note.trim()} onPress={()=>void runSave(async()=>{
       const due=canSchedule?checkInTime(hours):undefined;
       const event=await addLog(pet.id,{petId:pet.id,id:"care-"+Date.now(),date:todayIso,time:new Date().toLocaleTimeString(),
-        category:"symptom",title,urgency:urgent?"red":urgency,detail:observationDetail(onset,note,due)});
+        category:"symptom",title,urgency:urgent?"red":urgency,detail:observationDetail(onset,note,due,canSchedule?goal:"")});
       const alert=due ? await scheduleCheckIn(pet.id,event.id,due).catch(()=>false):false;
       setSaved({id:event.id,due,alert});
     })}/>

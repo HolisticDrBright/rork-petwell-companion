@@ -12,7 +12,6 @@ import {
 import type {
   AnswerOption,
   ConcernModule,
-  Confidence,
   Question,
   RankedCause,
   TriageContext,
@@ -51,9 +50,8 @@ export function applyAnswer(ctx: TriageContext, q: Question, options: AnswerOpti
 /** True once a red-flag answer in a short-circuit question signals an emergency. */
 function emergencyTriggered(module: ConcernModule, ctx: TriageContext): boolean {
   return module.questions.some((q) => {
-    if (!q.shortCircuit) return false;
     return ctx.picked[q.id]?.some(
-      (opt) => !!opt.redFlag && redFlagUrgencyFor(opt.redFlag, ctx.pet) === "red"
+      (opt) => opt.urgencyFloor==="red" || (!!opt.redFlag && redFlagUrgencyFor(opt.redFlag, ctx.pet) === "red")
     );
   });
 }
@@ -125,43 +123,31 @@ export function computeUrgency(
   return { urgency, redFlags: flags };
 }
 
-interface ScoredCause {
-  id: string;
-  name: string;
-  note: string;
-  score: number;
-}
-
-function scoreCauses(module: ConcernModule, ctx: TriageContext): ScoredCause[] {
-  const scores: Record<string, number> = {};
-  // Small prior by listed order (earlier = slightly more likely a priori).
-  module.causes.forEach((c, i) => {
-    scores[c.id] = (module.causes.length - i) * 0.5;
-  });
-  if (module.priors) {
-    for (const [k, v] of Object.entries(module.priors(ctx))) {
-      scores[k] = (scores[k] ?? 0) + v;
+// Candidates require an observed cue or a documented history match. The
+// position of a cause in a module is never clinical evidence.
+export function discussionPoints(module:ConcernModule,ctx:TriageContext,urgency:UrgencyKey):RankedCause[] {
+  if (urgency==="red" || module.id==="generic") return [];
+  const history=module.priors?.(ctx)??{};
+  const notes=new Map<string,string[]>();
+  for (const cause of module.causes) {
+    if (module.id==="urinary" && cause.id==="obstruction" && ctx.picked.stream?.some(opt=>opt.id==="normal")) continue;
+    if (cause.id==="fic" && ctx.pet.species!=="cat") continue;
+    if (cause.id==="pickiness" || cause.id==="mild" || (urgency==="orange" && ["gi","diet","softTissue","allergy"].includes(cause.id))) continue;
+    const cues:string[]=[];
+    if (history[cause.id]>0) cues.push("history or life stage");
+    for(const id of ctx.order) for(const opt of ctx.picked[id]??[]){
+      if ((opt.causeWeights?.[cause.id]??0)>0 && !["no","none","normal","ok","pink","yes_normal","bright"].includes(opt.id)) cues.push(opt.label);
     }
+    if (cues.length) notes.set(cause.id, [...new Set(cues)]);
   }
-  for (const qid of ctx.order) {
-    for (const opt of ctx.picked[qid] ?? []) {
-      for (const [k, v] of Object.entries(opt.causeWeights ?? {})) scores[k] = (scores[k] ?? 0) + v;
-    }
-  }
-  return module.causes
-    .map((c) => ({ id: c.id, name: c.name, note: c.note, score: scores[c.id] ?? 0 }))
-    .sort((a, b) => b.score - a.score);
-}
-
-function computeConfidence(ctx: TriageContext, scored: ScoredCause[]): Confidence {
-  const answered = Object.keys(ctx.picked).length;
-  const unsure = ctx.order.length - answered;
-  const separation = (scored[0]?.score ?? 0) - (scored[1]?.score ?? 0);
-  let conf: Confidence = "Low";
-  if (answered >= 5 && separation >= 2) conf = "High";
-  else if (answered >= 3) conf = "Moderate";
-  if (unsure >= 2 && conf === "High") conf = "Moderate";
-  return conf;
+  const points=module.causes.filter(c=>notes.has(c.id)).map(c=>({
+    name:c.name, basis:notes.get(c.id)!.join(" · "), note:"Discuss with your vet given "+notes.get(c.id)!.join(" · ")+"."
+  }));
+  if (module.id==="appetite" && ctx.pet.conditions.some(c=>/kidney|renal/i.test(c))) points.push({
+    name:"Kidney disease and changes in appetite",basis:"Kidney history",note:"Ask whether the known kidney condition warrants a recheck."});
+  if (ctx.pet.medications?.length && ["appetite","energy","vomiting","diarrhea"].includes(module.id)) points.push({
+    name:"Medication effects",basis:"Medication history",note:"Bring the current list and timing of recent changes to your vet. Do not change treatment on your own."});
+  return points.sort((a,b)=>a.name.localeCompare(b.name));
 }
 
 function collectSupports(ctx: TriageContext): string[] {
@@ -182,7 +168,7 @@ function buildSteps(module: ConcernModule, urgency: UrgencyKey, pet: Pet): strin
       "Treat this as urgent — contact an emergency vet or your regular vet right now.",
       `Keep ${name} calm, and limit movement on the way.`,
       "If a toxin or injury may be involved, bring the packaging or note what happened.",
-      "Don't give food, water, or medication unless a vet tells you to.",
+      "Ask the emergency clinic about food, water and any scheduled medicines.",
     ];
   } else if (urgency === "orange") {
     steps = [
@@ -208,13 +194,12 @@ function buildSummary(
   module: ConcernModule,
   ctx: TriageContext,
   urgency: UrgencyKey,
-  confidence: Confidence,
   causes: RankedCause[],
   redFlags: string[]
 ): string {
   const p = ctx.pet;
-  const top = causes.slice(0, 3).map((c) => c.name).join(", ") || "none determined";
-  const flags = redFlags.length ? redFlags.join("; ") : "none reported";
+  const top = causes.map((c) => c.name).join(", ") || "none determined";
+  const flags = redFlags.length ? redFlags.join("; ") : "none selected in this check";
   const answers = ctx.order
     .map((qid) => {
       const labels = ctx.picked[qid]?.map((opt) => opt.label);
@@ -226,9 +211,9 @@ function buildSummary(
 
   return [
     `${p.name} (${p.ageYears} yr ${p.breed}, ${p.sex}) — concern: ${module.label}.`,
-    `Triage urgency: ${Urgency[urgency].label} · ${confidence} confidence.`,
+    `Triage urgency: ${Urgency[urgency].label}.`,
     `Red flags: ${flags}.`,
-    `Possible causes to consider: ${top}.`,
+    `Unranked topics for veterinary assessment — ${top}.`,
     "Intake answers:",
     ...answers.map((a) => `  • ${a}`),
     "Note: triage guidance only, not a diagnosis. Prepared via Petwell for veterinary review.",
@@ -237,12 +222,11 @@ function buildSummary(
 
 export function buildOutcome(module: ConcernModule, ctx: TriageContext): TriageOutcome {
   const { urgency, redFlags } = computeUrgency(module, ctx);
-  const scored = scoreCauses(module, ctx);
-  const causes = scored.slice(0, 5).map((x, i) => ({ rank: i + 1, name: x.name, note: x.note }));
-  const confidence = computeConfidence(ctx, scored);
+  const causes=discussionPoints(module,ctx,urgency);
+  const confidence="Unrated" as const;
   const supports = collectSupports(ctx);
   const steps = buildSteps(module, urgency, ctx.pet);
-  const summary = buildSummary(module, ctx, urgency, confidence, causes, redFlags);
+  const summary = buildSummary(module, ctx, urgency, causes, redFlags);
   return {
     urgency,
     confidence,

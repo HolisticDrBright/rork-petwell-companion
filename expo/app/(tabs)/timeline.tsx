@@ -55,7 +55,7 @@ const CAT_META: Record<
   weight: { label: "Weight", icon: Scale, color: Colors.teal800 },
   activity: { label: "Activity", icon: Activity, color: Colors.coral500 },
   meds: { label: "Meds", icon: Pill, color: Colors.teal700 },
-  vet: { label: "Vet visits", icon: Stethoscope, color: Colors.teal900 },
+  vet: { label: "Vet records", icon: Stethoscope, color: Colors.teal900 },
   scan: { label: "Scans", icon: Camera, color: Colors.coral600 },
   symptom: { label: "Symptoms", icon: HeartPulse, color: Colors.red500 },
 };

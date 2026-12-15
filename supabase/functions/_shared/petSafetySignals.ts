@@ -9,7 +9,7 @@ export function positiveClauses(note: string): string[] {
     .split(/[,.;!?\n]|\b(?:but|however|although|except|now has|and now|and|yet)\b/)
     .map(s => s.trim()).filter(Boolean)
     .filter(s => !/\b(?:resolved|fully recovered|last year|history of|used to|no longer|without any|negative for|denies|ruled out)\b/.test(s)
-      && !/\b(?:no|not|without|never|isn't|is not)\s+(?:any |more |signs? of )?(?:(?:visible )?blood in|bloody urine|poison\w*|gasping|heavy bleeding|labou?red breathing|vomit\w*|limp\w*|itch\w*|diarrh\w*|strain\w*|pain|trouble|breathing issues|difficulty|issues|problems|seizures?|symptoms?|collapse|bleeding|cough\w*)\b/.test(s)
+      && !/\b(?:no|not|without|never|isn't|is not)\s+(?:any |more |signs? of )?(?:(?:visible )?blood in|dry heaving|retching|swollen (?:belly|abdomen)|bloat\w*|bloody urine|poison\w*|gasping|heavy bleeding|labou?red breathing|vomit\w*|limp\w*|itch\w*|diarrh\w*|strain\w*|pain|trouble|breathing issues|difficulty|issues|problems|seizures?|symptoms?|collapse|bleeding|cough\w*)\b/.test(s)
       && !/\b(?:urinat\w*|peeing|breathing|drinking)\s+(?:is\s+)?(?:normally|normal|fine|okay|well)\b/.test(s));
 }
 
@@ -20,6 +20,10 @@ const urgentPatterns: [string, RegExp][] = [
   ["Possible poisoning", /\b(?:poison(?:ing|ed)?|toxin exposure|ate (?:some )?(?:rat poison|xylitol|antifreeze))\b/],
   ["Collapse or loss of consciousness", /\b(?:unresponsive|collapsed?|passed out|unconscious|fainted)\b/],
   ["Seizure", /\b(?:seizure|seizing|convulsions)\b/],
+  ["Serious injury", /\b(?:hit|struck|run over|knocked down) by (?:a |the )?(?:truck|car|vehicle|bus)|\b(?:car|truck|vehicle) (?:hit|ran over)\b/],
+  ["Swollen abdomen or unsuccessful retching", /\b(?:dry[- ]heav\w*|retch\w* (?:but )?(?:without|nothing|unproductively)|unproductive retching|(?:bloated|distended|swollen|swelling) (?:belly|stomach|abdomen)|(?:belly|abdomen|stomach) (?:looks |is )?(?:distended|bloated|swollen)|trying to (?:throw up|vomit) (?:with )?nothing)\b/],
+  ["Loss of mobility", /\b(?:(?:cannot|can'?t|unable to|suddenly won'?t) (?:stand|walk|use (?:his |her |their )?(?:back|hind) legs)|sudden paralysis)\b/],
+  ["Blood in vomit or unable to keep water down", /\b(?:vomit\w* (?:up )?blood|blood in (?:the )?vomit|(?:can'?t|cannot|unable to) keep (?:even )?water down)\b/],
   ["Heavy bleeding", /\b(?:heavy bleeding|severe bleeding|bleeding (?:won't|will not) stop)\b/],
 ];
 export function warningSigns(note: string) {

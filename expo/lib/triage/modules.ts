@@ -30,6 +30,15 @@ const screener: Question = {
       urgencyFloor: "red",
     },
     {
+      id: "safety_bloat", label:"Swollen belly or repeated dry heaving", redFlag:"distension", urgencyFloor:"red",
+    },
+    {
+      id: "safety_trauma", label:"Hit by a vehicle or another serious injury", redFlag:"trauma", urgencyFloor:"red",
+    },
+    {
+      id: "safety_movement", label:"Unable to stand, staggering or dragging a limb", redFlag:"lossFunction", urgencyFloor:"red",
+    },
+    {
       id: "safety_toxin", label:"Possible poisoning or toxin exposure", redFlag:"toxin", urgencyFloor:"red",
     },
     {
@@ -71,7 +80,7 @@ const DIARRHEA: ConcernModule = {
   },
   causes: [
     { id: "diet", name: "Diet change or treat intolerance", note: "Common and usually settles with simple care." },
-    { id: "gi", name: "Mild gastrointestinal upset", note: "Often self-limiting over 24–48 hours." },
+    { id: "gi", name: "Gastrointestinal irritation", note: "Often self-limiting over 24–48 hours." },
     { id: "parasite", name: "Parasites", note: "More likely with park, boarding, or puppy exposure." },
     { id: "infection", name: "Infection", note: "Viral or bacterial; consider recent exposure." },
     { id: "serious", name: "Pancreatitis, toxin, or obstruction", note: "Considered only if red flags appear." },
@@ -80,14 +89,14 @@ const DIARRHEA: ConcernModule = {
     screener,
     {
       id: "blood",
-      text: "Is there blood in the stool?",
+      text: "Is there blood or black, tarry material in the stool?",
       why: "Blood can signal a more serious GI problem, so it raises urgency right away.",
       kind: "redflag",
       allowUnsure: true,
       options: [
         { id: "no", label: "No blood", support: "No blood reported", causeWeights: { diet: 1, gi: 1 } },
         { id: "streaks", label: "A few red streaks", redFlag: "bloodStoolVomit", points: 2 },
-        { id: "lots", label: "Lots of blood or very dark/tarry", redFlag: "bloodStoolVomit", urgencyFloor: "orange", points: 3 },
+        { id: "lots", label: "Lots of blood or very dark/tarry", redFlag: "majorBleeding", urgencyFloor: "orange", points: 3 },
       ],
     },
     {
@@ -183,7 +192,7 @@ const VOMITING: ConcernModule = {
     "Log each episode and what came up.",
   ],
   causes: [
-    { id: "gi", name: "Mild gastritis / GI upset", note: "Common; often settles with stomach rest." },
+    { id: "gi", name: "Gastric irritation", note: "Common; often settles with stomach rest." },
     { id: "diet", name: "Dietary indiscretion or new food", note: "Scavenging or a recent diet change." },
     { id: "obstruction", name: "Foreign body or obstruction", note: "Considered if an object was swallowed or vomiting won't stop." },
     { id: "serious", name: "Pancreatitis, toxin, or systemic illness", note: "Considered with pain, repeated vomiting, or red flags." },
@@ -199,8 +208,8 @@ const VOMITING: ConcernModule = {
       allowUnsure: true,
       options: [
         { id: "no", label: "No blood", support: "No blood in the vomit" },
-        { id: "some", label: "A little blood", redFlag: "bloodStoolVomit", points: 2 },
-        { id: "lots", label: "Lots, or coffee-ground look", redFlag: "bloodStoolVomit", urgencyFloor: "orange", points: 3 },
+        { id: "some", label: "A little blood", redFlag: "majorBleeding", points: 2 },
+        { id: "lots", label: "Lots, or coffee-ground look", redFlag: "majorBleeding", urgencyFloor: "orange", points: 3 },
       ],
     },
     {
@@ -222,7 +231,7 @@ const VOMITING: ConcernModule = {
       options: [
         { id: "yes", label: "Yes", support: "Holding water down" },
         { id: "sips", label: "Small sips only", points: 1 },
-        { id: "no", label: "Nothing stays down", urgencyFloor: "orange", points: 2 },
+        { id: "no", label: "Nothing stays down", redFlag:"fluidLoss", urgencyFloor: "red", points: 2 },
       ],
     },
     {
@@ -233,7 +242,10 @@ const VOMITING: ConcernModule = {
       options: [
         { id: "normal", label: "Normal and comfortable", support: "Comfortable belly and posture" },
         { id: "quiet", label: "A bit quiet", points: 1 },
-        { id: "pain", label: "Painful, hunched, or bloated", urgencyFloor: "orange", points: 2, causeWeights: { serious: 2, obstruction: 1 } },
+        { id:"bloated", label:"Swollen or distended belly", redFlag:"distension" },
+        { id:"retching", label:"Repeated dry heaving with little or nothing coming up",redFlag:"retching" },
+        { id:"hunched",label:"Hunched posture", urgencyFloor:"orange",causeWeights:{serious:2} },
+        { id: "pain", label: "Painful belly", redFlag:"severePain", urgencyFloor: "red", points: 2, causeWeights: { serious: 2, obstruction: 1 } },
       ],
     },
     {
@@ -303,7 +315,7 @@ const SKIN: ConcernModule = {
       allowUnsure: true,
       options: [
         { id: "no", label: "No swelling or hives", support: "No facial swelling or hives" },
-        { id: "yes", label: "Yes — puffy face or hives", urgencyFloor: "orange", points: 3, causeWeights: { allergy: 1 } },
+        { id: "yes", label: "Yes — puffy face or hives", urgencyFloor: "red", points: 3, causeWeights: { allergy: 1 } },
       ],
     },
     {
@@ -393,7 +405,6 @@ const URINARY: ConcernModule = {
   ],
   priors: (ctx) => {
     const out: Record<string, number> = {};
-    if (ctx.pet.species === "cat" && ctx.pet.sex === "male") out.obstruction = 1;
     if (ctx.pet.conditions.some((c) => /kidney|renal/i.test(c))) out.kidney = 2;
     return out;
   },
@@ -504,7 +515,8 @@ const EYE: ConcernModule = {
       options: [
         { id: "mild", label: "Mildly red or watery", support: "Mild redness, eye open and comfortable" },
         { id: "shut", label: "Held shut and painful", urgencyFloor: "orange", points: 2, causeWeights: { ulcer: 2 } },
-        { id: "cloudy", label: "Cloudy, bulging, or suddenly different", urgencyFloor: "orange", points: 3, causeWeights: { serious: 3 } },
+        { id:"haze",label:"Cloudy or hazy",urgencyFloor:"orange",causeWeights:{serious:1} },
+        { id: "cloudy", label: "Bulging or suddenly changed eye",redFlag:"eyeEmergency",urgencyFloor:"red", points: 3, causeWeights: { serious: 3 } },
       ],
     },
     {
@@ -515,7 +527,8 @@ const EYE: ConcernModule = {
       allowUnsure: true,
       options: [
         { id: "no", label: "Not that I know of", causeWeights: { conjunctivitis: 1 } },
-        { id: "yes", label: "Yes — scratch, chemical, or object", urgencyFloor: "orange", points: 2, causeWeights: { ulcer: 3 } },
+        { id:"scratch",label:"Possible surface scratch",urgencyFloor:"orange",causeWeights:{ulcer:2} },
+        { id: "yes", label: "Chemical, puncture or object in the eye",redFlag:"eyeEmergency",urgencyFloor:"red", points: 2, causeWeights: { ulcer: 3 } },
       ],
     },
     {
@@ -549,7 +562,7 @@ const EYE: ConcernModule = {
       allowUnsure: true,
       options: [
         { id: "no", label: "Vision seems normal", support: "Vision seems normal" },
-        { id: "yes", label: "Yes, seems to be struggling", urgencyFloor: "orange", points: 2, causeWeights: { serious: 2 } },
+        { id: "yes", label: "Yes, new trouble seeing",redFlag:"eyeEmergency",urgencyFloor:"red", points: 2, causeWeights: { serious: 2 } },
       ],
     },
   ],
@@ -574,7 +587,7 @@ const EAR: ConcernModule = {
   ],
   priors: (ctx) => {
     const out: Record<string, number> = {};
-    if (ctx.pet.conditions.length || ctx.pet.allergies.length) out.allergy = 2;
+    if (ctx.pet.conditions.some(c=>/atop|derm|allerg/i.test(c)) || ctx.pet.allergies.length) out.allergy = 2;
     return out;
   },
   causes: [
@@ -593,7 +606,7 @@ const EAR: ConcernModule = {
       kind: "redflag",
       options: [
         { id: "no", label: "No, just the ear bothering them", support: "No balance loss or severe ear pain" },
-        { id: "yes", label: "Yes — tilt, wobble, or severe pain", urgencyFloor: "orange", points: 2, causeWeights: { deep: 3 } },
+        { id: "yes", label: "Yes — tilt, wobble, or severe pain",redFlag:"lossFunction",urgencyFloor:"red", points: 2, causeWeights: { deep: 3 } },
       ],
     },
     {
@@ -747,8 +760,9 @@ const MOBILITY: ConcernModule = {
       why: "Known trauma raises the chance of a fracture or internal injury.",
       kind: "redflag",
       options: [
+        { id:"minor", label:"Minor injury, no major impact", urgencyFloor:"orange",causeWeights:{injury:2} },
         { id: "no", label: "No known injury", support: "No known injury" },
-        { id: "yes", label: "Yes, something happened", redFlag: "trauma", urgencyFloor: "orange", points: 2, causeWeights: { injury: 2, fracture: 1 } },
+        { id: "yes", label: "Vehicle strike, serious fall or significant injury", redFlag: "trauma", urgencyFloor: "red", points: 2, causeWeights: { injury: 2, fracture: 1 } },
       ],
     },
     {
@@ -759,7 +773,7 @@ const MOBILITY: ConcernModule = {
       options: [
         { id: "yes", label: "Yes, bearing weight", support: "Still bearing weight on it" },
         { id: "favor", label: "Favoring it / light touches", points: 1, causeWeights: { softTissue: 2 } },
-        { id: "no", label: "Won't use it / it dangles", urgencyFloor: "orange", points: 2, causeWeights: { fracture: 3 } },
+        { id: "no", label: "Cannot bear weight or limb is dangling", redFlag:"lossFunction", urgencyFloor: "red", points: 2, causeWeights: { fracture: 3 } },
       ],
     },
     {
@@ -781,7 +795,8 @@ const MOBILITY: ConcernModule = {
       options: [
         { id: "leg", label: "One leg", causeWeights: { injury: 1, softTissue: 1 } },
         { id: "stiff", label: "Stiff in several joints / after rest", causeWeights: { arthritis: 2 } },
-        { id: "spine", label: "Back/neck pain or wobbliness", urgencyFloor: "orange", points: 2, causeWeights: { spinal: 3 } },
+        { id:"back",label:"Back or neck discomfort without weakness",urgencyFloor:"orange",causeWeights:{spinal:2} },
+        { id: "spine", label: "Wobbling, dragging a leg or unable to stand",redFlag:"lossFunction",urgencyFloor:"red", points: 2, causeWeights: { spinal: 3 } },
       ],
     },
   ],
@@ -821,12 +836,21 @@ const APPETITE: ConcernModule = {
       options: [
         { id: "none", label: "None of those", support: "No vomiting or diarrhea" },
         { id: "some", label: "A little", points: 1, causeWeights: { gi: 2 } },
-        { id: "lots", label: "Repeated vomiting or painful belly", redFlag: "repeatedVomiting", urgencyFloor: "orange", points: 2, causeWeights: { illness: 1 } },
+        { id:"abdominalPain",label:"Painful or swollen belly",redFlag:"severePain" },
+        { id: "lots", label: "Repeated vomiting", redFlag: "repeatedVomiting", urgencyFloor: "orange", points: 2, causeWeights: { illness: 1 } },
       ],
     },
     {
+      id:"intake",text:"How much has {name} actually eaten over the last 24 hours?",why:"A smaller meal differs from no intake. Young pets and pets on medication can need help sooner.",kind:"redflag",options:[
+        {id:"none",label:"No food for at least 24 hours",redFlag:"noIntake"},
+        {id:"partial",label:"Some food, much less than usual",urgencyFloor:"orange",causeWeights:{illness:1}},
+        {id:"recent",label:"A normal meal within the past day"},
+        {id:"unsure",label:"Unsure how much was eaten",urgencyFloor:"orange"}
+      ]
+    },
+    {
       id: "duration",
-      text: "How long since {name} ate a real meal?",
+      text: "How long since {name} ate a normal meal?",
       why: "Cats especially can get seriously ill if they don't eat for more than a day or two.",
       kind: "redflag",
       options: [
@@ -935,7 +959,8 @@ const ENERGY: ConcernModule = {
       options: [
         { id: "gi", label: "Also vomiting or diarrhea", causeWeights: { gi: 2 } },
         { id: "pain", label: "Limping or seems sore", causeWeights: { pain: 2 } },
-        { id: "heat", label: "Hot day or hard exercise first", causeWeights: { mild: 2 }, support: "Recent heat or hard exercise can explain tiredness" },
+        { id:"heatSigns",label:"Overheated with weakness or heavy panting at rest",redFlag:"heatIllness" },
+        { id: "heat", label: "Hot day or hard exercise first", urgencyFloor:"orange", causeWeights: { mild: 2 }, support: "Recent heat or hard exercise reported. Call an emergency vet immediately for possible overheating." },
         { id: "none", label: "Nothing else obvious", causeWeights: { illness: 1 }, exclusive: true },
       ],
     },

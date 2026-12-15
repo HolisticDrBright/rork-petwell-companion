@@ -51,11 +51,11 @@ export function buildReportHtml(data: ReportData): string {
   const triageBlock = data.triage
     ? `<div class="triage">
          <div class="badge" style="background:${urgencyColor(data.triage.urgencyKey)}">${esc(data.triage.urgencyLabel)}</div>
-         <p><strong>${esc(data.triage.concernLabel)}</strong> — ${esc(data.triage.confidence)} confidence</p>
-         ${data.triage.summary ? `<p class="muted">${esc(data.triage.summary).replace(/\n/g, "<br/>")}</p>` : ""}
+         <p><strong>${esc(data.triage.concernLabel)}</strong></p>
+         ${data.triage.confidence==="Unrated" && data.triage.summary ? `<p class="muted">${esc(data.triage.summary).replace(/\n/g, "<br/>")}</p>` : ""}
          ${
-           data.triage.causes.length
-             ? `<p class="label">Possible causes (not a diagnosis)</p>` +
+           data.triage.confidence==="Unrated" && data.triage.urgencyKey!=="red" && data.triage.causes.length
+             ? `<p class="label">Unranked discussion topics</p>` +
                list(data.triage.causes.map((c) => `${esc(c.name)}${c.note ? ` <span class="muted">— ${esc(c.note)}</span>` : ""}`))
              : ""
          }
@@ -173,8 +173,8 @@ export function buildReportText(data: ReportData): string {
   if (data.concernSummary) lines.push(`\nConcern: ${data.concernSummary}`);
   if (data.loggingSummary) lines.push(`Logging: ${data.loggingSummary}`);
   if (data.triage) {
-    lines.push(`\nTriage: ${data.triage.concernLabel} — ${data.triage.urgencyLabel} (${data.triage.confidence} confidence)`);
-    data.triage.causes.slice(0, 3).forEach((c) => lines.push(`  • ${c.name}`));
+    lines.push(`\nTriage: ${data.triage.concernLabel} — ${data.triage.urgencyLabel}`);
+    if(data.triage.confidence==="Unrated" && data.triage.urgencyKey!=="red") data.triage.causes.forEach((c) => lines.push(`  • ${c.name}`));
   }
   lines.push("Unchecked warning signs are unknown. Verify with the owner.");
   if (data.redFlagsPresent.length) lines.push(`\nReported warning signs: ${data.redFlagsPresent.join("; ")}`);

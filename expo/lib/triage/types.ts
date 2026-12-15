@@ -9,7 +9,7 @@ import type { Pet } from "@/types/pet";
  * (see TriageAI), but it can never override the rules below.
  */
 
-export type Confidence = "Low" | "Moderate" | "High";
+export type Confidence = "Unrated";
 
 export type RedFlagKey =
   | "breathing"
@@ -18,7 +18,7 @@ export type RedFlagKey =
   | "paleGums"
   | "severeLethargy"
   | "toxin"
-  | "trauma"
+  | "trauma" | "distension" | "retching" | "severePain" | "lossFunction" | "noIntake" | "eyeEmergency" | "heatIllness" | "majorBleeding" | "fluidLoss"
   | "repeatedVomiting"
   | "bloodStoolVomit"
   | "bloodUrine"
@@ -91,7 +91,8 @@ export interface ConcernModule {
 }
 
 export interface RankedCause {
-  rank: number;
+  /** Discussion only. No ordinal rank or probability. */
+  basis: string;
   name: string;
   note: string;
 }

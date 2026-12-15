@@ -2,6 +2,7 @@ import { AlertTriangle, ExternalLink, Package, ShieldAlert } from "lucide-react-
 import React, { memo } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { shoppingLink } from "@/lib/integrative/shopping";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
 import { EvidenceBadge, InfoNote } from "@/components/integrative";
 import { Card } from "@/components/ui";
@@ -55,6 +56,7 @@ const KitContents = memo(function KitContents({ productId }: { productId: string
 
 const ProductCard = memo(function ProductCard({ pick }: { pick: ProductPick }) {
   const { product, verdict, action } = pick;
+  const offer=shoppingLink(product.url,action);
   const tone = ACTION_STYLE[action];
   const price =
     product.priceUsd === null
@@ -98,17 +100,17 @@ const ProductCard = memo(function ProductCard({ pick }: { pick: ProductPick }) {
         </View>
       ) : null}
 
-      <Pressable
-        onPress={() => openUrl(product.url)}
+      {offer && <><Pressable
+        onPress={() => openUrl(offer.url)}
         accessibilityRole="button"
         accessibilityLabel={`Open ${product.name} at ${product.store}`}
         style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.8 }]}
       >
         <ExternalLink size={15} color={Colors.teal700} />
         <Text style={styles.linkText}>
-          View at {product.store} · {price}
+          View at {product.store} · {price}{offer.affiliate ? " · affiliate link" : ""}
         </Text>
-      </Pressable>
+      </Pressable>{offer.affiliate && <AffiliateDisclosure />}</>}
     </Card>
   );
 });

@@ -145,14 +145,14 @@ export const triageService = {
   ): Promise<string> {
     const owner_id = requireUserId();
     const { outcome } = args;
-    const { data, error } = await supabase
+    const save = (confidence: "Unrated" | "Low") => supabase
       .from("triage_results")
       .insert({
         pet_id: petId,
         owner_id,
         session_id: args.sessionId ?? null,
         urgency: outcome.urgency,
-        confidence: outcome.confidence,
+        confidence,
         causes: asJson(outcome.causes),
         supports: asJson(outcome.supports),
         changes_urgency: asJson(outcome.changesUrgency),
@@ -162,7 +162,14 @@ export const triageService = {
       })
       .select("id")
       .single();
+    let {data, error} = await save("Unrated");
+    // Older schemas only accept Low/Moderate/High. Preserve urgency on those
+    // installations. Results and reports ignore this legacy column entirely.
+    if (error?.code === "23514" && error.message.includes("triage_results_confidence_check")) {
+      ({data, error} = await save("Low"));
+    }
+    if (!data && !error) throw new Error("Missing saved check");
     if (error) throw error;
-    return data.id;
+    return data!.id;
   },
 };

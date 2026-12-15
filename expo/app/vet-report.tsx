@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { Check, Download, FileText, HelpCircle, Minus, Share2 } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -316,8 +316,8 @@ export default function VetReportScreen() {
                 </View>
               ) : null}
             </View>
-            <Text style={styles.triageMeta}>{data.triage.confidence} confidence</Text>
-            {data.triage.causes.slice(0, 4).map((c, i) => (
+            {data.triage.causes.length>0 && <Text style={styles.triageMeta}>Unranked discussion topics</Text>}
+            {data.triage.causes.map((c, i) => (
               <View key={i} style={styles.bulletRow}>
                 <View style={styles.dot} />
                 <Text style={styles.bulletText}>
@@ -551,6 +551,7 @@ export default function VetReportScreen() {
         </Card>
 
         {/* Export actions */}
+        <Link style={Fonts.h3} href={{pathname:"/care-plan",params:{part:"Visit feedback"}}}>Review a clinic reply</Link>
         <VetVisitActions key={selectedPet.id} petId={selectedPet.id} data={data} timeline={timeline} today={todayIso} remote={mode === "remote"} autoPrepare={prepare === "1"} />
         <View style={styles.actions}>
           <PrimaryButton

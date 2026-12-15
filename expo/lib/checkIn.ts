@@ -1,7 +1,7 @@
 import type { TimelineEntry } from "@/types/pet";
 import { completedTitle, resolvedIds } from "./safetySignals";
 
-const LABELS = { symptom:"Symptoms", skin:"Itch checks", stool:"Stool", food:"Meals", activity:"Activity", meds:"Medication entries", weight:"Weight", vet:"Vet visits", scan:"Scans" };
+const LABELS = { symptom:"Symptoms", skin:"Itch checks", stool:"Stool", food:"Meals", activity:"Activity", meds:"Medication entries", weight:"Weight", vet:"Vet records", scan:"Scans" };
 export function weeklyCounts(logs:TimelineEntry[],today:string) {
   const rows = new Map<string, [Set<string>,Set<string>]>();
   for (const item of logs) {

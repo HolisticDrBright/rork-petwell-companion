@@ -94,4 +94,4 @@ export function productsForCondition(conditionId: string, ctx: PetSafetyContext)
 
 /** The standing caveat shown under any product list. */
 export const PRODUCT_LIST_CAVEAT =
-  "Petwell grades these on the published evidence, not on who sells them. Nothing here is a treatment, a dose, or a substitute for your vet's plan — and we earn nothing from what you decide.";
+  "Petwell grades these on the published evidence, not on who sells them. Nothing here is a treatment, a dose, or a substitute for your vet's plan. We earn nothing on unmarked links.";

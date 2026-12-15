@@ -1,3 +1,4 @@
+import { useCareWarning } from "@/hooks/useCareWarning";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Check, ChevronLeft, HelpCircle, Info, ShieldAlert } from "lucide-react-native";
@@ -35,8 +36,9 @@ export default function AskFlowScreen() {
   const [draft, setDraft] = useState<{ questionId: string; options: AnswerOption[] } | null>(null);
   const navigatedRef = useRef<boolean>(false);
   const scrollView = useRef<ScrollView>(null);
+  const {medications}=useCareWarning();
   const petRef = useRef(selectedPet);
-  petRef.current = selectedPet;
+  petRef.current = selectedPet ? {...selectedPet,medications} : null;
 
   // Start a fresh interview when we enter the flow for this concern/pet. Keyed
   // on the pet id (not the object) so a background refetch can't reset it.
@@ -61,6 +63,7 @@ export default function AskFlowScreen() {
     if (!ready || !ctx || q || navigatedRef.current) return;
     if (ctx.order.length === 0) return; // nothing answered yet
     navigatedRef.current = true;
+    if (petRef.current?.id===petId) useTriage.setState({ctx:{...ctx,pet:petRef.current}});
     void finish(petId);
     router.replace("/triage-result");
   }, [ready, ctx, q, finish, petId, router]);

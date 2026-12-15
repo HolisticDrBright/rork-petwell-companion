@@ -1,3 +1,4 @@
+import { photoTitle } from "@/lib/careJourney";
 import { FormScrollView } from "@/components/FormScrollView";
 import { pendingCheckIns } from "@/lib/careFollowUp";
 import { cancelCheckIn } from "@/services/notificationsService";
@@ -23,13 +24,14 @@ export default function CheckIn() {
   const [updates,setUpdates]=useState<Record<string,string>>({});
   const {saving, saveError, runSave} = useSaveAction();
   const [limit,setLimit]=useState(8);
+  const [caption,setCaption]=useState("");
   const [choice,setChoice] = useState<string[]>([]);
   const [feedback,setFeedback] = useState("");
-  useEffect(()=>{setChoice([]);setFeedback("");setUpdates({});setLimit(8);},[pet?.id]);
+  useEffect(()=>{setChoice([]);setCaption("");setFeedback("");setUpdates({});setLimit(8);},[pet?.id]);
   if (!pet) return <NoPetSelected />;
   if (petId && petId!==pet.id) return <View style={{padding:20,gap:12}}><Text style={Fonts.h3}>This check-in belongs to another pet.</Text><PrimaryButton label="Choose the right pet on Home" onPress={()=>router.replace("/(tabs)")} /></View>;
-  const photos = timeline.filter(e=>e.imagePath).slice(0,20);
-  const pair = choice.map(id=>photos.find(e=>e.id===id)).filter(e=>!!e);
+  const photos = timeline.filter(e=>e.petId===pet.id && e.imagePath).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+  const pair = choice.map(id=>photos.find(e=>e.id===id)).filter(e=>!!e).sort((a,b)=>a.date.localeCompare(b.date) || photos.indexOf(b)-photos.indexOf(a));
   const weeks=weeklyCounts(timeline,todayIso);
   const pending=pendingCheckIns(timeline);
   const ranks=new Map(pending.map(({item},i)=>[item.id,i]));
@@ -41,6 +43,7 @@ export default function CheckIn() {
     <UrgentNotice label={currentWarnings(timeline,todayIso)[0]?.label} />
     {timelineFailed ? <LoadFailed title="Couldn’t load the check-in" subtitle="Try again to see the latest records." onRetry={retryTimeline} /> : timelineLoading ?
       <Text>Loading records…</Text> : <>
+    <PrimaryButton label="Care plan and weekly report" variant="outline" onPress={()=>router.push("/care-plan")}/>
     <Card style={{gap:10}}>
       <Text style={Fonts.h3}>This week and last week</Text>
       <Text style={Fonts.small}>Days with entries in the last 7 days and the previous 7. A blank day tells us nothing about symptoms.</Text>
@@ -86,11 +89,25 @@ export default function CheckIn() {
       <Text style={Fonts.h3}>Compare photos</Text>
       <Text style={Fonts.bodySoft}>Choose two dated photos of the same area. Check lighting and angle before comparing them.</Text>
       {photos.length<2 ? <PrimaryButton label="Add a photo from Scan" onPress={()=>router.push("/scan")} /> : null}
-      <View style={{flexDirection:"row",gap:10}}>{pair.map(item=><View key={item.id} style={{flex:1,gap:5}}>
+      <View style={{flexDirection:"row",gap:10}}>{pair.map((item,i)=><View key={item.id} style={{flex:1,gap:5}}>
+        <Text style={Fonts.h3}>{pair.length<2?"Selected":pair[0].date===pair[1].date?"Photo "+(i+1):i?"After":"Before"}</Text>
         <AttachedPhoto imagePath={item.imagePath!} size={118}/><Text style={Fonts.small}>{item.date} · {item.title}</Text>
       </View>)}</View>
+      {pair.length===2 && <>
+        <Text style={Fonts.small}>Record the area and what you can see. Appearance alone cannot tell you whether a problem is improving.</Text>
+        <TextInput multiline style={{...Fonts.body,padding:12,backgroundColor:Colors.cream2,borderRadius:12}} maxLength={400} accessibilityLabel="Photo comparison note" placeholder="Same area, lighting and angle? What changed?" value={caption} onChangeText={setCaption}/>
+        <UrgentNotice label={warningSigns(caption)[0]}/>
+        <PrimaryButton label="Save comparison note" disabled={saving||!caption.trim()} onPress={()=>void runSave(async()=>{
+          await addLog(pet.id,{id:"pair-"+Date.now(),petId:pet.id,date:todayIso,time:new Date().toLocaleTimeString(),category:"vet",title:photoTitle,
+            refId:pair[1].id,urgency:warningSigns(caption).length?"red":undefined,
+            detail:[...pair.map(e=>[e.date,e.time,e.title].filter(Boolean).join(" · ")),caption.trim()].join("\n")});
+          setChoice([]);setCaption("");setFeedback("Saved photo comparison for "+pet.name+".");
+        })}/>
+        {!!saveError && <Text accessibilityRole="alert">{saveError}</Text>}
+      </>}
+      {timeline.filter(e=>e.title===photoTitle).slice(0,3).map(e=><Text key={e.id} style={Fonts.small}>{e.date} · {e.detail}</Text>)}
       {photos.map(item=><Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{checked:choice.includes(item.id)}}
-        onPress={()=>setChoice(ids=>ids.includes(item.id)?ids.filter(id=>id!==item.id):[...ids.slice(-1),item.id])}
+        disabled={saving} onPress={()=>{setCaption("");setChoice(ids=>ids.includes(item.id)?ids.filter(id=>id!==item.id):[...ids.slice(-1),item.id]);}}
         style={{paddingVertical:12}}><Text style={Fonts.body}>{choice.includes(item.id)?"✓ ":""}{item.date} · {item.title}</Text></Pressable>)}
     </Card>
     <PrimaryButton label="Prepare vet report" onPress={()=>router.push("/vet-report")} />

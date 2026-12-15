@@ -162,7 +162,7 @@ export const MARKETPLACE_PRODUCTS: MarketplaceProduct[] = RAW.map((p) => ({
 }));
 
 export const AFFILIATE_DISCLOSURE =
-  "Some outbound product links are affiliate links — if you buy through one, Petwell may earn a commission at no extra cost to you. Rankings are scored on evidence, safety, and transparency alone and are never influenced by commissions, payment, or sponsorship.";
+  "We label affiliate links. If you buy through one, Petwell may earn a commission at no extra cost to you. Rankings are scored on evidence, safety, and transparency alone and are never influenced by commissions, payment, or sponsorship.";
 
 const ACTIONS: ProductAction[] = ["recommend", "caution", "vet_only", "info_only", "avoid"];
 

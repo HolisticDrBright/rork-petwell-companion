@@ -14,7 +14,7 @@ export function careHold(history: ReviewHistory):keyof typeof holdCopy | undefin
 }
 export const holdCopy = {
   allergy: "Ask your vet to review all ingredients and cross-contact risks against the allergy history.",
-  medication: "Have your vet review medicines, foods and supplements together for possible interactions. Petwell cannot check individual drug combinations. Keep following the prescribed plan.",
+  medication: "Have your vet review medicines, foods and supplements together for possible interactions. The interaction check covers only a few combinations. Keep following the prescribed plan.",
   history: "Petwell couldn’t verify recent records. Check the connection and review the health history before changing care.",
 };
 export function eligibleSpecies(item: {species:"dog"|"cat"|"both"}, species?: "dog"|"cat") {

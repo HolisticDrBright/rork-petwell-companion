@@ -30,7 +30,7 @@ const PETS = {
 type Species = keyof typeof PETS;
 const other = (species: Species): Species => (species === "cat" ? "dog" : "cat");
 
-interface EventRow { ref_id?: string; id: string; pet_id: string; category: string; title: string; detail: string | null; value: number | null; urgency: string | null; event_date: string; event_time: string | null }
+interface EventRow { image_path?:string; ref_id?: string; id: string; pet_id: string; category: string; title: string; detail: string | null; value: number | null; urgency: string | null; event_date: string; event_time: string | null }
 interface Occurrence { schedule_id: string; kind: string; title: string; instructions: string | null; amount: string | null; scheduled_at: string; completed_at: string | null }
 interface Check { id: string; urgency: string; created_at: string; symptom_sessions: { concern_label: string } | null }
 /** A saved score: its day, its number, and the coverage it rested on. */
@@ -593,3 +593,109 @@ for(const species of ["dog","cat"] as const){
     await expect(page.getByText("Resolved",{exact:true})).toHaveCount(0);
   });
 }
+
+for(const species of ["dog","cat"] as const){
+  test(species+" · care plan saves labs and clinic feedback without mixing pets",async({page,context})=>{
+    const {serve,state}=standIn(species);
+    await serve(context);
+    const name=PETS[species].name;
+    await signIn(page,name);
+    await page.goto("/tools");
+    await page.getByText("Care plan",{exact:true}).click();
+    await expect(page.getByText("Healthy aging",{exact:true})).toBeVisible();
+    await page.getByText("Interactions",{exact:true}).click();
+    await page.getByLabel("Other medicines").fill("carprofen");
+    await page.getByLabel("Proposed supplement").fill("salmon oil");
+    await expect(page.getByText("Ask before combining")).toBeVisible();
+    await page.getByLabel("Proposed supplement").fill("Unknown product");
+    await expect(page.getByText(/Safety is unknown/)).toBeVisible();
+    await page.getByText("Labs",{exact:true}).click();
+    await page.getByLabel("Laboratory",{exact:true}).fill("Demo lab");
+    await page.getByLabel("Lab values").fill("Marker|3|U/L|2|1");
+    await expect(page.getByText(/Check every row/)).toBeVisible();
+    await page.getByLabel("Lab values").fill("Marker|3|U/L|1|2");
+    await expect(page.getByText(/Above range · 1 to 2/)).toBeVisible();
+    await page.getByText("Save reviewed lab report").click();
+    await expect(page.getByText(/Added to .*timeline/)).toBeVisible();
+    await page.reload();
+    await page.getByText("Weekly report",{exact:true}).click();
+    await expect(page.getByText(/Demo lab/)).toContainText("Above range");
+    await page.getByText("Visit feedback",{exact:true}).click();
+    const field=page.getByLabel("Clinic reply",{exact:true});
+    await field.fill("Petwell visit · Other · dog\nCorrections or findings · Example");
+    await expect(page.getByText(/Check the selected pet/)).toBeVisible();
+    await field.fill("Petwell visit · "+name+" · "+species+"\nRecheck timing · Call tomorrow");
+    await page.getByText("Confirm and save for "+name).click();
+    await expect(page.getByText(/Added to .*timeline/)).toBeVisible();
+    expect(state.pets[species].events.map(e=>e.title)).toEqual(["Visit feedback · unverified","Lab report · owner entry"]);
+    expect(state.pets[other(species)].events).toHaveLength(0);
+    await page.goto("/vet-report");
+    await expect(page.getByText(/Call tomorrow/).first()).toBeVisible();
+  });
+  test(species+" · trauma and photo warning block routine flows",async({page,context})=>{
+    const {serve}=standIn(species);
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    await page.goto("/ask-flow?concern=mobility");
+    await page.getByTestId("ask-opt-safety_trauma").click();
+    await expect(page.getByTestId("urgent-action").first()).toBeVisible();
+    await expect(page.getByText(/unranked possibilities|Set a check-in|Integrative support plan/i)).toHaveCount(0);
+    await page.goto("/scan-result?type=skin&notes=Dry%20heaving%20with%20swollen%20belly");
+    await expect(page.getByTestId("urgent-action")).toContainText("Swollen abdomen");
+    await expect(page.getByText(/Continue guided check/i)).toHaveCount(0);
+  });
+}
+test("product comparison ignores merchant portals and gates vet-only products",async({page,context})=>{
+  const {serve}=standIn("dog");
+  await serve(context);
+  await context.route(API+"/rest/v1/marketplace_products**",route=>route.fulfill({json:["Alpha","Beta","Gamma"].map((name,i)=>({
+    name,slug:name.toLowerCase(),brand:"Demo merchant",category:"food",species:"both",evidence:"B",transparency:4,ingredient_quality:3,lab_tested:false,
+    reported_outcomes:1,fit_tags:[],app_action:i===2?"vet_only":"recommend",safety_rule_ids:[],affiliate_url:"https://drjudymorgan.com/pages/affiliate",
+    product_url:"https://drjudymorgan.com/products/"+name.toLowerCase()
+  }))}));
+  await signIn(page,PETS.dog.name);
+  await page.goto("/marketplace");
+  for(const name of ["Alpha","Beta"]) await page.getByLabel("Compare "+name).click();
+  await expect(page.getByText("Compare for Scout")).toBeVisible();
+  await expect(page.getByText(/Batch certificate unverified/)).toHaveCount(2);
+  await expect(page.getByText("View at Demo merchant")).toHaveCount(2);
+  await expect(page.getByText("affiliate link",{exact:true})).toHaveCount(0);
+  await page.getByText("Clear comparison").click();
+  await expect(page.getByText(/Batch certificate unverified/)).toHaveCount(0);
+});
+
+test("no demo products when the catalog is unavailable on a signed-in reload",async({page,context})=>{
+  const {serve}=standIn("dog");
+  await serve(context);
+  await context.route(API+"/rest/v1/marketplace_products**",route=>route.fulfill({status:500,json:{message:"Simulated error"}}));
+  await signIn(page,PETS.dog.name);
+  await page.goto("/marketplace");
+  await expect(page.getByText(/reach the reviewed catalog/)).toBeVisible();
+  await expect(page.getByText("Research preview")).toHaveCount(0);
+  await expect(page.getByText("Compare",{exact:true})).toHaveCount(0);
+});
+
+test("before and after notes use dated photos and stay with the correct pet",async({page,context})=>{
+  const {serve,state,event}=standIn("cat");
+  state.pets.cat.events=[
+    event("cat","scan",TODAY,"Ear today",null,{image_path:"demo/cat/today.jpg"}),
+    event("cat","scan","2026-11-24","Ear last week",null,{image_path:"demo/cat/last.jpg"}),
+  ];
+  await serve(context);
+  await signIn(page,PETS.cat.name);
+  await page.goto("/health-score");
+  await page.getByRole("checkbox",{name:/Ear today/}).click();
+  await page.getByRole("checkbox",{name:/Ear last week/}).click();
+  await expect(page.getByText("Before",{exact:true})).toBeVisible();
+  await expect(page.getByText("After",{exact:true})).toBeVisible();
+  await page.getByLabel("Photo comparison note").fill("Left ear on the same side");
+  await page.getByText("Save comparison note").click();
+  await expect(page.getByText(/Saved photo comparison/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Left ear on the same side/)).toBeVisible();
+  const note=state.pets.cat.events[0];
+  expect(note.detail).toMatch(/Ear last week[\s\S]+Ear today/);
+  expect(note.detail).not.toMatch(/\.jpg/);
+  expect(note.ref_id).toBe(state.pets.cat.events[1].id);
+  expect(state.pets.dog.events).toHaveLength(0);
+});

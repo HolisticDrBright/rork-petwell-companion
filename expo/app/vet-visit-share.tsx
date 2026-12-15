@@ -1,3 +1,4 @@
+import { feedbackTemplate } from "@/lib/report/visitFeedback";
 import { Card, PrimaryButton } from "@/components/ui";
 import { VetSources } from "@/components/VetSources";
 import Colors, { Fonts, Space } from "@/constants/colors";
@@ -39,6 +40,9 @@ export default function VetVisitShareScreen() {
             {data.photos.filter(photo => isEmbeddedPhoto(photo.dataUrl)).map((photo, index) => (
               <Image key={index} source={{ uri: photo.dataUrl }} style={{ width: "100%", height: 220 }} contentFit="contain" accessibilityLabel={photo.label} />
             ))}
+            <Text style={Fonts.h3}>Return a visit note</Text>
+            <Text style={Fonts.body}>Copy this template, complete it in your clinic’s secure channel and return it to the owner. Keep the first line. The owner can review it in Care plan under Visit feedback.</Text>
+            <Text selectable style={Fonts.body}>{feedbackTemplate(data.report.pet)}</Text>
             <VetSources citations={data.citations ?? []} />
             {exportError ? <Text accessibilityRole="alert" style={Fonts.small}>Couldn’t open the PDF export.</Text> : null}
             <PrimaryButton label="Open PDF export" variant="outline" onPress={async () => {

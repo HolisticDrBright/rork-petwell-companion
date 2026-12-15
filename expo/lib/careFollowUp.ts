@@ -8,9 +8,9 @@ export function checkInTime(hours:number,now=Date.now()) {
 
 // Stored with the event in one write so the plan survives reinstalls. Only
 // interpret a machine-written final line on a Petwell observation.
-export function observationDetail(onset:string, note:string, due?:string) {
+export function observationDetail(onset:string, note:string, due?:string, goal="") {
   const clean=(s:string)=>s.replace(/[\r\n]+/g," ").trim();
-  return [onset.trim() && "Started · "+clean(onset),note.trim() && "Observed · "+clean(note),due && "Check-in due · "+due].filter(Boolean).join("\n");
+  return [onset.trim() && "Started · "+clean(onset),note.trim() && "Observed · "+clean(note),goal.trim() && "Goal · "+clean(goal),due && "Check-in due · "+due].filter(Boolean).join("\n");
 }
 export function pendingCheckIns(timeline:TimelineEntry[]) {
   const done = new Set(timeline.filter(e=>e.title.startsWith("Follow-up ·")).map(e=>e.refId));

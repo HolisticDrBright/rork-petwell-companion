@@ -307,7 +307,7 @@ function tsxFiles(dir: string): string[] {
   return out;
 }
 const screenFiles = tsxFiles(join(EXPO_ROOT, "app"));
-const affiliateScreens = screenFiles.filter((f) => /affiliateUrl|retailerFallbackUrl/.test(readFileSync(f, "utf8")));
+const affiliateScreens = screenFiles.filter((f) => /shoppingLink|affiliateUrl|retailerFallbackUrl/.test(readFileSync(f, "utf8")));
 ck("14 the affiliate-link scan found screens to check", affiliateScreens.length >= 2, `${affiliateScreens.length} found`);
 const undisclosed = affiliateScreens.filter((f) => !/<AffiliateDisclosure\s*\/>/.test(readFileSync(f, "utf8")));
 ck(
@@ -318,8 +318,7 @@ ck(
 ck("14 disclosure names affiliate links, the commission, and no extra cost", /affiliate links/i.test(AFFILIATE_DISCLOSURE) && /commission/i.test(AFFILIATE_DISCLOSURE) && /no extra cost/i.test(AFFILIATE_DISCLOSURE));
 ck("14 disclosure states rankings are never influenced by commissions", /never influenced by commissions/i.test(AFFILIATE_DISCLOSURE));
 ck("14 the disclosure component is the single source of that copy", /AFFILIATE_DISCLOSURE/.test(src("components/AffiliateDisclosure.tsx")));
-ck("14 marketplace link chain is affiliate → product → retailer fallback", /affiliateUrl \?\? r\.product\.productUrl \?\? r\.product\.retailerFallbackUrl/.test(src("app/marketplace.tsx")));
-ck("14 food result link chain is brand affiliate → retailer fallback", /brand\?\.affiliateUrl \?\? bundle\.brand\?\.retailerFallbackUrl/.test(src("app/food-result.tsx")));
+ck("14 all store links use checked destinations", ["app/marketplace.tsx","app/food-result.tsx","components/ProductPicks.tsx"].every(file=>/shoppingLink\(/.test(src(file)) && !/\.affiliateUrl/.test(src(file))));
 ck("14 outbound links are labelled as affiliate links in the UI", /affiliate link/i.test(src("app/marketplace.tsx")) && /affiliate link/i.test(src("app/food-result.tsx")));
 
 // ── 15. product match works past the client-side catalog cap ─────────────────

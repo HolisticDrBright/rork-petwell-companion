@@ -23,6 +23,7 @@ interface TriageState {
   concernLabel: string | null;
   remoteSession: Promise<string | null> | null;
   finishing: boolean;
+  saveFailed: boolean;
 
   start: (pet: Pet, concernId: string) => void;
   answer: (q: Question, options: AnswerOption[]) => void;
@@ -39,7 +40,7 @@ export const useTriage = create<TriageState>((set, get) => ({
   outcomePetId: null,
   concernLabel: null,
   remoteSession: null,
-  finishing: false,
+  finishing: false, saveFailed: false,
 
   start: (pet, concernId) => {
     const module = getModule(concernId);
@@ -57,7 +58,7 @@ export const useTriage = create<TriageState>((set, get) => ({
       outcomePetId: null,
       concernLabel: module.label,
       remoteSession,
-      finishing: false,
+      finishing: false, saveFailed: false,
     });
   },
 
@@ -75,7 +76,7 @@ export const useTriage = create<TriageState>((set, get) => ({
 
   finish: async (petId) => {
     const { module, ctx, remoteSession, finishing } = get();
-    if (!module || !ctx || finishing) return;
+    if (!module || !ctx || ctx.pet.id !== petId || finishing) return;
     set({ finishing: true });
 
     const outcome = buildOutcome(module, ctx);
@@ -101,14 +102,16 @@ export const useTriage = create<TriageState>((set, get) => ({
           }
         }
         if (answers.length) await triageService.addAnswers(remoteSessionId, answers);
-        await triageService.completeSession(remoteSessionId, outcome.redFlags.length);
       }
       await triageService.saveResult(petId, {
         sessionId: remoteSessionId ?? undefined,
         outcome,
       });
-    } catch (e) {
-      console.warn("[petwell] triage save failed:", e);
+      if (remoteSessionId) await triageService.completeSession(remoteSessionId, outcome.redFlags.length);
+      else if(get().outcome===outcome) set({saveFailed:true});
+    } catch {
+      if(get().outcome===outcome) set({saveFailed:true});
+      console.warn("[petwell] triage save failed");
     }
   },
 
@@ -118,6 +121,6 @@ export const useTriage = create<TriageState>((set, get) => ({
       ctx: null,
       history: [],
       remoteSession: null,
-      finishing: false,
+      finishing: false, saveFailed: false,
     }),
 }));

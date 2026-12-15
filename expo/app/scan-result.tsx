@@ -1,3 +1,5 @@
+import { CarePause } from "@/components/CarePause";
+import { warningSigns } from "@/lib/safetySignals";
 import { useSaveAction } from "@/hooks/useSaveAction";
 import { FormScrollView } from "@/components/FormScrollView";
 import { SaveStatus } from "@/components/SaveStatus";
@@ -81,6 +83,7 @@ export default function ScanResultScreen() {
   const [corrected, setCorrected] = useState<boolean>(false);
 
   // AI photo observations (opt-in; observations only, never a diagnosis/score).
+  const [urgentRouting,setUrgentRouting] = useState(false);
   const [aiBusy, setAiBusy] = useState<boolean>(false);
   const [aiObs, setAiObs] = useState<SymptomObservation | null>(null);
   const [aiBanner, setAiBanner] = useState<string | null>(null);
@@ -114,6 +117,7 @@ export default function ScanResultScreen() {
         petId: selectedPet.id,
         notes: notes || undefined,
       });
+      if (res.safety?.routing) { setUrgentRouting(true); return; }
       if (res.disabled) {
         setAiNote(res.disabledReason ?? "Turn on AI and document processing in Settings to read photos.");
         return;
@@ -193,6 +197,8 @@ export default function ScanResultScreen() {
   }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, aiObs, aiBanner, uploadedPath, photo]);
 
   if (!selectedPet) return <NoPetSelected />;
+  const flag = warningSigns([notes, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];
+  if (urgentRouting || flag || kbMatches.some(k => k.urgency === "emergency")) return <CarePause label={flag || "Possible emergency sign in this check"} />;
 
   return (
     <FormScrollView

@@ -39,6 +39,7 @@ export default function TriageResultScreen() {
   const router = useRouter();
   const { selectedPet, mode } = usePets();
 
+  const saveFailed=useTriage(s=>s.saveFailed);
   const outcome = useTriage((s) => s.outcome);
   const concernLabel = useTriage((s) => s.concernLabel) ?? "your concern";
   const tModule = useTriage((s) => s.module);
@@ -129,6 +130,7 @@ export default function TriageResultScreen() {
 
         <UrgentNotice label={outcome.urgency==="red"?"Contact an emergency vet now":care.alert}/>
         {!emergency && outcome.urgency==="orange" && <Text accessibilityRole="alert" style={Fonts.h3}>Call your vet now for a same-day assessment.</Text>}
+        {saveFailed && <Text accessibilityRole="alert" style={Fonts.body}>The complete check could not be saved. This result is still available here. Keep a copy for your vet.</Text>}
         {/* Red flags present */}
         {outcome.redFlags.length > 0 ? (
           <View style={styles.redCard}>
@@ -165,17 +167,14 @@ export default function TriageResultScreen() {
         ) : null}
 
         {!emergency && <>
-        {/* Possible causes */}
-        <Text style={styles.sectionTitle}>Possible causes</Text>
-        <Text style={styles.sectionHint}>Ranked by how well they fit — these are not a diagnosis.</Text>
+        {outcome.causes.length ? <>
+        <Text style={styles.sectionTitle}>What to discuss with your vet</Text>
+        <Text style={styles.sectionHint}>These are unranked possibilities based on selected observations. Only an exam can distinguish them.</Text>
         <Card style={{ gap: 0, marginTop: 8 }}>
           {outcome.causes.map((c, i) => (
-            <View key={c.rank}>
+            <View key={c.name}>
               {i > 0 ? <View style={styles.divider} /> : null}
               <View style={styles.causeRow}>
-                <View style={styles.rankCircle}>
-                  <Text style={styles.rankText}>{c.rank}</Text>
-                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={Fonts.h3}>{c.name}</Text>
                   <Text style={[Fonts.small, { marginTop: 2, lineHeight: 18 }]}>{c.note}</Text>
@@ -185,6 +184,7 @@ export default function TriageResultScreen() {
           ))}
         </Card>
 
+        </> : <Text style={styles.sectionHint}>There is too little information to separate possible causes. Ask your vet about the next step.</Text>}
         {/* What supports this */}
         {outcome.supports.length > 0 ? (
           <Card style={styles.colCard}>

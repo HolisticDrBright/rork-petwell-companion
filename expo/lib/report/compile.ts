@@ -40,19 +40,14 @@ function buildConcernSummary(input: CompileInput): string | null {
   const name = input.pet.name;
   if (input.triage) {
     const concern = input.triage.concernLabel ?? "a health concern";
-    const top = input.triage.causes[0]?.name;
-    return (
-      `${name} was triaged for ${concern.toLowerCase()} — urgency ${urgencyLabel(input.triage.urgency)} ` +
-      `(${input.triage.confidence} confidence)` +
-      (top ? `; leading consideration: ${top.toLowerCase()}.` : ".")
-    );
+    return name+" was checked for "+concern.toLowerCase()+". Guidance at the time of the check — "+urgencyLabel(input.triage.urgency)+".";
   }
   const recent = input.timeline
     .filter((t) => ["symptom", "skin", "stool", "scan"].includes(t.category))
     .slice(0, 3)
     .map((t) => t.title.toLowerCase());
   if (recent.length) return `Owner is currently tracking: ${recent.join(", ")}.`;
-  return `Routine check-in for ${name}. No active concern logged.`;
+  return `Routine check-in for ${name}. No recent concern is included in these records.`;
 }
 
 function generateQuestions(input: CompileInput): string[] {
@@ -63,8 +58,7 @@ function generateQuestions(input: CompileInput): string[] {
     qs.push(
       `Given the ${urgencyLabel(input.triage.urgency).toLowerCase()} triage result, what should we rule out first?`
     );
-    const top = input.triage.causes[0];
-    if (top) qs.push(`Could this be ${top.name.toLowerCase()} — how would we confirm or rule it out?`);
+    qs.push("Which observations or tests would help distinguish the possible causes?");
   }
   if (input.allergies.length) {
     qs.push(`Could ${name}'s signs be linked to the known ${input.allergies[0].toLowerCase()} sensitivity?`);
@@ -98,10 +92,10 @@ export function compileReport(input: CompileInput): ReportData {
           concernLabel: input.triage.concernLabel ?? "General concern",
           urgencyKey: input.triage.urgency,
           urgencyLabel: urgencyLabel(input.triage.urgency),
-          confidence: input.triage.confidence,
-          causes: input.triage.causes,
+          confidence: "Unrated",
+          causes: input.triage.confidence==="Unrated" && input.triage.urgency!=="red" ? input.triage.causes : [],
           answers: input.triage.answers,
-          summary: input.triage.summary ?? null,
+          summary: null,
         }
       : null,
     redFlagsPresent: present,
