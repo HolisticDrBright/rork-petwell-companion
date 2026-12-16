@@ -96,6 +96,7 @@ export default function ScanResultScreen() {
 
   const onAnalyzeAi = useCallback(async () => {
     if (!selectedPet || !aiArea || !photo) return;
+    if (aiService.assessInput(notes || "").routing) { setUrgentRouting(true); return; }
     setAiBusy(true);
     setAiNote(null);
     setAiNeedsSettings(false);

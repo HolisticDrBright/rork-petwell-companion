@@ -47,7 +47,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       paragraphs: [
         "Diagnostics: when the app crashes or hits an error, it sends a crash and performance report (for example the error, the app version, and the device model and operating system) to our error-monitoring provider. These reports are configured not to include your email, account ID, pet records, or AI content.",
         "Service logs: like any online service, our backend records routine technical logs (such as IP address and the time of a request) to keep the service secure and working.",
-        "In builds with subscription services enabled, we use your Petwell account ID with RevenueCat to look up plans, check trial eligibility and restore purchases. This can happen before you buy a plan. We use your plan and the number of pets you own to check whether you can add another pet. Pets shared with you do not count.",
+        "In builds with subscription services enabled, we use your Petwell account ID with RevenueCat to look up plans, check trial eligibility and restore purchases. This can happen before you buy a plan. We check your plan for new AI analyses and use the number of pets you own to check whether you can add another pet. Pets shared with you do not count.",
         "Purchases: if you have ever bought Petwell Pro, the App Store or Google Play and our subscription provider tell the app whether that purchase is still active. Our subscription provider also sends our server a record of each Petwell Pro payment and refund: the date, the amount, the plan, the store, and the store's transaction number. We keep these as our financial records, filed under a one-way code made from your account ID, not under your email address or the ID itself. We never see your card or payment details.",
         "We do not use advertising identifiers, and we do not track you across other companies' apps or websites.",
       ],
@@ -170,7 +170,7 @@ export const TERMS_OF_USE: LegalDoc = {
     {
       title: "Purchases & subscriptions",
       paragraphs: [
-        "Where available, Petwell Pro is a monthly subscription for adding pets you own. Individual covers one pet, Family covers up to four and Unlimited has no pet limit. Pets shared with you do not count. A downgrade or expiry does not remove existing records, emergency guidance or data export.",
+        "Where available, Petwell Pro is a monthly subscription for adding pets you own and requesting new AI analyses, subject to usage limits and your AI settings. Individual covers one pet, Family covers up to four and Unlimited has no pet limit. Pets shared with you do not count. Manual logging, existing records, emergency guidance, data export and account deletion remain available after cancellation or expiry.",
         "Check the store confirmation for your local price, eligibility and any free trial. After an eligible trial the subscription renews at the monthly price unless cancelled. Your store account is charged for purchase and renewal. To avoid renewal, cancel in your store subscription settings at least 24 hours before the end of the current period or trial. You can restore previous purchases in Settings. Deleting your Petwell account does not cancel store billing.",
         "Creator codes: if you enter the code of a creator or a rescue, Petwell pays them a share of what it receives from your Petwell Pro payments. Petwell pays this from its own revenue. It does not change the price you pay, and it gives you no discount. A creator code cannot be changed once it has been entered.",
       ],

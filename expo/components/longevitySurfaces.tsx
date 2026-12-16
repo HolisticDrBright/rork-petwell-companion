@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import type { ScoreBand } from "@/lib/health/score";
 import {
-  PATTERN_CONFIDENCE_LABEL,
+  patternEvidence,
   type DetectedPattern,
   type PatternConfidence,
 } from "@/lib/integrative/patterns";
@@ -86,7 +86,7 @@ const PatternMini = memo(function PatternMini({
         </Text>
       </View>
       {!p.urgent ? (
-        <View style={[styles.confDot, { backgroundColor: conf }]} accessibilityLabel={PATTERN_CONFIDENCE_LABEL[p.confidence]} />
+        <View style={[styles.confDot, { backgroundColor: conf }]} accessibilityLabel={patternEvidence(p)} />
       ) : null}
     </Pressable>
   );

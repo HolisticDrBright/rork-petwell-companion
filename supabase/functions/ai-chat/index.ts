@@ -116,6 +116,7 @@ Deno.serve((req) =>
     } else if (!safety.routing && candidate.some(rule => rule.routing === "poison_control")) {
       safety = assessInput("possible poisoning");
     }
+    if (ctx.planBlock && !safety.banner) return ctx.planBlock;
     const { data: sources } = await ctx.svc.from("vet_sources").select("id,title,publisher,url,species,topics,section,passage")
       .eq("status", "active").limit(200);
     const retrieved = retrieveSources((sources ?? []) as VetSource[], `${message} ${safety.routing ? "emergency" : ""}`, species);
@@ -198,5 +199,5 @@ Deno.serve((req) =>
       safety: { routing: safety.routing, flags: safety.flags, banner: safety.banner, refused: !grounded && !safety.banner },
       generationId,
     };
-  })
+  }, "safety-first")
 );

@@ -474,11 +474,11 @@ export function detectPatterns(pet: Pet, timeline: TimelineEntry[]): DetectedPat
   });
 }
 
-export const PATTERN_CONFIDENCE_LABEL: Record<PatternConfidence, string> = {
-  low: "Low confidence",
-  moderate: "Moderate confidence",
-  high: "Higher confidence",
-};
+/** The rule count is not a calibrated probability. Display only the supporting observations. */
+export function patternEvidence(pattern: Pick<DetectedPattern, "supportingSignals">): string {
+  const count = pattern.supportingSignals.length;
+  return count === 1 ? "1 observation" : count + " observations";
+}
 
 /** Total number of distinct patterns the detector can surface. */
 export const PATTERN_LIBRARY_SIZE = DETECTORS.length;

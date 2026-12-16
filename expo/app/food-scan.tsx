@@ -240,7 +240,6 @@ export default function FoodScanScreen() {
     >
       <Stack.Screen options={{ title: "Food Intelligence" }} />
 
-      <Text style={styles.title}>Food Intelligence</Text>
       <Text style={styles.subtitle}>
         Scan, photograph, or search a food, treat, or supplement for a review tailored to {selectedPet.name}.
       </Text>
@@ -454,7 +453,6 @@ function ModeButton({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.cream },
-  title: { ...Fonts.title },
   subtitle: { ...Fonts.bodySoft, marginTop: 2, marginBottom: Space.lg, lineHeight: 21 },
   modeRow: { flexDirection: "row", gap: 6, marginBottom: Space.md },
   modeBtn: {

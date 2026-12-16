@@ -66,7 +66,7 @@ export function HouseholdCheckout() {
   return <View style={{gap:Space.md,marginTop:Space.md}}>
     <Card style={{gap:10}}>
       <Text style={Fonts.h3}>Your household</Text>
-      <Text style={Fonts.bodySoft}>Your plan covers pets you own. Pets shared with you don’t count. Your records, exports and emergency guidance remain available if your plan ends.</Text>
+      <Text style={Fonts.bodySoft}>An active plan lets you add pets and request new AI analyses. Pets shared with you don’t count toward your limit. Manual logs, existing records, emergency guidance, exports and account deletion remain available if your plan ends.</Text>
       {access && <Text style={Fonts.bodySoft}>Pets you own · {access.owned}</Text>}
       {access?.product && <Text style={Fonts.h3}>{HOUSEHOLD_PLANS.find(p=>productFor(p.id,"monthly")===access.product)?.label} · Active</Text>}
       {(!valid || !access?.enabled) && !access?.product && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}

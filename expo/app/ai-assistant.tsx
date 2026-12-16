@@ -45,7 +45,7 @@ export default function AiAssistantScreen() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [disabled, setDisabled] = useState<string | null>(null);
+
   const scrollRef = useRef<ScrollView>(null);
 
   const send = useCallback(async () => {
@@ -67,7 +67,7 @@ export default function AiAssistantScreen() {
     const res = await aiService.chat({ petId: selectedPet?.id ?? null, threadId, message });
     setBusy(false);
     if (res.disabled) {
-      setDisabled(res.disabledReason ?? "AI features are off.");
+
       setMessages((m) => [...m, { role: "assistant", text: res.disabledReason ?? "AI features are off. Turn them on in Settings → AI." }]);
       return;
     }
@@ -157,17 +157,17 @@ export default function AiAssistantScreen() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder={disabled ? "AI is off — enable it in Settings → AI" : "Ask about your pet…"}
+            placeholder="Ask about your pet…"
             placeholderTextColor={Colors.inkFaint}
-            editable={!disabled}
+            editable={!busy}
             multiline
             style={styles.input}
             onSubmitEditing={send}
           />
           <Pressable
             onPress={send}
-            disabled={busy || !input.trim() || !!disabled}
-            style={[styles.sendBtn, (busy || !input.trim() || !!disabled) && { opacity: 0.5 }]}
+            disabled={busy || !input.trim()}
+            style={[styles.sendBtn, (busy || !input.trim()) && { opacity: 0.5 }]}
             accessibilityRole="button"
             accessibilityLabel="Send message"
           >

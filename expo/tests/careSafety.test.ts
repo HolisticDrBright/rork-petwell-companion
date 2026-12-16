@@ -1,13 +1,17 @@
 import "./visionWellness.test";
+import type {TimelineEntry} from "../types/pet";
 import "./pathways.test";
 import "./careJourney.test";
 import assert from "node:assert/strict";
+import {patternEvidence} from "../lib/integrative/patterns";
 import {currentWarnings,warningSigns,warningHistory} from "../lib/safetySignals";
 import {openConcerns, followUpEntry, weeklyCounts} from "../lib/checkIn";
 import {compileReport} from "../lib/report/compile";
 import {computeHealthScore} from "../lib/health/score";
 import {HOUSEHOLD_PLANS,TRIAL_DAYS,planForOwnedPets,capacityForProduct,alternativeMonthly} from "../lib/purchases/plans";
-import type {TimelineEntry} from "../types/pet";
+
+assert.equal(patternEvidence({supportingSignals:["itching"]}),"1 observation");
+assert.equal(patternEvidence({supportingSignals:["itching","diet change","skin history"]}),"3 observations");
 
 const date = "2026-12-01";
 const concern:TimelineEntry = {id:"note-1",petId:"miso",date,time:"12:00",title:"No vomiting and trouble breathing",category:"symptom"};

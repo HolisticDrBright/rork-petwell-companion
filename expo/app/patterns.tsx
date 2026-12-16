@@ -9,7 +9,7 @@ import { Bullet, InfoNote, ScreenHeader } from "@/components/integrative";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import {
   detectPatterns,
-  PATTERN_CONFIDENCE_LABEL,
+  patternEvidence,
   type DetectedPattern,
   type PatternConfidence,
 } from "@/lib/integrative/patterns";
@@ -42,7 +42,7 @@ const PatternCard = memo(function PatternCard({
         </View>
         {!p.urgent ? (
           <View style={[styles.confPill, { backgroundColor: conf + "22" }]}>
-            <Text style={[styles.confText, { color: conf }]}>{PATTERN_CONFIDENCE_LABEL[p.confidence]}</Text>
+            <Text style={[styles.confText, { color: conf }]}>{patternEvidence(p)}</Text>
           </View>
         ) : null}
       </View>

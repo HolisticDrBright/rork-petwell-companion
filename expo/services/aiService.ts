@@ -25,6 +25,8 @@ import type {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { photoJpeg } from "@/lib/photoUpload";
 import { privacyService } from "./privacyService";
+import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
+import { checkHousehold } from "./householdAccess";
 
 type AiGate = { ok: false; disabled: true; disabledReason: string; settingsRequired?: true };
 
@@ -41,6 +43,18 @@ async function gate(opts: { needsDocs?: boolean } = {}): Promise<AiGate | null> 
   if (!prefs.enabled) return disabled("Turn on Enable AI features in Settings & privacy.", true);
   if (opts.needsDocs && !prefs.allowDocumentProcessing) {
     return disabled("Turn on Allow AI to process my documents in Settings & privacy.", true);
+  }
+  // Reject before uploading photos and documents. The server independently
+  // checks every model call, including calls from older app versions.
+  if (PRO_SALES_ENABLED && opts.needsDocs) {
+    try {
+      const access = await checkHousehold();
+      if (access.enabled && !access.product) {
+        return disabled("New AI analyses need an active plan. Open Settings → Petwell Pro to review or restore your plan. You can still log observations manually.");
+      }
+    } catch {
+      return disabled("We couldn’t check your plan. Try again or log an observation manually.");
+    }
   }
   return null;
 }

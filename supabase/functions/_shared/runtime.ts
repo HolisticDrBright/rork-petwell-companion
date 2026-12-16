@@ -5,6 +5,7 @@
 import { json, preflight } from "./cors.ts";
 import { type Caller, getCaller, serviceClient } from "./auth.ts";
 import { type AiProvider, getProvider } from "./provider.ts";
+import { aiPlanBlock } from "./household.ts";
 import { checkBudget } from "./budget.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -12,6 +13,7 @@ export interface AiContext {
   caller: Caller;
   svc: SupabaseClient;
   provider: AiProvider;
+  planBlock: AiEnvelope | null;
 }
 
 export type AiEnvelope = {
@@ -27,6 +29,7 @@ export type AiEnvelope = {
 export async function handleAi(
   req: Request,
   run: (ctx: AiContext, body: Record<string, unknown>) => Promise<AiEnvelope>,
+  mode: "standard" | "safety-first" = "standard",
 ): Promise<Response> {
   const pf = preflight(req);
   if (pf) return pf;
@@ -62,7 +65,15 @@ export async function handleAi(
         .eq("id", body.petId).eq("owner_id", caller.userId).maybeSingle();
       if (error || !data) return json({ ok: false, error: "Pet not available." }, 403);
     }
-    const env = await run({ caller, svc, provider }, body);
+    const reason = await aiPlanBlock(svc, caller.userId);
+    const planBlock = reason ? {ok:false, disabled:true, disabledReason:reason} : null;
+    if (planBlock && mode === "standard") return json(planBlock);
+    // Chat and symptom images may run their deterministic emergency checks even
+    // during an outage. No blocked request gets a usable model provider.
+    const guarded: AiProvider = planBlock
+      ? { name:provider.name, generate:async () => { throw Error("Plan required"); } }
+      : provider;
+    const env = await run({ caller, svc, provider:guarded, planBlock }, body);
     return json(env);
   } catch (e) {
     console.error("Petwell AI request failed", e instanceof Error ? e.name : "unknown");

@@ -44,6 +44,7 @@ Deno.serve((req) =>
 
     const textAssess = assessInput(notes);
     if (textAssess.routing) return {ok:true,data:photoReport(null,area),safety:textAssess};
+    if (ctx.planBlock) return ctx.planBlock;
     const { mime, kind } = guessMime(imagePath);
     if (kind !== "image") return { ok: false, error: "Please use a photo (JPG/PNG)." };
     const signed = await ctx.svc.storage.from("documents").createSignedUrl(imagePath, 120);
@@ -101,5 +102,5 @@ Deno.serve((req) =>
       safety: { routing, flags, banner },
       generationId,
     };
-  })
+  }, "safety-first")
 );

@@ -24,7 +24,7 @@ import { getQuestion } from "@/lib/triage/engine";
 import { useTriage } from "@/lib/triage/store";
 import { getActiveProgramRuns, type ProgramRunView } from "@/lib/programs/store";
 import { programById, programsForSpecies } from "@/lib/integrative/programs";
-import { detectPatterns, PATTERN_CONFIDENCE_LABEL } from "@/lib/integrative/patterns";
+import { detectPatterns, patternEvidence } from "@/lib/integrative/patterns";
 import { usePets } from "@/providers/PetProvider";
 import { reportService } from "@/services";
 import type { TimelineEntry } from "@/types/pet";
@@ -454,7 +454,7 @@ export default function VetReportScreen() {
                   {p.urgent ? <Text style={{ color: Colors.red600 }}> · vet now</Text> : null}
                 </Text>
                 <Text style={styles.qaQ}>
-                  {p.systemLabel} · {PATTERN_CONFIDENCE_LABEL[p.confidence]}
+                  {p.systemLabel}{p.urgent ? "" : " · " + patternEvidence(p)}
                 </Text>
                 {p.supportingSignals.slice(0, 2).map((s, i) => (
                   <View key={i} style={styles.bulletRow}>
