@@ -37,7 +37,7 @@ const references:[string,string,string,string,string?][]=[
     "oral dental_routine dental_inflammation",
     "Dental care",
     "AAHA",
-    "https://www.aaha.org/resources/your-pets-dental-care/"
+    "https://www.aaha.org/wp-content/uploads/globalassets/02-guidelines/dental/aaha_dental_guidelines.pdf"
   ],
   [
     "eyes",
@@ -118,7 +118,7 @@ const references:[string,string,string,string,string?][]=[
     "diabetes",
     "Diabetes",
     "Veterinary reference",
-    "https://www.aaha.org/resources/2026-aaha-diabetes-management-guidelines-for-dogs/resource-center/",
+    "https://vcahospitals.com/know-your-pet/diabetes-in-dogs",
     "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-diabetes"
   ],
   [
