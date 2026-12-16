@@ -69,6 +69,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       await creatorCodeService.sync();
       const [snap, offs] = await Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
       if (!active) return;
+      if ((user?.id ?? null) !== getAuthInfo().userId) {
+        setReady(true);
+        return;
+      }
       setIsPro(snap.isPro);
       setCustomerInfo(snap.customerInfo);
       setOfferings(offs);
@@ -91,17 +95,25 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
       const user = session?.user;
       if (event === "SIGNED_OUT" || !user) {
+        setIsPro(false);
+        setCustomerInfo(null);
+        setOfferings(null);
         subscriptionService.signOut().catch(() => {});
         return;
       }
       const anon = (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email;
+      setOfferings(null);
       subscriptionService
         .identify(user.id, anon)
         .then(() => {
+          if (getAuthInfo().userId !== user.id) return null;
           void creatorCodeService.sync();
-          return subscriptionService.getSnapshot();
+          return Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
         })
-        .then((snap) => {
+        .then((values) => {
+          if (!values || getAuthInfo().userId !== user.id) return;
+          const [snap, offers] = values;
+          setOfferings(offers);
           setIsPro(snap.isPro);
           setCustomerInfo(snap.customerInfo);
         })
@@ -118,10 +130,12 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   }, [ready, isPro, premium, setPremium]);
 
   const refresh = useCallback(async () => {
-    const snap = await subscriptionService.getSnapshot();
+    const before = getAuthInfo().userId;
+    const [snap, offers] = await Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
+    if (!before || before !== getAuthInfo().userId) return;
     setIsPro(snap.isPro);
     setCustomerInfo(snap.customerInfo);
-    setOfferings(await subscriptionService.getOfferings());
+    setOfferings(offers);
   }, []);
 
   const purchase = useCallback(

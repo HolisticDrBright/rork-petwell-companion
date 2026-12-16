@@ -93,7 +93,7 @@ jobs:
       # A creator is paid from what these two decide: which code an account
       # holds, and which payments are recorded and credited to whom.
       - name: Creator codes (the code box, the first code stays, the statement) and the payment webhook
-        run: bun tests/creatorCode.test.ts && bun ../supabase/tests/revenuecat-webhook.test.ts
+        run: bun tests/creatorCode.test.ts && bun ../supabase/tests/revenuecat-webhook.test.ts && bun ../supabase/tests/household-access.test.ts && bun tests/iosHousehold.test.ts
 
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in

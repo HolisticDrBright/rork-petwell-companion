@@ -22,6 +22,7 @@ export const subscriptionService: SubscriptionService = {
   async getOfferings() {
     return null;
   },
+  async eligibleTrials() { return []; },
   async purchasePackage() {
     return { ok: false, isPro: false, error: UNAVAILABLE };
   },

@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.SCREENSHOT_BASE_URL ?? "http://localhost:8099";
-const OUT = join(process.cwd(), "..", "docs", "store-screenshots");
+const OUT = process.env.SCREENSHOT_OUTPUT_DIR || join(process.cwd(), "..", "docs", "store-screenshots");
 const EXECUTABLE = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 
 /**
@@ -46,7 +46,7 @@ const DEVICES = [
 const SCREENS = [
   { id: "1-today", path: "/" },
   { id: "2-timeline", path: "/timeline" },
-  { id: "3-health-score", path: "/health-score" },
+  { id: "3-tools", path: "/tools" },
   { id: "4-food-scan", path: "/food-scan" },
   { id: "5-toxins", path: "/toxins" },
   { id: "6-patterns", path: "/patterns" },
@@ -87,11 +87,13 @@ function copyProblems(text) {
 }
 
 async function main() {
+  const devices = process.env.SCREENSHOT_DEVICE ? DEVICES.filter(d => d.id === process.env.SCREENSHOT_DEVICE) : DEVICES;
+  if (!devices.length) throw new Error("Unknown screenshot device");
   const browser = await chromium.launch(EXECUTABLE ? { executablePath: EXECUTABLE } : {});
   const problems = [];
   const written = [];
 
-  for (const device of DEVICES) {
+  for (const device of devices) {
     const context = await browser.newContext({
       viewport: device.viewport,
       deviceScaleFactor: device.scale,
@@ -132,9 +134,9 @@ async function main() {
   await browser.close();
 
   const summary = [
-    `Generated ${written.length} screenshots across ${DEVICES.length} device sizes.`,
+    `Generated ${written.length} screenshots across ${devices.length} device sizes.`,
     "",
-    ...DEVICES.map((d) => `  ${d.id}: ${d.viewport.width * d.scale}×${d.viewport.height * d.scale}`),
+    ...devices.map((d) => `  ${d.id}: ${d.viewport.width * d.scale}×${d.viewport.height * d.scale}`),
   ].join("\n");
   console.log(summary);
   await writeFile(join(OUT, "MANIFEST.txt"), `${summary}\n\nFiles:\n${written.map((w) => `  ${w}`).join("\n")}\n`);

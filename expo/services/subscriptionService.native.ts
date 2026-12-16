@@ -1,230 +1,139 @@
-import {householdOfferReady} from "@/lib/purchases/plans";
 import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
-import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
-
+import RevenueCatUI from "react-native-purchases-ui";
+import { getAuthInfo } from "@/lib/backend";
 import { ENTITLEMENT_ID, PRO_SALES_ENABLED, REVENUECAT_API_KEY, isPurchasesConfigured } from "@/lib/purchases/config";
-import type {
-  CustomerInfo,
-  PaywallOutcome,
-  PurchaseOutcome,
-  PurchasesOffering,
-  SubscriptionService,
-  SubscriptionSnapshot,
-} from "@/lib/purchases/types";
+import { householdOfferReady } from "@/lib/purchases/plans";
+import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot } from "@/lib/purchases/types";
 
-/**
- * Native (iOS/Android) RevenueCat implementation.
- *
- * - The entitlement `ENTITLEMENT_ID` ("Petwell Pro") is the single source of
- *   truth for Pro access — never the product/price.
- * - `addCustomerInfoUpdateListener` keeps the app reactive to renewals, refunds,
- *   restores, and purchases made elsewhere (Family Sharing, other devices).
- * - Every method tolerates an unconfigured SDK (missing key) by no-opping.
- */
-
-const EMPTY: SubscriptionSnapshot = { isPro: false, customerInfo: null };
-const UNAVAILABLE = "Subscriptions aren't set up on this build.";
-
-let configured = false;
+const EMPTY: SubscriptionSnapshot = { isPro:false, customerInfo:null };
+const NO_ACCOUNT = "Please confirm your Petwell account and try again.";
 const listeners = new Set<(snap: SubscriptionSnapshot) => void>();
+let configured = false;
+let identity: string | null = null;
+let revision = 0;
+let identityQueue = Promise.resolve();
+let buying = false;
 
-function hasEntitlement(info: CustomerInfo): boolean {
-  return info.entitlements.active[ENTITLEMENT_ID] !== undefined;
+function toSnapshot(info: CustomerInfo): SubscriptionSnapshot {
+  return {isPro: !!info.entitlements.active[ENTITLEMENT_ID]?.isActive, customerInfo:info};
 }
-
-function snapshotFrom(info: CustomerInfo): SubscriptionSnapshot {
-  return { isPro: hasEntitlement(info), customerInfo: info };
+function emit(snap: SubscriptionSnapshot) {
+  for(const cb of listeners) cb(snap);
 }
-
-function emit(snap: SubscriptionSnapshot): void {
-  for (const cb of listeners) cb(snap);
+async function matches(owner: string | null, version: number) {
+  if(!configured || !owner || owner!==identity || version!==revision) return false;
+  const actual = await Purchases.getAppUserID().catch(()=>null);
+  const auth = getAuthInfo();
+  return version===revision && actual===owner && auth.userId===owner && !auth.isAnonymous;
 }
-
-async function emitLatest(): Promise<void> {
+async function current(): Promise<SubscriptionSnapshot> {
+  const owner=identity, version=revision;
+  if (!owner) return EMPTY;
   try {
-    emit(snapshotFrom(await Purchases.getCustomerInfo()));
-  } catch {
-    // best-effort
-  }
+    const info = await Purchases.getCustomerInfo();
+    return await matches(owner,version) ? toSnapshot(info) : EMPTY;
+  } catch { return EMPTY; }
 }
 
-function mapPaywallResult(result: PAYWALL_RESULT): PaywallOutcome {
-  switch (result) {
-    case PAYWALL_RESULT.PURCHASED:
-      return "purchased";
-    case PAYWALL_RESULT.RESTORED:
-      return "restored";
-    case PAYWALL_RESULT.CANCELLED:
-      return "cancelled";
-    case PAYWALL_RESULT.NOT_PRESENTED:
-      return "not_presented";
-    default:
-      return "error";
-  }
+async function transaction(run:()=>Promise<CustomerInfo>):Promise<PurchaseOutcome>{
+  const owner=identity, version=revision;
+  if(buying) return {ok:false,isPro:false,error:"A store request is already in progress."};
+  buying=true;
+  try {
+    if(!await matches(owner,version)) return {ok:false,isPro:false,error:NO_ACCOUNT};
+    const info=await run();
+    if(!await matches(owner,version))return {ok:false,isPro:false,error:"Account changed. Check your Apple subscriptions before trying again."};
+    const snap=toSnapshot(info);
+    emit(snap);
+    return {ok:true,isPro:snap.isPro};
+  } catch(e) {
+    if((e as {userCancelled?:boolean})?.userCancelled) return {ok:false,isPro:false,cancelled:true};
+    return {ok:false,isPro:false,error:"Couldn’t confirm this request. Check your Apple subscriptions or use Restore purchases."};
+  } finally {buying=false;}
 }
 
-/** Narrow an unknown thrown value to RevenueCat's error shape. */
-function purchaseError(e: unknown): { userCancelled: boolean; message: string } {
-  const err = e as { userCancelled?: boolean; message?: string };
-  return { userCancelled: !!err.userCancelled, message: err.message ?? "Something went wrong." };
-}
-
-export const subscriptionService: SubscriptionService = {
-  isSupported: isPurchasesConfigured,
-  get canRedeemOffer() {
-    return configured && Platform.OS === 'ios' && PRO_SALES_ENABLED && process.env.EXPO_PUBLIC_IOS_PARTNER_OFFERS === '1';
+export const subscriptionService:SubscriptionService={
+  isSupported:isPurchasesConfigured,
+  get canRedeemOffer(){
+    return !!identity && PRO_SALES_ENABLED && process.env.EXPO_PUBLIC_IOS_PARTNER_OFFERS==="1";
   },
-  async redeemOffer() {
-    if (!this.canRedeemOffer) throw new Error(UNAVAILABLE);
+  async redeemOffer(){
+    if(!this.canRedeemOffer || !await matches(identity,revision)) throw Error(NO_ACCOUNT);
     await Purchases.presentCodeRedemptionSheet();
   },
-
   configure(appUserId) {
-    if (configured || !isPurchasesConfigured) return;
+    if(configured || !isPurchasesConfigured)return;
     try {
-      Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.ERROR);
-      Purchases.configure({ apiKey: REVENUECAT_API_KEY, appUserID: appUserId ?? undefined });
-      configured = true;
-      Purchases.addCustomerInfoUpdateListener((info) => emit(snapshotFrom(info)));
-    } catch (e) {
-      console.warn("[petwell] RevenueCat configure failed:", e);
-    }
-  },
-
-  async identify(userId, isAnonymous) {
-    if (!configured) return;
-    // Only tie purchases to a STABLE account id. Anonymous Supabase users keep
-    // RevenueCat's own anonymous id, which transfers automatically on log-in.
-    if (!userId || isAnonymous) return;
-    try {
-      const { customerInfo } = await Purchases.logIn(userId);
-      emit(snapshotFrom(customerInfo));
-    } catch (e) {
-      console.warn("[petwell] RevenueCat logIn failed:", e);
-    }
-  },
-
-  async signOut() {
-    if (!configured) return;
-    try {
-      emit(snapshotFrom(await Purchases.logOut()));
-    } catch {
-      // logOut throws if the current user is already anonymous — safe to ignore.
-    }
-  },
-
-  async getSnapshot() {
-    if (!configured) return EMPTY;
-    try {
-      return snapshotFrom(await Purchases.getCustomerInfo());
-    } catch {
-      return EMPTY;
-    }
-  },
-
-  async getOfferings() {
-    if (!configured) return null;
-    try {
-      return await Purchases.getOfferings();
-    } catch (e) {
-      console.warn("[petwell] getOfferings failed:", e);
-      return null;
-    }
-  },
-
-  async purchasePackage(pkg): Promise<PurchaseOutcome> {
-    if (!PRO_SALES_ENABLED) return { ok: false, isPro: false, error: "New Pro purchases are paused." };
-    if (!configured) return { ok: false, isPro: false, error: UNAVAILABLE };
-    try {
-      if (Platform.OS==="ios") {
-        const items=(await Purchases.getOfferings()).current?.availablePackages??[];
-        const verified=items.find(p=>p.identifier===pkg.identifier && p.product.identifier===pkg.product.identifier && p.product.priceString===pkg.product.priceString);
-        if(!verified||!householdOfferReady(items.map(p=>p.product))) return {ok:false,isPro:false,error:"Plans changed. Please refresh before purchasing."};
-        pkg=verified;
-      }
-      const { customerInfo } = await Purchases.purchasePackage(pkg);
-      emit(snapshotFrom(customerInfo));
-      return { ok: true, isPro: hasEntitlement(customerInfo) };
-    } catch (e) {
-      const { userCancelled, message } = purchaseError(e);
-      if (userCancelled) return { ok: false, isPro: false, cancelled: true };
-      return { ok: false, isPro: false, error: message };
-    }
-  },
-
-  async restore(): Promise<PurchaseOutcome> {
-    if (!configured) return { ok: false, isPro: false, error: UNAVAILABLE };
-    try {
-      const info = await Purchases.restorePurchases();
-      emit(snapshotFrom(info));
-      return { ok: true, isPro: hasEntitlement(info) };
-    } catch (e) {
-      return { ok: false, isPro: false, error: purchaseError(e).message };
-    }
-  },
-
-  async presentPaywall(offering?: PurchasesOffering | null): Promise<PaywallOutcome> {
-    if (!PRO_SALES_ENABLED) return "not_presented";
-    if (!configured) return "not_presented";
-    try {
-      if(Platform.OS==="ios"){
-        offering=offering??(await Purchases.getOfferings()).current;
-        if(!offering||!householdOfferReady(offering.availablePackages.map(p=>p.product)))return "not_presented";
-      }
-      const result = await RevenueCatUI.presentPaywall(
-        offering ? { offering, displayCloseButton: true } : { displayCloseButton: true },
-      );
-      const outcome = mapPaywallResult(result);
-      if (outcome === "purchased" || outcome === "restored") await emitLatest();
-      return outcome;
-    } catch (e) {
-      console.warn("[petwell] presentPaywall failed:", e);
-      return "error";
-    }
-  },
-
-  async presentPaywallIfNeeded(): Promise<PaywallOutcome> {
-    if (!PRO_SALES_ENABLED) return "not_presented";
-    if (!configured) return "not_presented";
-    try {
-      const offering=Platform.OS==="ios"?(await Purchases.getOfferings()).current:null;
-      if(Platform.OS==="ios"&&(!offering||!householdOfferReady(offering.availablePackages.map(p=>p.product))))return "not_presented";
-      const result = await RevenueCatUI.presentPaywallIfNeeded({
-        ...(offering?{offering}:{}),
-        requiredEntitlementIdentifier: ENTITLEMENT_ID,
+      Purchases.setLogLevel(__DEV__?LOG_LEVEL.DEBUG:LOG_LEVEL.ERROR);
+      Purchases.configure({apiKey:REVENUECAT_API_KEY,appUserID:appUserId??undefined});
+      configured=true;
+      // Read back from the current identity instead of trusting an event for a prior account.
+      Purchases.addCustomerInfoUpdateListener(()=>{
+        const seen=revision;
+        void current().then(s=>{if(seen===revision && s.customerInfo)emit(s);});
       });
-      const outcome = mapPaywallResult(result);
-      if (outcome === "purchased" || outcome === "restored") await emitLatest();
-      return outcome;
-    } catch (e) {
-      console.warn("[petwell] presentPaywallIfNeeded failed:", e);
-      return "error";
-    }
+    } catch { configured=false; }
   },
-
-  async presentCustomerCenter() {
-    if (!configured) return;
+  async identify(userId,isAnonymous) {
+    if(!configured)return;
+    const seen=++revision;
+    identity=null;
+    emit(EMPTY);
+    if(!userId || isAnonymous) return;
+    identityQueue=identityQueue.then(async()=>{
+      if(seen!==revision)return;
+      const {customerInfo}=await Purchases.logIn(userId);
+      if(seen!==revision)return;
+      identity=userId;
+      if(await matches(userId,seen))emit(toSnapshot(customerInfo));
+    }).catch(()=>{ if(seen===revision)identity=null; });
+    await identityQueue;
+  },
+  async signOut() {
+    ++revision;
+    identity=null;
+    emit(EMPTY);
+    if(!configured)return;
+    identityQueue=identityQueue.then(async()=>{await Purchases.logOut();}).catch(()=>{});
+    await identityQueue;
+  },
+  getSnapshot:current,
+  async getOfferings(){
+    if(!configured || !identity)return null;
+    try {return await Purchases.getOfferings();} catch {return null;}
+  },
+  async eligibleTrials(productIds){
+    if (!PRO_SALES_ENABLED || !await matches(identity,revision))return [];
     try {
-      await RevenueCatUI.presentCustomerCenter();
-      await emitLatest();
-    } catch (e) {
-      console.warn("[petwell] presentCustomerCenter failed:", e);
-    }
+      const results=await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
+      return productIds.filter(id=>results[id]?.status===Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE);
+    } catch {return [];}
   },
-
-  addListener(cb) {
-    listeners.add(cb);
-    return () => {
-      listeners.delete(cb);
-    };
+  async purchasePackage(pkg){
+    if(!PRO_SALES_ENABLED || Platform.OS!=="ios")return {ok:false,isPro:false,error:"Purchases are unavailable."};
+    const owner=identity, version=revision;
+    return transaction(async()=>{
+      const packages=(await Purchases.getOfferings()).current?.availablePackages??[];
+      const match=packages.find(p=>p.identifier===pkg.identifier && p.product.identifier===pkg.product.identifier
+        && p.product.currencyCode===pkg.product.currencyCode && p.product.price===pkg.product.price
+        && p.product.priceString===pkg.product.priceString);
+      if(!match || !householdOfferReady(packages.map(p=>p.product)) || !await matches(owner,version))throw Error("Offer changed");
+      return (await Purchases.purchasePackage(match)).customerInfo;
+    });
   },
-
-  async setCreatorCode(code) {
-    if (!configured) return;
-    // The payment webhook reads this attribute by this name (CREATOR_CODE_ATTRIBUTE in
-    // supabase/functions/_shared/creatorCode.ts). The SDK sends it with the next purchase
-    // or the next time the app comes to the front, and skips a value it has already sent.
+  restore(){return transaction(()=>Purchases.restorePurchases());},
+  // Only the household checkout can sell plans. Generic paywalls cannot check capacity.
+  async presentPaywall(){return "not_presented";},
+  async presentPaywallIfNeeded(){return "not_presented";},
+  async presentCustomerCenter(){
+    if(!await matches(identity,revision))throw Error(NO_ACCOUNT);
+    await RevenueCatUI.presentCustomerCenter();
+  },
+  addListener(cb){listeners.add(cb);return ()=>{listeners.delete(cb);};},
+  async setCreatorCode(code){
+    if(!configured)return;
+    if(!await matches(identity,revision))throw Error(NO_ACCOUNT);
     await Purchases.setAttributes({ creator_code: code });
   },
 };

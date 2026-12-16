@@ -50,6 +50,7 @@ export interface SubscriptionService {
   signOut(): Promise<void>;
   getSnapshot(): Promise<SubscriptionSnapshot>;
   getOfferings(): Promise<PurchasesOfferings | null>;
+  eligibleTrials(productIds: string[]): Promise<string[]>;
   purchasePackage(pkg: PurchasesPackage): Promise<PurchaseOutcome>;
   restore(): Promise<PurchaseOutcome>;
   /** Present the RevenueCat Paywall UI (optionally for a specific offering). */

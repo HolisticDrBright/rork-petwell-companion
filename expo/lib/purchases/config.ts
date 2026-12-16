@@ -38,4 +38,6 @@ if (!isPurchasesConfigured && Platform.OS !== "web") {
 }
 
 /** Enable only after paid benefits and their enforcement are verified. */
-export const PRO_SALES_ENABLED = false;
+export const PRO_SALES_ENABLED = Platform.OS === "ios"
+  && IOS_KEY.startsWith("appl_")
+  && process.env.EXPO_PUBLIC_PETWELL_IOS_CHECKOUT === "1";

@@ -24,7 +24,7 @@ export interface LegalDoc {
   footer: string;
 }
 
-export const COPYRIGHT_LINE = "© 2026 Petwell. All rights reserved.";
+export const COPYRIGHT_LINE = "© 2026 The Holistic Approach LLC. All rights reserved.";
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
@@ -126,7 +126,7 @@ export const PRIVACY_POLICY: LegalDoc = {
 
 export const TERMS_OF_USE: LegalDoc = {
   title: "Terms of Use",
-  lastUpdated: "December 15, 2026",
+  lastUpdated: "December 16, 2026",
   callout:
     "Petwell is not a veterinarian and does not diagnose, cure, or treat disease. Its guidance is informational and supportive only. For an emergency, or before changing diet, supplements, or medication, contact a licensed veterinarian.",
   intro: [],
@@ -169,8 +169,8 @@ export const TERMS_OF_USE: LegalDoc = {
     {
       title: "Purchases & subscriptions",
       paragraphs: [
-        "New purchases of Petwell Pro are currently paused. The current app features, including data export, do not require a subscription.",
-        "If you already hold a Petwell Pro purchase made through the App Store or Google Play, it keeps working. Payment and renewal are handled by your store account: a subscription renews automatically unless cancelled at least 24 hours before the end of the period, and you can manage or cancel it in your store account settings. You can restore a previous purchase from Settings in the app. If paid plans return, the price and terms will be shown in the app before you buy.",
+        "Where available, Petwell Pro is a monthly subscription for adding pets you own. Individual covers one pet, Family covers up to four and Unlimited has no pet limit. Pets shared with you do not count. A downgrade or expiry does not remove existing records, emergency guidance or data export.",
+        "Check the store confirmation for your local price, eligibility and any free trial. After an eligible trial the subscription renews at the monthly price unless cancelled. Your store account is charged for purchase and renewal. To avoid renewal, cancel in your store subscription settings at least 24 hours before the end of the current period or trial. You can restore previous purchases in Settings. Deleting your Petwell account does not cancel store billing.",
         "Creator codes: if you enter the code of a creator or a rescue, Petwell pays them a share of what it receives from your Petwell Pro payments. Petwell pays this from its own revenue. It does not change the price you pay, and it gives you no discount. A creator code cannot be changed once it has been entered.",
       ],
     },

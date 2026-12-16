@@ -13,6 +13,8 @@ import { usePets } from "@/providers/PetProvider";
 import { breedFitService } from "@/services/breedFitService";
 import { petsService } from "@/services/petsService";
 import { requireUserId } from "@/lib/backend";
+import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
+import { checkHousehold } from "@/services/householdAccess";
 
 function Field({
   label,
@@ -64,6 +66,7 @@ export default function AddPetScreen() {
   const [photo, setPhoto] = useState<string>("");
   const [touched, setTouched] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [needsPlan, setNeedsPlan] = useState(false);
   const [saving, setSaving] = useState<boolean>(false);
   const savingRef = useRef(false);
   const uploadedPhoto = useRef<{ uri: string; path: string; ownerId: string } | null>(null);
@@ -105,7 +108,17 @@ export default function AddPetScreen() {
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
+    setNeedsPlan(false);
     try {
+      const account = mode === "remote" ? requireUserId() : null;
+      if (account && PRO_SALES_ENABLED) {
+        const access = await checkHousehold().catch(() => null);
+        if (!access) {
+          setSaveError("Couldn’t verify your plan. Your pet details are still here. Please try again.");
+          return;
+        }
+        if (!access.canAdd) throw new Error("PETWELL_PLAN_REQUIRED");
+      }
       let savedPhoto = photo || undefined;
       if (mode === "remote" && photo) {
         const ownerId = requireUserId();
@@ -119,6 +132,7 @@ export default function AddPetScreen() {
         if (requireUserId() !== ownerId) throw new Error("The signed-in account changed.");
       }
 
+      if (account && account !== requireUserId()) throw new Error("Account changed");
       await addPet({
         name: name.trim(),
         species,
@@ -132,7 +146,12 @@ export default function AddPetScreen() {
         conditions: conditions.split(/[,\n]/).map((item) => item.trim()).filter(Boolean),
       });
       router.replace("/");
-    } catch {
+    } catch (error) {
+      if ((error as {message?:string})?.message === "PETWELL_PLAN_REQUIRED") {
+        setNeedsPlan(true);
+        setSaveError("Your plan doesn’t have an available pet slot. Your details are still here. Review your plan, then return and save again.");
+        return;
+      }
       setSaveError("Couldn’t save your pet. Your details are still here — please try again.");
     } finally {
       savingRef.current = false;
@@ -240,6 +259,7 @@ export default function AddPetScreen() {
       />
 
       {saveError ? <Text accessibilityRole="alert" style={styles.errorText}>{saveError}</Text> : null}
+      {needsPlan && <PrimaryButton label="Review my plan" variant="outline" onPress={() => router.push("/premium")} />}
       <PrimaryButton
         testID="add-pet-save"
         label={saving ? "Saving…" : "Save pet"}

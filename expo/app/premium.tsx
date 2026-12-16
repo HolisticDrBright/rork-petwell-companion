@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, Text } from "react-native";
+import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
+import { HouseholdCheckout } from "@/components/HouseholdCheckout";
 import { subscriptionService } from "@/services/subscriptionService";
 import { PlanPreview } from "@/components/PlanPreview";
 import { CreatorCodeCard } from "@/components/CreatorCode";
@@ -27,17 +29,17 @@ export default function PremiumScreen() {
   return <ScrollView style={{ backgroundColor: Colors.cream }} contentContainerStyle={{ padding: Space.md }}>
     <Stack.Screen options={{ title: "Petwell Pro", headerShown: true }} />
     <Card style={{ gap: 16 }}>
-      <Text style={Fonts.h3}>{isPro ? "Your Pro subscription" : "Pro plans are not available yet"}</Text>
-      <Text style={Fonts.bodySoft}>New Pro purchases are paused while we finalize the paid features. Current app features and data export do not require a new subscription.</Text>
-      <Text style={Fonts.bodySoft}>Existing customers can restore purchases or manage their subscription. Pausing new purchases does not cancel an existing subscription.</Text>
+      <Text style={Fonts.h3}>{isPro ? "Your Pro subscription" : PRO_SALES_ENABLED ? "Petwell Pro" : "Pro plans are not available yet"}</Text>
+      {!PRO_SALES_ENABLED && <Text style={Fonts.bodySoft}>New Pro purchases are paused. Current features and data export remain available.</Text>}
+      <Text style={Fonts.bodySoft}>Already subscribed? Restore your purchase or manage your plan through your store account.</Text>
       {isSupported ? <>
         <PrimaryButton label="Restore purchases" disabled={busy} variant="outline" onPress={() => run("restore")} />
         <PrimaryButton label="Manage subscription" disabled={busy} variant="outline" onPress={() => run("manage")} />
       </> : <Text style={Fonts.bodySoft}>To restore purchases or manage a subscription, use the app on the device where you subscribed, or your store account settings.</Text>}
       {status ? <Text accessibilityRole="alert" style={Fonts.small}>{status}</Text> : null}
     </Card>
-    <PlanPreview />
     <CreatorCodeCard />
+    {PRO_SALES_ENABLED ? <HouseholdCheckout /> : <PlanPreview />}
     {subscriptionService.canRedeemOffer ? <Card style={{marginTop:Space.md,gap:12}}>
       <Text style={Fonts.h3}>Private App Store offer</Text>
       <Text style={Fonts.bodySoft}>Only use an offer from your invitation here. Check the price, duration and renewal terms on Apple’s screen. Public creator codes go in the separate creator field.</Text>

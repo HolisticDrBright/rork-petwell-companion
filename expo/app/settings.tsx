@@ -36,6 +36,7 @@ import { PETWELL_WEBSITE } from "@/lib/publicContact";
 import { exportJson } from "@/lib/report/export";
 import { usePets } from "@/providers/PetProvider";
 import { useSubscription } from "@/providers/SubscriptionProvider";
+import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
 import { DEFAULT_PRIVACY, privacyService, type PrivacyKey, type PrivacyPrefs } from "@/services";
 import { aiService } from "@/services/aiService";
 
@@ -351,7 +352,7 @@ export default function SettingsScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.premiumTitle}>{isPro ? "Petwell Pro active" : "Petwell Pro"}</Text>
           <Text style={styles.premiumSub}>
-            {isPro ? "Thanks for supporting Petwell" : "New Pro subscriptions are paused"}
+            {isPro ? "Review your subscription" : PRO_SALES_ENABLED ? "View plans for your household" : "New Pro subscriptions are paused"}
           </Text>
         </View>
         <ChevronRight size={20} color="rgba(255,255,255,0.8)" />

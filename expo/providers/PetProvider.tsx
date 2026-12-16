@@ -31,7 +31,7 @@ import { trendsFromLogs } from "@/lib/health/trends";
 import { shouldShowDemoData } from "@/lib/dataMode";
 import { resolveSelectedPet } from "@/lib/pets/select";
 import { clampAge, clampWeight } from "@/lib/petValidation";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import {
   petsService,
   remindersService,
@@ -414,18 +414,9 @@ export const [PetProvider, usePets] = createContextHook(() => {
   const setPremium = useCallback(
     (value: boolean) => {
       void persist((prev) => ({ ...prev, premium: value })).catch(() => console.warn("[petwell] Could not cache subscription status"));
-      const uid = getUserId();
-      if (remoteMode && uid) {
-        supabase
-          .from("profiles")
-          .update({ premium: value })
-          .eq("id", uid)
-          .then(({ error }) => {
-            if (error) console.warn("[petwell] premium sync failed:", error.message);
-          });
-      }
+      // The local display cache never grants household capacity.
     },
-    [persist, remoteMode]
+    [persist]
   );
 
   const completeOnboarding = useCallback(async () => {
