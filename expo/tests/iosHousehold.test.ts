@@ -4,6 +4,17 @@ import { mock } from "bun:test";
 import type { PurchasesPackage } from "@/lib/purchases/types";
 import { HOUSEHOLD_PLANS, productFor } from "../lib/purchases/plans";
 
+import appConfig from "../app.json";
+
+// An optional creator code is linked to an account for commission accounting.
+const manifest=appConfig.expo.ios.privacyManifests;
+for (const type of ["PurchaseHistory","OtherDataTypes"]) {
+  const item=manifest.NSPrivacyCollectedDataTypes.find(row=>row.NSPrivacyCollectedDataType==="NSPrivacyCollectedDataType"+type);
+  assert.ok(item?.NSPrivacyCollectedDataTypeLinked);
+  assert.equal(item.NSPrivacyCollectedDataTypeTracking,false);
+  assert.ok(item.NSPrivacyCollectedDataTypePurposes.includes("NSPrivacyCollectedDataTypePurposeOther"));
+}
+
 // No store connection. Exercise the native service with a simulated account switch.
 const initial = "account-a";
 let auth=initial, sdk="", count=0, loginFails=false, duringPurchase=false;
@@ -14,12 +25,16 @@ const packages=HOUSEHOLD_PLANS.map(p=>({
     subscriptionPeriod:"P1M",currencyCode:"USD",introPrice:{price:0,period:"P2W",cycles:1}}
 }));
 let list=packages;
+let appleCatalog=false;
 const fake={
   configure(){}, setLogLevel(){}, addCustomerInfoUpdateListener(){},
   getAppUserID:async()=>sdk, getCustomerInfo:async()=>state,
   async logIn(id:string){if(loginFails)throw Error("offline");sdk=id;return {customerInfo:state};},
   async logOut(){sdk="";},
-  getOfferings:async()=>({current:{availablePackages:list}}),
+  getOfferings:async()=>({
+    current:{availablePackages:packages},
+    all:appleCatalog ? {petwell_ios_household:{availablePackages:list}} : {}
+  }),
   async purchasePackage(){count++; if(duringPurchase)auth="account-b";return {customerInfo:state};},
   restorePurchases:async()=>state,
   INTRO_ELIGIBILITY_STATUS:{INTRO_ELIGIBILITY_STATUS_ELIGIBLE:2},
@@ -36,6 +51,12 @@ const pkg=packages[0] as unknown as PurchasesPackage;
 s.configure(initial);
 assert.equal((await s.purchasePackage(pkg)).ok,false);
 await s.identify(initial,false);
+// Even a plausible default never substitutes for the configured iOS catalog.
+assert.equal((await s.getOfferings())?.current,null);
+assert.equal((await s.purchasePackage(pkg)).ok,false);
+assert.equal(count,0);
+appleCatalog=true;
+assert.equal((await s.getOfferings())?.current?.availablePackages.length,3);
 assert.deepEqual(await s.eligibleTrials(["one","unknown","absent"]),["one"]);
 list=packages.slice(0,2);
 assert.equal((await s.purchasePackage(pkg)).ok,false);

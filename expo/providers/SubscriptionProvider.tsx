@@ -66,7 +66,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const anon = user ? (user as { is_anonymous?: boolean }).is_anonymous ?? !user.email : true;
       if (!active) return;
       await subscriptionService.identify(user?.id ?? null, anon);
-      await creatorCodeService.sync();
+      await creatorCodeService.sync().catch(() => {});
       const [snap, offs] = await Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
       if (!active) return;
       if ((user?.id ?? null) !== getAuthInfo().userId) {
@@ -130,7 +130,13 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   }, [ready, isPro, premium, setPremium]);
 
   const refresh = useCallback(async () => {
-    const before = getAuthInfo().userId;
+    const {userId:before, isAnonymous} = getAuthInfo();
+    if (!before || isAnonymous) return;
+    if (!(await subscriptionService.getSnapshot()).customerInfo) {
+      // Retry a login that failed on cold start without requiring an app restart.
+      if (getAuthInfo().userId !== before) return;
+      await subscriptionService.identify(before, false);
+    }
     const [snap, offers] = await Promise.all([subscriptionService.getSnapshot(), subscriptionService.getOfferings()]);
     if (!before || before !== getAuthInfo().userId) return;
     setIsPro(snap.isPro);

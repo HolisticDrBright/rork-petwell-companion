@@ -1,5 +1,8 @@
-/** Research preview only. Store checkout must use the localized price and
- * eligibility returned by the store, never the research prices here. */
+/** The old default offering contains unrelated Test Store products. The iOS
+ * checkout and the final purchase check must select the same Apple catalog. */
+export const IOS_HOUSEHOLD_OFFERING = "petwell_ios_household";
+
+/** Policy guardrails. Always display the localized price and eligibility from the store. */
 export const TRIAL_DAYS = 14;
 export const HOUSEHOLD_PLANS = [
   { id:"individual", label:"Individual", pets:1, monthly:999 },

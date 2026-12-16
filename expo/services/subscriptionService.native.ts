@@ -3,8 +3,14 @@ import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { getAuthInfo } from "@/lib/backend";
 import { ENTITLEMENT_ID, PRO_SALES_ENABLED, REVENUECAT_API_KEY, isPurchasesConfigured } from "@/lib/purchases/config";
-import { householdOfferReady } from "@/lib/purchases/plans";
+import { householdOfferReady, IOS_HOUSEHOLD_OFFERING } from "@/lib/purchases/plans";
 import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot } from "@/lib/purchases/types";
+
+async function storeOffers() {
+  const offers = await Purchases.getOfferings();
+  if (Platform.OS !== "ios") return offers;
+  return { ...offers, current: offers.all[IOS_HOUSEHOLD_OFFERING] ?? null };
+}
 
 const EMPTY: SubscriptionSnapshot = { isPro:false, customerInfo:null };
 const NO_ACCOUNT = "Please confirm your Petwell account and try again.";
@@ -101,7 +107,11 @@ export const subscriptionService:SubscriptionService={
   getSnapshot:current,
   async getOfferings(){
     if(!configured || !identity)return null;
-    try {return await Purchases.getOfferings();} catch {return null;}
+    const owner=identity, version=revision;
+    try {
+      const offers=await storeOffers();
+      return await matches(owner,version) ? offers : null;
+    } catch {return null;}
   },
   async eligibleTrials(productIds){
     if (!PRO_SALES_ENABLED || !await matches(identity,revision))return [];
@@ -114,7 +124,7 @@ export const subscriptionService:SubscriptionService={
     if(!PRO_SALES_ENABLED || Platform.OS!=="ios")return {ok:false,isPro:false,error:"Purchases are unavailable."};
     const owner=identity, version=revision;
     return transaction(async()=>{
-      const packages=(await Purchases.getOfferings()).current?.availablePackages??[];
+      const packages=(await storeOffers()).current?.availablePackages??[];
       const match=packages.find(p=>p.identifier===pkg.identifier && p.product.identifier===pkg.product.identifier
         && p.product.currencyCode===pkg.product.currencyCode && p.product.price===pkg.product.price
         && p.product.priceString===pkg.product.priceString);
