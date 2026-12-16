@@ -40,7 +40,7 @@ export async function handleAi(
   if (!caller) return json({ ok: false, error: "Please sign in to use AI features." }, 401);
 
   const svc = serviceClient();
-  const budget = await checkBudget(svc, caller.userId);
+  const budget = await checkBudget(svc, caller.userId).catch(()=>({ok:false,reason:"AI is temporarily unavailable. Please try again later."}));
   if (!budget.ok) return json({ ok: false, disabled: true, disabledReason: budget.reason });
 
   let body: Record<string, unknown> = {};

@@ -23,3 +23,22 @@ export function capacityForProduct(activeProductId?:string) {
   const found = HOUSEHOLD_PLANS.find(p=>productFor(p.id,"annual")===activeProductId || productFor(p.id,"monthly")===activeProductId);
   return found?.pets ?? 0;
 }
+
+/** Verify store metadata on iOS. Trial eligibility remains the store's decision.
+ * No customer information or referral attribution enters this check. */
+interface StoreItem {
+  identifier:string;subscriptionPeriod:string|null;price:number;currencyCode:string;priceString:string;
+  introPrice:{price:number;period:string;cycles:number}|null;
+}
+export function householdOfferReady(products:readonly StoreItem[]){
+  if(products.length!==HOUSEHOLD_PLANS.length || new Set(products.map(p=>p.currencyCode)).size!==1)return false;
+  return HOUSEHOLD_PLANS.every(plan=>{
+    const p=products.find(row=>row.identifier===productFor(plan.id,"monthly"));
+    if(!p||p.subscriptionPeriod!=="P1M"||!p.priceString.trim()||!p.currencyCode||!Number.isFinite(p.price)||p.price<=0)return false;
+    if(p.currencyCode==="USD"&&Math.round(p.price*100)!==plan.monthly)return false;
+    const intro=p.introPrice;
+    if(!intro||intro.price!==0||!Number.isInteger(intro.cycles)||intro.cycles<1)return false;
+    const duration=/^P([1-9]\d*)([WD])$/.exec(intro.period);
+    return !!duration&&Number(duration[1])*(duration[2]==="W"?7:1)*intro.cycles===TRIAL_DAYS;
+  });
+}

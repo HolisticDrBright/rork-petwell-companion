@@ -47,6 +47,9 @@ function load(file) {
 const prices=load(path.join(base,"_shared/budget.ts"));
 assert.equal(prices.estimateCostCents(1e6,1e6,"gpt-4.1"),1000);
 assert.equal(prices.estimateCostCents(1e6,1e6,"gpt-4.1-mini"),200);
+const meter={from(){return this;},select(){return this;},gte(){return this;},order(){return this;},range(offset){return {data:[{estimated_cost_cents:offset===0?4999:1}],count:2};}};
+assert.equal((await prices.checkBudget(meter,"owner")).ok,false);
+await assert.rejects(prices.checkBudget({...meter,range:()=>({error:true})},"owner"));
 const post=async body=>(await handler(new Request("https://example.invalid",{method:"POST",body:JSON.stringify(body)}))).json();
 const image={petId:"pet",area:"ear",imagePath:"owner/ai-scan-123-xyz.jpg"};
 load(path.join(base,"ai-vision-symptom/index.ts"));

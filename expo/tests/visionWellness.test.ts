@@ -1,3 +1,5 @@
+import {HOUSEHOLD_PLANS, householdOfferReady, productFor} from "../lib/purchases/plans";
+import {fileURLToPath} from "node:url";
 import {guideReferences} from "../lib/integrative/guideReferences";
 import {GUIDES} from "../lib/integrative/pathways";
 import assert from "node:assert/strict";
@@ -8,7 +10,7 @@ import {draftRows} from "../lib/labDraft";
 import {nutritionLog,parseWearable,planSummary,planTitle,resultTitle,supplyDate} from "../lib/wellness";
 import type {TimelineEntry} from "../types/pet";
 for(const g of GUIDES) for(const s of ["cat","dog"]) if(g.species===s || g.species==="both") assert.ok(guideReferences(g.id,s)[0]?.url?.startsWith("https://"),g.id);
-const read=(p:string)=>readFileSync(new URL(p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
+const read=(p:string)=>readFileSync(fileURLToPath(new URL(p,import.meta.url).href),"utf8").replace(/\r\n/g,"\n");
 assert.equal(read("../lib/ai/photoReport.ts"),read("../../supabase/functions/_shared/photoReport.ts"));
 const symptom=read("../../supabase/functions/ai-vision-symptom/index.ts");
 assert.ok(symptom.indexOf("if (textAssess.routing)")<symptom.indexOf("createSignedUrl"));
@@ -51,3 +53,11 @@ assert.equal(planSummary(logs,"a",b.date)?.count,1);
 assert.equal(planSummary(logs,"a",b.date)?.todayLogged,false);
 assert.equal(planSummary(logs,"a","2026-12-31")?.day,31);
 console.log("Vision, comparison, lab drafts, interaction prompts, tracking, stock and wearable checks passed.");
+
+const offer=HOUSEHOLD_PLANS.map(p=>({identifier:productFor(p.id,"monthly"),price:p.monthly/100,priceString:"local",currencyCode:"USD",subscriptionPeriod:"P1M",introPrice:{price:0,cycles:1,period:"P2W"}}));
+assert.ok(householdOfferReady(offer));
+assert.ok(householdOfferReady(offer.map(p=>({...p,introPrice:{...p.introPrice,period:"P14D"}}))));
+assert.ok(!householdOfferReady(offer.slice(1)));
+for(const patch of [{price:12},{identifier:"legacy"},{subscriptionPeriod:"P1Y"},{introPrice:null},{introPrice:{price:0,cycles:1,period:"P7D"}},{introPrice:{price:1,cycles:1,period:"P2W"}}]){
+ assert.ok(!householdOfferReady([{...offer[0],...patch},...offer.slice(1)]));
+}

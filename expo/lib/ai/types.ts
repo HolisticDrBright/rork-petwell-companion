@@ -140,6 +140,7 @@ export type ObservedRedFlag =
  */
 export interface SymptomObservation {
   area: "poop" | "skin" | "ear" | "eye" | "teeth";
+  subject?: "single_match"|"wrong_area"|"uncertain";
   quality: "clear" | "unclear" | "not_applicable";
   summary: string;
   observations: { feature: string; value: string; confidence: "low" | "medium" | "high" }[];

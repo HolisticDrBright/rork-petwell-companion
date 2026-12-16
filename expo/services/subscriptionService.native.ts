@@ -1,3 +1,4 @@
+import {householdOfferReady} from "@/lib/purchases/plans";
 import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
@@ -136,6 +137,12 @@ export const subscriptionService: SubscriptionService = {
     if (!PRO_SALES_ENABLED) return { ok: false, isPro: false, error: "New Pro purchases are paused." };
     if (!configured) return { ok: false, isPro: false, error: UNAVAILABLE };
     try {
+      if (Platform.OS==="ios") {
+        const items=(await Purchases.getOfferings()).current?.availablePackages??[];
+        const verified=items.find(p=>p.identifier===pkg.identifier && p.product.identifier===pkg.product.identifier && p.product.priceString===pkg.product.priceString);
+        if(!verified||!householdOfferReady(items.map(p=>p.product))) return {ok:false,isPro:false,error:"Plans changed. Please refresh before purchasing."};
+        pkg=verified;
+      }
       const { customerInfo } = await Purchases.purchasePackage(pkg);
       emit(snapshotFrom(customerInfo));
       return { ok: true, isPro: hasEntitlement(customerInfo) };
@@ -161,6 +168,10 @@ export const subscriptionService: SubscriptionService = {
     if (!PRO_SALES_ENABLED) return "not_presented";
     if (!configured) return "not_presented";
     try {
+      if(Platform.OS==="ios"){
+        offering=offering??(await Purchases.getOfferings()).current;
+        if(!offering||!householdOfferReady(offering.availablePackages.map(p=>p.product)))return "not_presented";
+      }
       const result = await RevenueCatUI.presentPaywall(
         offering ? { offering, displayCloseButton: true } : { displayCloseButton: true },
       );
@@ -177,7 +188,10 @@ export const subscriptionService: SubscriptionService = {
     if (!PRO_SALES_ENABLED) return "not_presented";
     if (!configured) return "not_presented";
     try {
+      const offering=Platform.OS==="ios"?(await Purchases.getOfferings()).current:null;
+      if(Platform.OS==="ios"&&(!offering||!householdOfferReady(offering.availablePackages.map(p=>p.product))))return "not_presented";
       const result = await RevenueCatUI.presentPaywallIfNeeded({
+        ...(offering?{offering}:{}),
         requiredEntitlementIdentifier: ENTITLEMENT_ID,
       });
       const outcome = mapPaywallResult(result);

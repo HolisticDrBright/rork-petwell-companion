@@ -24,11 +24,17 @@ function startOfUtcMonthIso(): string {
 }
 
 async function spentCentsSince(svc: SupabaseClient, sinceIso: string): Promise<number> {
-  const { data } = await svc.from("ai_generations").select("estimated_cost_cents").gte("created_at", sinceIso);
-  return (data ?? []).reduce(
-    (s: number, r: { estimated_cost_cents: number | null }) => s + Number(r.estimated_cost_cents ?? 0),
-    0,
-  );
+  let total=0;
+  // Read beyond the REST row limit and stop on a missing page or failed read.
+  for(let offset=0;;){
+    const { data,error,count } = await svc.from("ai_generations").select("estimated_cost_cents",{count:"exact"})
+      .gte("created_at",sinceIso).order("created_at").order("id").range(offset,offset+999);
+    if(error||!data||count==null)throw Error("Usage unavailable");
+    for(const row of data)total+=Number(row.estimated_cost_cents??0);
+    offset+=data.length;
+    if(offset>=count)return total;
+    if(!data.length)throw Error("Usage unavailable");
+  }
 }
 
 /**
@@ -63,12 +69,13 @@ export async function checkBudget(
   }
 
   if (userCap > 0) {
-    const { count } = await svc
+    const { count,error } = await svc
       .from("ai_generations")
       .select("id", { count: "exact", head: true })
       .eq("owner_id", ownerId)
       .gte("created_at", since);
-    if ((count ?? 0) >= userCap) {
+    if(error||count===null)throw Error("Usage unavailable");
+    if (count >= userCap) {
       return { ok: false, reason: "You've reached today's AI usage limit. Please try again tomorrow." };
     }
   }
