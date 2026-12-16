@@ -261,6 +261,7 @@ export async function resendSignupConfirmation(email: string, emailRedirectTo: s
 export async function signOutToAnonymous(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
+  await import("../services/notificationsService").then(n=>n.clearRefillAlerts()).catch(()=>{});
   applyUser(null);
   if (!isSupabaseConfigured || config.isProduction) return;
   try {
@@ -278,5 +279,6 @@ export async function signOutToAnonymous(): Promise<void> {
 export async function clearDeletedSession(): Promise<void> {
   const { error } = await supabase.auth.signOut({ scope: "local" });
   if (error) throw error;
+  await import("../services/notificationsService").then(n=>n.clearRefillAlerts()).catch(()=>{});
   applyUser(null);
 }

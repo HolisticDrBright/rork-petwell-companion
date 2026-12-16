@@ -185,7 +185,7 @@ export default function FoodScanScreen() {
       }
       const path = await aiService.uploadScanImage(photoUri);
       if (!path) return setAiNote("Couldn't upload the photo. Please try again.");
-      const res = await aiService.visionLabel({ imagePath: path, productHint: nameHint.trim() || undefined });
+      const res = await aiService.visionLabel({ imagePath: path });
       if (res.disabled) return setAiNote(res.disabledReason ?? "AI features are off.");
       if (!res.ok || !res.data) return setAiNote(res.error ?? "Couldn't read the label. Type it in below instead.");
       const d = res.data;
@@ -200,7 +200,7 @@ export default function FoodScanScreen() {
     } finally {
       setAiBusy(false);
     }
-  }, [photoUri, nameHint]);
+  }, [photoUri]);
 
   /** Shared by Photo + Paste: normalize → parse → match against the catalog. */
   const onAnalyze = useCallback(async () => {

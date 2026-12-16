@@ -4,7 +4,7 @@
 
 export type ContentPart =
   | { type: "input_text"; text: string }
-  | { type: "input_image"; image_url: string }
+  | { type: "input_image"; image_url: string; detail?: "high" }
   | { type: "input_file"; file_url?: string; filename?: string; file_data?: string };
 
 export interface AiTurn {
@@ -67,10 +67,11 @@ function openAiProvider(apiKey: string): AiProvider {
     async generate(opts: GenerateOptions): Promise<GenerateResult> {
       const body: Record<string, unknown> = {
         model: opts.model,
+        store: false,
         input: opts.input,
         max_output_tokens: opts.maxOutputTokens ?? 1200,
       };
-      if (typeof opts.temperature === "number") body.temperature = opts.temperature;
+      if (typeof opts.temperature === "number" && !/^gpt-[56]/.test(opts.model)) body.temperature = opts.temperature;
       if (opts.jsonSchema) {
         body.text = {
           format: {
@@ -91,7 +92,7 @@ function openAiProvider(apiKey: string): AiProvider {
         throw new Error(`OpenAI ${res.status}: ${detail.slice(0, 300)}`);
       }
       const payload = (await res.json()) as Record<string, unknown>;
-      const text = extractText(payload);
+      const text = payload.status === "incomplete" ? "" : extractText(payload);
       const usage = (payload.usage ?? {}) as { input_tokens?: number; output_tokens?: number };
       let parsed: unknown;
       if (opts.jsonSchema && text) {

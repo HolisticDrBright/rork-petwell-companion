@@ -1,13 +1,14 @@
 // Cost estimation + daily budget guards. Keeps AI spend bounded and observable.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Rough rates in cents per 1M tokens (gpt-4.1-mini defaults). Estimation only —
-// the goal is a bound, not billing accuracy.
-const INPUT_CENTS_PER_M = Number(Deno.env.get("AI_INPUT_CENTS_PER_M") ?? "40");
-const OUTPUT_CENTS_PER_M = Number(Deno.env.get("AI_OUTPUT_CENTS_PER_M") ?? "160");
-
-export function estimateCostCents(tokensIn: number, tokensOut: number): number {
-  const c = (tokensIn / 1_000_000) * INPUT_CENTS_PER_M + (tokensOut / 1_000_000) * OUTPUT_CENTS_PER_M;
+// Standard uncached token estimates. Explicit rate overrides take precedence.
+export function estimateCostCents(tokensIn:number,tokensOut:number,model="") {
+  const rates=/^gpt-4\.1-mini(?:-|$)/.test(model)?[40,160]:/^gpt-5\.4-mini(?:-|$)/.test(model)?[75,450]:[200,800];
+  const rate=(name:string,fallback:number)=>{
+    const n=Number(Deno.env.get(name));
+    return Number.isFinite(n)&&n>0?n:fallback;
+  };
+  const c=(tokensIn*rate("AI_INPUT_CENTS_PER_M",rates[0])+tokensOut*rate("AI_OUTPUT_CENTS_PER_M",rates[1]))/1_000_000;
   return Math.round(c * 1000) / 1000; // keep 3 decimals
 }
 

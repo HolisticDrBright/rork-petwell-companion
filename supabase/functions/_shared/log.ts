@@ -39,7 +39,7 @@ export async function logGeneration(svc: SupabaseClient, input: LogInput): Promi
         review_status: input.reviewStatus ?? "generated",
         token_input: input.tokensIn,
         token_output: input.tokensOut,
-        estimated_cost_cents: estimateCostCents(input.tokensIn, input.tokensOut),
+        estimated_cost_cents: estimateCostCents(input.tokensIn, input.tokensOut,input.model),
       })
       .select("id")
       .maybeSingle();

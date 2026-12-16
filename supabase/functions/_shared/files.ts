@@ -27,7 +27,7 @@ export async function fetchAsDataUrl(url: string, mime: string, maxBytes = 12_00
 
 /** Build the model content part for a document, or null if it isn't supported. */
 export function docContentPart(dataUrl: string, kind: DocKind, filename: string): ContentPart | null {
-  if (kind === "image") return { type: "input_image", image_url: dataUrl };
+  if (kind === "image") return { type: "input_image", image_url: dataUrl, detail: "high" };
   if (kind === "pdf") return { type: "input_file", filename, file_data: dataUrl };
   return null;
 }

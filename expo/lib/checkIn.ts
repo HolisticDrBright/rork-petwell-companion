@@ -7,7 +7,7 @@ export function weeklyCounts(logs:TimelineEntry[],today:string) {
   for (const item of logs) {
     const day = (Date.parse(today)-Date.parse(item.date))/86400000;
     if (!Number.isFinite(day) || day<0 || day>=14 || item.title.startsWith("Follow-up ·")) continue;
-    const label=LABELS[item.category];
+    const label=item.title.startsWith("Wellness ·")?"Wellness":LABELS[item.category];
     if (!rows.has(label)) rows.set(label,[new Set(),new Set()]);
     rows.get(label)![day<7?0:1].add(item.date);
   }

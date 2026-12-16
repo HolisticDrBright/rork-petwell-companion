@@ -1,3 +1,5 @@
+import {guideReferences} from "@/lib/integrative/guideReferences";
+import {VetSources} from "@/components/VetSources";
 import { FormScrollView } from "@/components/FormScrollView";
 import { CareObservation } from "@/components/CareObservation";
 import { guideFor, concernForGuide } from "@/lib/integrative/pathways";
@@ -95,6 +97,7 @@ export default function ProtocolDetailScreen() {
       <Text style={Fonts.h3}>Ask your vet</Text><Text style={Fonts.body}>{guide.question}</Text></Card>
     {care.hold && <InfoNote>{holdCopy[care.hold]}</InfoNote>}
     <CareObservation key={selectedPet.id+guide.id} title={"Care note · "+guide.title} track={guide.track} allowReminder={!care.unavailable && !["cat_appetite","cat_urine","dog_urine","eyes","constipation"].includes(guide.id)}/>
+    <VetSources citations={guideReferences(guide.id,selectedPet.species)}/>
     <Text style={Fonts.small}>Educational observation guide · Veterinary review pending. Do not delay care to complete this form.</Text>
   </FormScrollView>;
   if (care.alert || care.unavailable) return <CarePause label={care.alert} />;
@@ -120,6 +123,8 @@ export default function ProtocolDetailScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenHeader title={template.title} subtitle={system.label} />
+      <VetSources citations={guideReferences(template.id,selectedPet.species)}/>
+      <Text style={Fonts.small}>Topic reading only. Individual steps and products still need veterinary review.</Text>
       <FormScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         {/* Evidence + pattern */}
         <Card style={{ gap: 10 }}>

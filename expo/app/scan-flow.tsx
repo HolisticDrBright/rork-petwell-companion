@@ -24,7 +24,9 @@ export default function ScanFlowScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const { selectedPet, mode } = usePets();
   const [photo, setPhoto] = useState<string | null>(null);
-  const [notes, setNotes] = useState<string>("");
+  const {priorNotes}=useLocalSearchParams<{priorNotes?:string}>();
+  const [notes, setNotes] = useState<string>(priorNotes??"");
+  const [scanPet,setScanPet]=useState(selectedPet?.id);
 
   const category = useMemo(
     () => SCAN_CATEGORIES.find((c) => c.id === type),
@@ -44,10 +46,12 @@ export default function ScanFlowScreen() {
   }, []);
 
   const analyze = useCallback(() => {
-    router.replace({ pathname: "/scan-result", params: { type: type ?? "poop", notes, photo: photo ?? "" } });
-  }, [router, type, notes, photo]);
+    router.replace({ pathname: "/scan-result", params: { scanPet, type: type ?? "poop", notes, photo: photo ?? "" } });
+  }, [router, scanPet, type, notes, photo]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if (!scanPet) {setScanPet(selectedPet.id);return null;}
+  if (scanPet!==selectedPet.id) return <PrimaryButton label="Pet changed · start a new scan" onPress={()=>router.replace("/scan")}/>;
 
   return (
     <FormScrollView

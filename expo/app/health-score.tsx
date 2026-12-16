@@ -1,3 +1,4 @@
+import { compareNotes } from "@/lib/ai/photoReport";
 import { photoTitle } from "@/lib/careJourney";
 import { FormScrollView } from "@/components/FormScrollView";
 import { pendingCheckIns } from "@/lib/careFollowUp";
@@ -94,7 +95,8 @@ export default function CheckIn() {
         <AttachedPhoto imagePath={item.imagePath!} size={118}/><Text style={Fonts.small}>{item.date} · {item.title}</Text>
       </View>)}</View>
       {pair.length===2 && <>
-        <Text style={Fonts.small}>Record the area and what you can see. Appearance alone cannot tell you whether a problem is improving.</Text>
+        {compareNotes(pair[0],pair[1]).map(row=><Text key={row} style={Fonts.body}>{row}</Text>)}
+        <Text style={Fonts.small}>Only matching details confirmed on different dates can be compared automatically. Record the area and what you can see. Appearance alone cannot tell you whether a problem is improving.</Text>
         <TextInput multiline style={{...Fonts.body,padding:12,backgroundColor:Colors.cream2,borderRadius:12}} maxLength={400} accessibilityLabel="Photo comparison note" placeholder="Same area, lighting and angle? What changed?" value={caption} onChangeText={setCaption}/>
         <UrgentNotice label={warningSigns(caption)[0]}/>
         <PrimaryButton label="Save comparison note" disabled={saving||!caption.trim()} onPress={()=>void runSave(async()=>{

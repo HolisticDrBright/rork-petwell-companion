@@ -28,7 +28,7 @@ export const COPYRIGHT_LINE = "© 2026 Petwell. All rights reserved.";
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
-  lastUpdated: "December 3, 2026",
+  lastUpdated: "December 15, 2026",
   intro: [
     "Petwell helps you track and understand your pet's health. This policy explains what we collect, how it is used, who helps us process it, and the control you have. It is written to be read by a person, not just a lawyer.",
   ],
@@ -86,6 +86,8 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       title: "AI features",
       paragraphs: [
+        "Optional wellness entries include goals, food totals, body condition, supply checks and activity or sleep totals you enter from a tracker. Device alerts for stock checks can be cancelled on the device where you set them.",
+        "If you select a lab PDF for AI review, the file goes through our service to OpenAI. Check for personal details before sending. Petwell records usage for this draft without keeping a copy of that PDF. Reviewed entries you save become part of the pet timeline. Photo checks can compare saved details across dates. A comparison does not determine whether your pet is getting better.",
         "AI features are OFF by default. If you turn them on in Settings → AI, the text or files you submit for a given feature (for example a chat message, a vet report, or an uploaded record or food-label photo) are sent to our AI provider (OpenAI) through Petwell's secure backend to generate a response. We never put a model API key in the app, and document processing is a separate opt-in you control.",
         "AI output can be wrong and is informational only — not veterinary advice — and should be reviewed before you rely on or share it. AI never diagnoses, prescribes, or overrides our emergency and safety guidance. We log AI requests to operate and protect the service; you can delete your AI conversations and history anytime in Settings → AI. We do not use your content to train AI models.",
       ],
@@ -124,7 +126,7 @@ export const PRIVACY_POLICY: LegalDoc = {
 
 export const TERMS_OF_USE: LegalDoc = {
   title: "Terms of Use",
-  lastUpdated: "December 3, 2026",
+  lastUpdated: "December 15, 2026",
   callout:
     "Petwell is not a veterinarian and does not diagnose, cure, or treat disease. Its guidance is informational and supportive only. For an emergency, or before changing diet, supplements, or medication, contact a licensed veterinarian.",
   intro: [],
@@ -175,7 +177,7 @@ export const TERMS_OF_USE: LegalDoc = {
     {
       title: "Affiliate links",
       paragraphs: [
-        "Some outbound product links are affiliate links: if you buy through one, Petwell may earn a commission at no extra cost to you. Rankings and recommendations are scored on evidence, known safety flags, and transparency alone and are never influenced by commissions, payment, or sponsorship.",
+        "Petwell may earn a commission only on purchases through links marked as affiliate links. Your price stays the same. Rankings and recommendations are scored on evidence, known safety flags, and transparency alone and are never influenced by commissions, payment, or sponsorship.",
       ],
     },
     {

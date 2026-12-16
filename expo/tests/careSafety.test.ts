@@ -1,3 +1,4 @@
+import "./visionWellness.test";
 import "./pathways.test";
 import "./careJourney.test";
 import assert from "node:assert/strict";

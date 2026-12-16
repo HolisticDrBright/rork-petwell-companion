@@ -39,6 +39,7 @@ const HUB: Entry[] = [
   { label: "Medical ID", sub: "Emergency card", route: "/medical-id", Icon: IdCard },
   { label: "Health history", sub: "Allergies & meds", route: "/health-history", Icon: FileText },
   { label: "Care plan", sub: "Weekly report, labs & interactions", route: "/care-plan", Icon: Leaf },
+  { label: "Daily wellness", sub: "Goals, activity & refills", route: "/wellness", Icon: CalendarCheck },
   { label: "Health check-in", sub: "Photos & follow-ups", route: "/health-score", Icon: HeartPulse },
   { label: "Patterns", sub: "Watch from logs", route: "/patterns", Icon: Eye },
   { label: "Support plans", sub: "Care guides & nutrition", route: "/protocols", Icon: Leaf },

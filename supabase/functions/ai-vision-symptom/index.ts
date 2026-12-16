@@ -4,6 +4,7 @@
 // + a fixed observed-red-flag map) decide routing. Output is always needs_review
 // and hands off to the rule-based guided triage. A photo reads surface appearance
 // only — it can't detect infection, parasites, or anything internal.
+import { ownScan, photoReport, visibleFeatures } from "../_shared/photoReport.ts";
 import { handleAi } from "../_shared/runtime.ts";
 import { MODELS } from "../_shared/provider.ts";
 import { SYMPTOM_VISION_PROMPT, PROMPT_VERSIONS } from "../_shared/prompts.ts";
@@ -32,15 +33,17 @@ Deno.serve((req) =>
   handleAi(req, async (ctx, body) => {
     const imagePath = typeof body.imagePath === "string" ? body.imagePath : "";
     const petId = typeof body.petId === "string" ? body.petId : null;
-    const notes = typeof body.notes === "string" ? body.notes.slice(0, 2000) : "";
+    const notes = typeof body.notes === "string" ? body.notes : "";
     const rawArea = typeof body.area === "string" ? body.area : "";
     const area = (AREAS as readonly string[]).includes(rawArea) ? rawArea : "";
     if (!imagePath) return { ok: false, error: "Missing image." };
     if (!area) return { ok: false, error: "Unsupported scan area." };
-    if (!imagePath.startsWith(`${ctx.caller.userId}/`)) {
+    if (!petId || !ownScan(imagePath,ctx.caller.userId) || !imagePath.startsWith(`${ctx.caller.userId}/`)) {
       return { ok: false, error: "You can only read your own photos." };
     }
 
+    const textAssess = assessInput(notes);
+    if (textAssess.routing) return {ok:true,data:photoReport(null,area),safety:textAssess};
     const { mime, kind } = guessMime(imagePath);
     if (kind !== "image") return { ok: false, error: "Please use a photo (JPG/PNG)." };
     const signed = await ctx.svc.storage.from("documents").createSignedUrl(imagePath, 120);
@@ -50,16 +53,8 @@ Deno.serve((req) =>
     const part = docContentPart(dataUrl, "image", "symptom");
     if (!part) return { ok: false, error: "Unsupported image." };
 
-    // Deterministic FIRST — the model can never lower this routing.
-    const textAssess = assessInput(notes);
-
     const userContent: ContentPart[] = [
-      {
-        type: "input_text",
-        text:
-          `This is a photo of the pet's ${AREA_LABEL[area]}. Describe only what is visible; do not diagnose, score, or judge urgency.` +
-          (notes ? ` Owner notes (context only, do not repeat as fact): ${notes}` : ""),
-      },
+      {type:"input_text",text:"Requested area (unconfirmed): "+AREA_LABEL[area]+". Allowed feature/value pairs: "+JSON.stringify(visibleFeatures[area])},
       part,
     ];
 
@@ -74,26 +69,12 @@ Deno.serve((req) =>
       temperature: 0,
     });
 
-    const parsed = (result.parsed ?? {}) as Record<string, unknown>;
-    parsed.area = area; // trust the caller's area, not the model
-    const observations = Array.isArray(parsed.observations) ? (parsed.observations as { feature?: string; value?: string }[]) : [];
-    const observed = (Array.isArray(parsed.observedRedFlags) ? (parsed.observedRedFlags as string[]) : []).filter(
-      (f) => f && f !== "none",
-    );
-
-    // Defensive: the schema forbids diagnosis/score fields, but the free-text
-    // summary could still slip a forbidden claim. Scan it and neutralize.
-    const obsText = observations.map((o) => `${o.feature ?? ""} ${o.value ?? ""}`).join(" ");
-    const review = reviewOutput(`${parsed.summary ?? ""} ${obsText}`);
+    const review = reviewOutput(JSON.stringify(result.parsed ?? {}));
+    const parsed = photoReport(result.parsed,area,review.ok);
     const flags = [...textAssess.flags];
-    if (!review.ok) {
-      parsed.summary =
-        "Photo observations recorded for review. Continue the guided check and share the photo with your vet.";
-      flags.push(...review.flags, "output_neutralized");
-    }
-
-    // Observed red flags → deterministic emergency routing (server rule, not model).
-    const hasVisualRedFlag = observed.length > 0;
+    if (!review.ok) flags.push(...review.flags,"output_neutralized");
+    if (parsed.quality!=="clear") flags.push("photo_withheld");
+    const hasVisualRedFlag = parsed.observedRedFlags.some(f=>f!=="none");
     if (hasVisualRedFlag) flags.push("observed_red_flag");
     const routing = textAssess.routing ?? (hasVisualRedFlag ? "emergency_vet" : null);
     const banner = textAssess.banner ?? (hasVisualRedFlag ? VISUAL_EMERGENCY_BANNER : null);
@@ -105,7 +86,7 @@ Deno.serve((req) =>
       model: result.model,
       provider: ctx.provider.name,
       promptVersion: PROMPT_VERSIONS.symptomVision,
-      inputRefs: { imagePath, area, notes },
+      inputRefs: { area },
       output: parsed,
       userVisibleText: String(parsed.summary ?? ""),
       safetyFlags: ["symptom_photo_unverified", ...flags],

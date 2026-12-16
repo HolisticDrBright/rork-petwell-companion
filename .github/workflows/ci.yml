@@ -39,6 +39,9 @@ jobs:
       - name: Warning signs, check-ins, reports and household pricing preview
         run: bun tests/careSafety.test.ts
 
+      - name: Simulate photo, food label and lab PDF requests offline
+        run: node ../supabase/tests/vision-runtime.mjs
+
       - name: Data-integrity tests
         run: bun tests/data.test.ts
 

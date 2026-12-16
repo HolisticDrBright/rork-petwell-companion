@@ -1,3 +1,6 @@
+import {aiService} from "@/services/aiService";
+import {pickPanel} from "@/services/pickPanel";
+import {draftRows} from "@/lib/labDraft";
 import { useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, Text, TextInput, View, Pressable } from "react-native";
@@ -35,6 +38,10 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
   const [date,setDate]=useState(today);
   const [lab,setLab]=useState("");
   const [values,setValues]=useState("");
+  const [reading,setReading]=useState(false);
+  const [labNotice,setLabNotice]=useState("");
+  const [imported,setImported]=useState(false);
+  const [reviewed,setReviewed]=useState(false);
   const [product,setProduct]=useState("");
   const [extra,setExtra]=useState("");
   const [reply,setReply]=useState("");
@@ -53,7 +60,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
   const saveRecord=(title:string,body:string,day:string)=>void runSave(async()=>{
     await addLog(pet.id,{id:"record-"+Date.now(),petId:pet.id,date:day,time:new Date().toLocaleTimeString(),category:"vet",title,detail:body,urgency:flag?"red":undefined});
     setFeedback("Added to "+pet.name+"’s timeline.");
-    if(title===labTitle) setValues(""); else setReply("");
+    if(title===labTitle) {setValues("");setImported(false);setLabNotice("");setReviewed(false);} else setReply("");
   });
   return <FormScrollView keyboardShouldPersistTaps="handled" style={{backgroundColor:Colors.cream}} contentContainerStyle={{padding:Space.md,gap:14,paddingBottom:72}}>
     <Stack.Screen options={{headerShown:true,title:"Care plan"}}/>
@@ -75,6 +82,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
         <Text style={Fonts.body}>{summary.days} of 7 days logged · {summary.open.length} open notes</Text>
         <Text style={Fonts.small}>Questions to review with your veterinarian</Text>
         {summary.questions.map(q=><Text key={q} style={Fonts.body}>{q}</Text>)}
+        <PrimaryButton label="30-day plan, nutrition and refills" onPress={()=>router.push("/wellness")}/>
         <PrimaryButton label="Log weight" variant="outline" onPress={()=>router.push("/log?type=weight")}/>
         <PrimaryButton label="Record a vet visit" variant="outline" onPress={()=>router.push("/log?type=vet")}/>
       </Card>
@@ -109,7 +117,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
       <Text style={Fonts.body}>{care.unavailable?"History incomplete. Verify every medicine with the clinic.":"Medicines on file · "+(meds.join(", ")||"None recorded")}</Text>
       <Text style={Fonts.body}>Allergies · {pet.allergies.join(", ")||"Unconfirmed"}</Text>
       <Text style={Fonts.body}>Conditions · {pet.conditions.join(", ")||"Unconfirmed"}</Text>
-      <Text style={Fonts.small}>Limited name check for fish oil, glucosamine with chondroitin and calcium. Brand names, combinations, allergies and other risks can be missed. Entries here are temporary.</Text>
+      <Text style={Fonts.small}>Checks selected combinations involving fish oil, glucosamine with chondroitin, calcium, probiotics, milk thistle, melatonin, lysine and St. John’s wort. Brand names, combinations, allergies and other risks can be missed. Entries here are temporary.</Text>
       <TextInput style={field} accessibilityLabel="Other medicines" autoCorrect={false} placeholder="Other medicines or ingredients" value={extra} onChangeText={setExtra} maxLength={300}/>
       <TextInput style={field} accessibilityLabel="Proposed supplement" autoCorrect={false} placeholder="Supplement and ingredients" value={product} onChangeText={setProduct} maxLength={300}/>
       {matches.map(m=><View key={m.name} style={{gap:6}}>
@@ -125,25 +133,42 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
       <Card style={{gap:10}}>
         <Text style={Fonts.h3}>Read a lab report</Text>
         <Text style={Fonts.body}>Use the date, lab, units and reference limits on {pet.name}’s report. Double-check every value. Contact the clinic immediately about any critical result.</Text>
+        <Text style={Fonts.small}>Optional PDF import · one pet and date, up to 3 MB. Review the entire file first. Choosing a PDF sends it through Petwell to OpenAI to draft rows. Remove owner identifiers first. Petwell saves results to the timeline only after review.</Text>
+        <PrimaryButton variant="outline" label={reading?"Reading report…":"Choose PDF and send for AI review"} disabled={reading||saving||!!values.trim()} onPress={async()=>{
+          setReading(true);setLabNotice("");
+          try {
+            const pdf=await pickPanel();
+            if(!pdf)return;
+            if(!pdf.startsWith("JVBERi0")||pdf.length>4194304)throw Error("pdf");
+            const res=await aiService.labDraft(pet.id,pdf);
+            const rows=res.ok && draftRows(res.data?.rows);
+            if(!rows){setLabNotice(res.disabledReason||res.error||"Check the original report. No complete numeric panel available. Enter it manually.");return;}
+            setLab("");setDate("");setValues(rows);setReviewed(false);setImported(true);
+            setLabNotice("Unverified draft. Verify the pet, lab, sample date and every row, including missing or critical results. Correct any errors before saving.");
+          } catch { setLabNotice("No report imported. Pick a PDF up to 3 MB or enter results below."); }
+          finally {setReading(false);}
+        }}/>
+        {!!labNotice && <Text accessibilityRole="alert" style={Fonts.body}>{labNotice}</Text>}
         <Text style={Fonts.small}>Sample date · YYYY-MM-DD</Text>
-        <TextInput editable={!saving} style={field} accessibilityLabel="Sample date" value={date} onChangeText={setDate} maxLength={10}/>
+        <TextInput editable={!saving&&!reading} style={field} accessibilityLabel="Sample date" value={date} onChangeText={v=>{setDate(v);setReviewed(false);}} maxLength={10}/>
         {!realDate(date,today) && <Text>Use a valid date through today.</Text>}
-        <TextInput editable={!saving} style={field} accessibilityLabel="Laboratory" placeholder="Lab or analyzer name" value={lab} onChangeText={setLab} maxLength={60}/>
+        <TextInput editable={!saving&&!reading} style={field} accessibilityLabel="Laboratory" placeholder="Lab or analyzer name" value={lab} onChangeText={v=>{setLab(v);setReviewed(false);}} maxLength={60}/>
         <Text style={Fonts.body}>One test per line, with tabs or vertical bars. Enter numeric results only, up to 20 tests. Leave off the header.</Text>
         <Text style={Fonts.small}>Test | Value | Unit | Low | High</Text>
-        <TextInput autoCorrect={false} editable={!saving} style={{...field,minHeight:100}} multiline placeholder="Example | 7 | U/L | 3 | 6" accessibilityLabel="Lab values" value={values} onChangeText={setValues}/>
+        <TextInput autoCorrect={false} editable={!saving&&!reading} style={{...field,minHeight:100}} multiline placeholder="Example | 7 | U/L | 3 | 6" accessibilityLabel="Lab values" value={values} onChangeText={v=>{setValues(v);setReviewed(false);}}/>
         {values.trim() && !panel ? <Text accessibilityRole="alert">Check every row. Use five columns with unique tests, decimal points and a lower limit less than the upper limit. No entries saved.</Text> : null}
         {panel?.map(r=>{
           const previous=previousLab(logs,date,lab,r);
           return <View key={r.test}>
             <Text style={Fonts.h3}>{r.test} · {r.value} {r.unit}</Text>
             <Text style={Fonts.body}>{r.flag} · {r.low} to {r.high} {r.unit}</Text>
-            {previous && <Text style={Fonts.small}>Previous · {previous.value} {r.unit} on {previous.date}</Text>}
+            {previous && <Text style={Fonts.small}>Previous · {previous.value} {r.unit} on {previous.date} · {previous.value===r.value?"unchanged":r.value>previous.value?"higher":"lower"} by {Math.abs(Number((r.value-previous.value).toFixed(6)))} {r.unit}</Text>}
           </View>;
         })}
         <Text style={Fonts.small}>A range flag alone cannot establish disease or rule it out. Compare only like reports. Ask which changes matter for this pet and when to recheck.</Text>
         {samePanel && <Text style={Fonts.body}>{duplicate?"Already saved.":"A report from this lab and date is on file. Check for overlap before adding."}</Text>}
-        <PrimaryButton label="Save reviewed lab report" disabled={saving||!panel||!realDate(date,today)||!lab.trim()||duplicate} onPress={()=>saveRecord(labTitle,detail,date)}/>
+        {imported && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:reviewed}} style={{paddingVertical:12}} onPress={()=>setReviewed(v=>!v)}><Text style={Fonts.body}>{reviewed?"☑":"☐"} I checked {pet.name}’s original report and every entry.</Text></Pressable>}
+        <PrimaryButton label="Save reviewed lab report" disabled={saving||reading||(imported&&!reviewed)||!panel||!realDate(date,today)||!lab.trim()||duplicate} onPress={()=>saveRecord(labTitle,detail,date)}/>
       </Card>
       {logs.filter(e=>e.title===labTitle).slice(0,6).map(e=><Card key={e.id} style={{gap:6}}><Text style={Fonts.h3}>{e.date} · Owner entry</Text><Text style={Fonts.small}>Test | Result | Unit | Low | High | Flag</Text><Text selectable style={Fonts.body}>{e.detail}</Text></Card>)}
     </>}
@@ -151,7 +176,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
       <Text style={Fonts.h3}>Review a clinic reply</Text>
       <Text style={Fonts.body}>Your vet can return this template privately after reviewing the visit summary. Confirm the clinic, pet, visit and instructions directly before saving. This records an unverified note. It never changes medicines or treatment.</Text>
       <Text selectable style={Fonts.small}>{feedbackTemplate(pet)}</Text>
-      <TextInput editable={!saving} style={{...field,minHeight:140}} accessibilityLabel="Clinic reply" multiline value={reply} onChangeText={setReply} placeholder="Paste the completed response including its first line"/>
+      <TextInput editable={!saving&&!reading} style={{...field,minHeight:140}} accessibilityLabel="Clinic reply" multiline value={reply} onChangeText={setReply} placeholder="Paste the completed response including its first line"/>
       {!!reply && !!replyError && <Text accessibilityRole="alert">{replyError}</Text>}
       {replyDuplicate && <Text>Reply already saved.</Text>}
       <PrimaryButton label={"Confirm and save for "+pet.name} disabled={!!replyError||replyDuplicate||saving} onPress={()=>saveRecord(replyTitle,reply.trim(),today)}/>

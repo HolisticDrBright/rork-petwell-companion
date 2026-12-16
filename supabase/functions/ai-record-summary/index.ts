@@ -1,6 +1,7 @@
 // ai-record-summary — summarize an uploaded vet record/PDF/image into structured
 // fields + owner/vet summaries. Never invents values; urgent findings route to a
 // vet; result is stored as ai_extracted_records (needs_review).
+import { labDraft } from "../_shared/labDraft.ts";
 import { handleAi } from "../_shared/runtime.ts";
 import { MODELS } from "../_shared/provider.ts";
 import { PROMPT_VERSIONS, RECORD_SUMMARY_PROMPT } from "../_shared/prompts.ts";
@@ -14,6 +15,7 @@ const VALID_TYPES = ["vet_record", "lab_result", "coa", "invoice", "discharge", 
 
 Deno.serve((req) =>
   handleAi(req, async (ctx, body) => {
+    if (body.task==="lab_draft") return labDraft(ctx,body);
     const documentPath = typeof body.documentPath === "string" ? body.documentPath : "";
     const petId = typeof body.petId === "string" ? body.petId : null;
     const recordType = VALID_TYPES.includes(String(body.recordType)) ? String(body.recordType) : "vet_record";
@@ -21,7 +23,7 @@ Deno.serve((req) =>
 
     // Defense in depth: a user can only summarize their own files. Storage paths
     // are "<owner_id>/...". (RLS + signed URL via service role also apply.)
-    if (!documentPath.startsWith(`${ctx.caller.userId}/`)) {
+    if (documentPath.split("/").some(seg=>!seg || seg==="." || seg===".." || /[%?#\\]/.test(seg)) || !documentPath.startsWith(`${ctx.caller.userId}/`)) {
       return { ok: false, error: "You can only summarize your own documents." };
     }
 

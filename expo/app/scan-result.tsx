@@ -1,3 +1,4 @@
+import { photoNote, photoReport, retakeTips } from "@/lib/ai/photoReport";
 import { CarePause } from "@/components/CarePause";
 import { warningSigns } from "@/lib/safetySignals";
 import { useSaveAction } from "@/hooks/useSaveAction";
@@ -67,7 +68,7 @@ export default function ScanResultScreen() {
   const { saving, saveError, runSave } = useSaveAction();
   const correction = useSaveAction();
   const router = useRouter();
-  const { type, notes, photo } = useLocalSearchParams<{ type: string; notes: string; photo?: string }>();
+  const { type, notes, photo, scanPet } = useLocalSearchParams<{ scanPet?:string; type: string; notes: string; photo?: string }>();
   const { selectedPet, addLog, todayIso, mode } = usePets();
   const result = useMemo(() => getScanResult(type ?? "poop"), [type]);
   const isLabel = type === "food" || type === "treat";
@@ -83,6 +84,7 @@ export default function ScanResultScreen() {
   const [corrected, setCorrected] = useState<boolean>(false);
 
   // AI photo observations (opt-in; observations only, never a diagnosis/score).
+  const [confirmed,setConfirmed]=useState(false);
   const [urgentRouting,setUrgentRouting] = useState(false);
   const [aiBusy, setAiBusy] = useState<boolean>(false);
   const [aiObs, setAiObs] = useState<SymptomObservation | null>(null);
@@ -126,16 +128,19 @@ export default function ScanResultScreen() {
         setAiNote(res.error ?? "Couldn't read this photo — you can still use the guided check.");
         return;
       }
-      setAiObs(res.data);
+      const checked=photoReport(res.data,aiArea);
+      if (checked.observedRedFlags.some(f=>f!=="none")) {setUrgentRouting(true);return;}
+      setAiObs(checked as SymptomObservation);
+      if(checked.quality!=="clear") return;
       setAiBanner(res.safety?.banner ?? null);
       // Match observed features to the source-backed knowledge base (context only).
       const kb = await symptomKbService.match({
         area: aiArea,
         species: selectedPet.species === "cat" ? "cat" : "dog",
-        observations: res.data.observations,
-        summary: res.data.summary,
+        observations: checked.observations,
+        summary: checked.summary,
       });
-      setKbMatches(kb);
+      setKbMatches(kb.filter(k=>k.reviewStatus==="vet_reviewed"));
     } catch {
       setAiNote("Couldn’t process this photo. You can still use the guided check.");
     } finally {
@@ -185,16 +190,17 @@ export default function ScanResultScreen() {
       title: mockScan ? `${result.title} saved` : imagePath ? "Photo saved to timeline" : "Scan notes saved",
       detail: mockScan && result.score
         ? `${result.scoreLabel}: ${result.score}`
-        : [notes?.trim(), aiObs?.summary && "Photo observation · "+aiObs.summary.slice(0, 300)].filter(Boolean).join("\n") || undefined,
+        : [notes?.trim(), confirmed && aiObs && aiArea && photoNote(aiArea,aiObs.observations)].filter(Boolean).join("\n") || undefined,
       value: undefined,
       urgency: mockScan ? result.urgency : aiBanner ? "red" : undefined,
     });
     // The confirmed timeline entry is the saved observation. Do not write the
     // preview's illustrative scores into a real user's scan records.
     router.replace("/(tabs)/timeline");
-  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, aiObs, aiBanner, uploadedPath, photo, notes]);
+  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, confirmed, aiArea, aiObs, aiBanner, uploadedPath, photo, notes]);
 
   if (!selectedPet) return <NoPetSelected />;
+  if(scanPet && scanPet!==selectedPet.id) return <PrimaryButton label="Pet changed · start a new scan" onPress={()=>router.replace("/scan")}/>;
   const flag = warningSigns([notes, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];
   if (urgentRouting || flag || kbMatches.some(k => k.urgency === "emergency")) return <CarePause label={flag || "Possible emergency sign in this check"} />;
 
@@ -280,6 +286,7 @@ export default function ScanResultScreen() {
                   <Text style={styles.aiTitle}>AI photo observations</Text>
                 </View>
                 <Text style={styles.aiSummary}>{aiObs.summary}</Text>
+                {aiObs.quality!=="clear" && <Text style={Fonts.body}>{retakeTips[aiArea]}</Text>}
                 {aiObs.observations.length > 0 ? (
                   <View style={{ gap: 8 }}>
                     {aiObs.observations.map((o, i) => (
@@ -290,6 +297,8 @@ export default function ScanResultScreen() {
                     ))}
                   </View>
                 ) : null}
+                {aiObs.quality==="clear" && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={{paddingVertical:12}} onPress={()=>setConfirmed(c=>!c)}><Text style={Fonts.body}>{confirmed?"☑":"☐"} These details match my photo. Include them if I save.</Text></Pressable>}
+                <PrimaryButton label="Retake photo" variant="outline" onPress={()=>router.replace({pathname:"/scan-flow",params:{type:aiArea,priorNotes:notes}})}/>
                 <Text style={styles.aiFootnote}>
                   Observations only — not a diagnosis or score.
                   {aiObs.quality === "unclear" ? " The photo was hard to read." : ""} Confirm with the guided
@@ -313,7 +322,7 @@ export default function ScanResultScreen() {
                         </View>
                       </View>
                       <Text style={styles.kbBody}>{e.mayIndicate}</Text>
-                      <Text style={styles.kbSource}>Source: {e.source.name} · general reference, pending vet review</Text>
+                      <Text style={styles.kbSource}>Source: {e.source.name} · background reading</Text>
                     </View>
                   ))}
                   <Text style={styles.aiFootnote}>
@@ -429,6 +438,7 @@ export default function ScanResultScreen() {
           label="Save to timeline"
           icon={<Save size={18} color="#fff" />}
           variant="primary"
+          disabled={aiBusy||saving}
           onPress={saveToTimeline}
           style={{ flex: 1 }}
         />

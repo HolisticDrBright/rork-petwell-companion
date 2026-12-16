@@ -1,3 +1,5 @@
+import {useCareWarning} from "@/hooks/useCareWarning";
+import {CarePause} from "@/components/CarePause";
 import { Stack } from "expo-router";
 import { AlertTriangle, CalendarPlus, ExternalLink, Video, XCircle } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -24,6 +26,7 @@ import { usePets } from "@/providers/PetProvider";
 import { telehealthService } from "@/services/telehealthService";
 
 export default function TelehealthScreen() {
+  const care=useCareWarning();
   const { selectedPet } = usePets();
   const remote = isSupabaseConfigured && getMode() === "remote";
 
@@ -115,11 +118,16 @@ export default function TelehealthScreen() {
     }
   }, []);
 
+  if(care.alert)return <CarePause label={care.alert}/>;
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenHeader title="Vet telehealth" subtitle="Video visits with a licensed veterinarian" />
       <FormScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        {!live && <Card style={{gap:12}}>
+          <Text style={styles.body}>For non-urgent questions, call your clinic first. If you need an online visit, Vetster is an independent option. Fees and availability vary. Petwell sends no pet record with this link.</Text>
+          <Pressable accessibilityRole="link" style={{paddingVertical:12}} onPress={()=>void Linking.openURL("https://vetster.com/en-us/").catch(()=>setError("Couldn’t open Vetster."))}><Text style={Fonts.h3}>Explore Vetster ↗</Text></Pressable>
+        </Card>}
         {!remote ? (
           <Card>
             <Text style={styles.body}>

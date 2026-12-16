@@ -196,11 +196,11 @@ export const symptomObservationSchema = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["area", "quality", "summary", "observations", "observedRedFlags"],
+    required: ["area", "subject", "quality", "observations", "observedRedFlags"],
     properties: {
       area: { type: "string", enum: ["poop", "skin", "ear", "eye", "teeth"] },
       quality: { type: "string", enum: ["clear", "unclear", "not_applicable"] },
-      summary: { type: "string" },
+      subject: { type:"string",enum:["single_match","wrong_area","multiple","other","uncertain"] },
       observations: {
         type: "array",
         items: {

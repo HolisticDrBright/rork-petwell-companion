@@ -206,3 +206,17 @@ export async function scheduleCheckIn(petId:string,followUp:string,due:string):P
 export async function cancelCheckIn(petId:string,followUp:string){
   if(!isWeb) await Notifications.cancelScheduledNotificationAsync(followUpKey(petId,followUp));
 }
+
+export async function refillAlert(id:string,due:Date,enable:boolean){
+  if (isWeb) return false;
+  const identifier="petwell-stock-"+id;
+  if(!enable){await Notifications.cancelScheduledNotificationAsync(identifier);return true;}
+  if (!Number.isFinite(due.getTime()) || due.getTime()<=Date.now() || !(await ensureReady()))return false;
+  await Notifications.scheduleNotificationAsync({identifier,content:{title:"Petwell",body:"Time to review a supply check."},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:due,channelId:"reminders"}});
+  return true;
+}
+export async function clearRefillAlerts(){
+  if(isWeb)return;
+  const scheduled=await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(scheduled.filter(s=>s.identifier.startsWith("petwell-stock-")).map(s=>Notifications.cancelScheduledNotificationAsync(s.identifier)));
+}

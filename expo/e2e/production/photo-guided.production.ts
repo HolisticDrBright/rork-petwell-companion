@@ -48,8 +48,8 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     } else if (path === "/functions/v1/ai-vision-symptom") {
       photoReads++;
       body = { ok: true, data: {
-        area: "ear", quality: "clear", summary: "The visible ear looks red.",
-        observations: [], observedRedFlags: [],
+        area: "ear", quality: "clear", subject:"single_match",
+        observations: [{feature:"surface",value:"red",confidence:"high"}], observedRedFlags: ["none"],
       } };
     } else if (path === "/rest/v1/symptom_answers") {
       savedAnswers = request.postDataJSON();
@@ -94,7 +94,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   expect(uploads).toBe(0);
   expect(photoReads).toBe(0);
   await read.click();
-  await expect(page.getByText("The visible ear looks red.")).toBeVisible();
+  await expect(page.getByText("red",{exact:true})).toBeVisible();
   expect(uploads).toBe(1);
   expect(photoReads).toBe(1);
 

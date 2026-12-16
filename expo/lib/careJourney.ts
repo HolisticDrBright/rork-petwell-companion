@@ -2,7 +2,7 @@ import type { Pet, TimelineEntry } from "../types/pet";
 import { openConcerns, weeklyCounts } from "./checkIn";
 import { currentWarnings } from "./safetySignals";
 
-const interactions = [
+const interactions /* limited screening prompts */ = [
   {
     name: "Fish oil or omega-3", product: /\b(?:fish oil|salmon oil|sardine oil|anchovy oil|omega[- ]?3s?|potent sea|epa|dha)\b/i,
     drug: /\b(?:warfarin|heparin|anticoagulants?|blood thinners?|doxorubicin|nsaids?|meloxicam|metacam|carprofen|rimadyl|robenacoxib|onsior|aspirin)\b/i,
@@ -18,10 +18,16 @@ const interactions = [
     drug:/\b(?:aspirin|levothyroxine|thyro[- ]?tabs|fluoroquinolones?|enrofloxacin|baytril|ciprofloxacin|marbofloxacin)\b/i,
     url:"https://vcahospitals.com/know-your-pet/calcium-supplements",
   },
+  {name:"Probiotics",product:/\b(?:probiotics?|lactobacillus|bifidobacterium|saccharomyces)\b/i,drug:/\b(?:antibiotics?|antifungals?|amoxicillin|clavamox|cephalexin|doxycycline|metronidazole|fluconazole|itraconazole|ketoconazole)\b/i,url:"https://vcahospitals.com/know-your-pet/probiotics"},
+  {name:"Milk thistle",product:/\b(?:milk[- ]thistle|silymarin|silybin|denamarin)\b/i,drug:/\b(?:metronidazole|flagyl)\b/i,url:"https://vcahospitals.com/know-your-pet/milk-thistle"},
+  {name:"Melatonin",product:/\b(?:melatonin)\b/i,drug:/\b(?:amlodipine|benzodiazepines?|diazepam|alprazolam|cimetidine|ciprofloxacin|estrogens?|fluvoxamine|mexiletine|propofol|succinylcholine|warfarin)\b/i,url:"https://vcahospitals.com/know-your-pet/melatonin"},
+  {name:"Lysine",product:/\b(?:lysine)\b/i,drug:/\b(?:arginine|calcium|caltrate)\b/i,url:"https://vcahospitals.com/know-your-pet/lysine"},
+  {name:"St. John’s wort",product:/\b(?:st\.? john['’]?s wort|hypericum)\b/i,drug:/\b(?:amitriptyline|ssris?|maois?|fluoxetine|clomipramine|antifungals?|ketoconazole|amphotericin|antihistamines?|antihypertensives?|atenolol|amlodipine|antivirals?|benzodiazepines?|chemotherapy|cyclosporine?|digoxin|tacrolimus|warfarin|blood thinners?)\b/i,url:"https://vcahospitals.com/know-your-pet/st-johns-wort"},
 ];
 export function combinationQuestions(medications:string[],proposal:string){
-  return interactions.filter(r=>r.product.test(proposal)).flatMap(r=>{
-    const matches=[...new Set(medications.flatMap(m=>m.match(new RegExp(r.drug.source,"gi"))??[]))];
+  return interactions.flatMap(r=>{
+    const candidates=r.product.test(proposal) ? [...medications,proposal] : medications.some(m=>r.product.test(m)) ? [proposal] : [];
+    const matches=[...new Set(candidates.flatMap(m=>m.match(new RegExp(r.drug.source,"gi"))??[]))];
     return matches.length ? [{name:r.name, matches, url:r.url}] : [];
   });
 }
@@ -91,7 +97,7 @@ export function careSummary(pet:Pet, timeline:TimelineEntry[], today:string) {
     "Weight history · "+weight,
     "Open notes across available history · "+open.length,
     ...open.slice(0,3).map(e=>e.date+" · "+e.title),
-    ...recent.filter(e=>e.title.startsWith("Follow-up ·") || e.title===labTitle || e.title===photoTitle).slice(0,5).map(e=>e.date+" · "+e.title+" · "+(e.detail??"")),
+    ...recent.filter(e=>e.title.startsWith("Follow-up ·") || e.title===labTitle || e.title===photoTitle || e.title.startsWith("Wellness ·") || e.title.startsWith("Wearable ·")).slice(0,5).map(e=>e.date+" · "+e.title+" · "+(e.detail??"")),
     "Questions for our vet",...questions
   ].join("\n");
   return {report,weight,open,questions,latestVisit:logs.find(e=>e.category==="vet" && e.title.startsWith("Vet visit:"))?.date, days:new Set(recent.map(e=>e.date)).size};

@@ -595,6 +595,41 @@ for(const species of ["dog","cat"] as const){
 }
 
 for(const species of ["dog","cat"] as const){
+  test(species+" · daily wellness persists a goal and separates tracker totals",async({page,context})=>{
+    const {serve,state}=standIn(species);
+    await serve(context);
+    await signIn(page,PETS[species].name);
+    await page.goto("/tools");
+    await page.getByText("Daily wellness",{exact:true}).click();
+    await page.getByText("Meals finished",{exact:true}).click();
+    await page.getByLabel("Daily comparison number").fill("2");
+    await page.getByText("Start 30 days",{exact:true}).click();
+    await page.getByLabel("Meals finished today").fill("1");
+    await page.getByText("Save today’s observation",{exact:true}).click();
+    await expect(page.getByText("Today’s observation saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Today’s observation saved.")).toBeVisible();
+    await page.getByRole("button",{name:"Nutrition",exact:true}).click();
+    await page.getByLabel("Body condition from 1 to 9").fill("5");
+    await page.getByLabel("Food today in kcal").fill("200");
+    await page.getByLabel("Treats today in kcal").fill("10");
+    await page.getByText("Save nutrition entry",{exact:true}).click();
+    await expect(page.getByText("Today’s nutrition entry saved.")).toBeVisible();
+    await page.getByRole("button",{name:"Activity",exact:true}).click();
+    await page.getByLabel("Daily totals with header").fill("date,active_minutes,sleep_minutes\n2025-01-02,60,800");
+    await page.getByText("Save activity for 2025-01-02").click();
+    await expect(page.getByText(/Already logged/)).toBeVisible();
+    await page.getByRole("button",{name:"Refills",exact:true}).click();
+    await page.getByLabel("Product name").fill("Example");
+    await page.getByLabel("Units left").fill("10");
+    await page.getByLabel("Units already used per day").fill("2");
+    await page.getByLabel(/Days ahead to check/).fill("2");
+    await expect(page.getByText(/5 full days left/)).toBeVisible();
+    await page.getByText("Save supply check",{exact:true}).click();
+    await expect(page.getByText(/· Example/)).toBeVisible();
+    expect(state.pets[species].events.filter(e=>e.title.startsWith("Wellness ·"))).toHaveLength(4);
+    expect(state.pets[species==="dog"?"cat":"dog"].events.filter(e=>e.title.startsWith("Wellness ·"))).toHaveLength(0);
+  });
   test(species+" · care plan saves labs and clinic feedback without mixing pets",async({page,context})=>{
     const {serve,state}=standIn(species);
     await serve(context);

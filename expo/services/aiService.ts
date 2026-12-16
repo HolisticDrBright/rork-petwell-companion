@@ -97,6 +97,10 @@ export const aiService = {
     return (await gate()) ?? invokeAi<VetReportRewrite>("ai-vet-report-rewrite", { report });
   },
 
+  async labDraft(petId:string,pdf:string):Promise<AiEnvelope<{rows:unknown}>> {
+    return (await gate({needsDocs:true})) ?? invokeAi<{rows:unknown}>("ai-record-summary",{task:"lab_draft",pdf,documentConsent:true,petId});
+  },
+
   async summarizeRecord(input: {
     documentPath: string;
     petId?: string | null;
