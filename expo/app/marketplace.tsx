@@ -1,6 +1,6 @@
 import { useCareWarning } from "@/hooks/useCareWarning";
 import { CarePause } from "@/components/CarePause";
-import { Stack } from "expo-router";
+import { Link, Stack } from "expo-router";
 import { BadgeCheck, ExternalLink, FlaskConical, Scale, ShieldAlert, ShieldCheck, ShoppingBag } from "lucide-react-native";
 import React, { useEffect, useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { EvidenceBadge, ScreenHeader } from "@/components/integrative";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { shoppingLink } from "@/lib/integrative/shopping";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
+import { SavePick } from "@/components/SavePick";
 import { GRADED_PRODUCTS } from "@/lib/protocols/productCatalog";
 import { ACTION_LABEL, type ProductAction } from "@/lib/protocols/productSafety";
 import { checkProductSafety } from "@/lib/protocols/productSafety";
@@ -121,6 +122,9 @@ export default function MarketplaceScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenHeader title="Trusted picks" subtitle="Compare ingredients and research for your pet" />
       <ScrollView contentContainerStyle={{ padding: Space.md, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        {!emergency && <Link href="/shopping-guide" style={{...Fonts.h3, padding:16, backgroundColor:Colors.teal100, borderRadius:14, marginBottom:12}}>
+          Shop by concern · My list &amp; follow-ups →
+        </Link>}
         {/* Trust banner */}
         <Card style={styles.trustCard}>
           <ShieldCheck size={18} color={Colors.teal700} />
@@ -272,7 +276,8 @@ export default function MarketplaceScreen() {
                   <ExternalLink size={13} color={Colors.teal700} />
                   <Text style={styles.linkBtnText}>View at {r.product.brand}</Text>
                   {isAffiliate ? <Text style={styles.affiliateTag}>affiliate link</Text> : null}
-                </Pressable>{isAffiliate && <AffiliateDisclosure />}</>
+                </Pressable>{offer.discount && <Text selectable style={Fonts.body}>Verified code {offer.discount.code} · {offer.discount.terms}</Text>}
+                {isAffiliate && <AffiliateDisclosure />}<SavePick page={r.product.productUrl}/></>
               );
             })()}
           </Card>

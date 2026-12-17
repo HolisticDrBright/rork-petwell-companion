@@ -2,6 +2,7 @@ import "./visionWellness.test";
 import type {TimelineEntry} from "../types/pet";
 import "./pathways.test";
 import "./careJourney.test";
+import "./shoppingGuide.test";
 import assert from "node:assert/strict";
 import {patternEvidence} from "../lib/integrative/patterns";
 import {currentWarnings,warningSigns,warningHistory} from "../lib/safetySignals";

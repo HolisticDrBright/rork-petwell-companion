@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { shoppingLink } from "@/lib/integrative/shopping";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
+import { SavePick } from "@/components/SavePick";
 import { EvidenceBadge, InfoNote } from "@/components/integrative";
 import { Card } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
@@ -110,7 +111,8 @@ const ProductCard = memo(function ProductCard({ pick }: { pick: ProductPick }) {
         <Text style={styles.linkText}>
           View at {product.store} · {price}{offer.affiliate ? " · affiliate link" : ""}
         </Text>
-      </Pressable>{offer.affiliate && <AffiliateDisclosure />}</>}
+      </Pressable>{offer.discount && <Text selectable style={Fonts.body}>Verified code {offer.discount.code} · {offer.discount.terms}</Text>}
+      {offer.affiliate && <AffiliateDisclosure />}<SavePick page={product.url}/></>}
     </Card>
   );
 });

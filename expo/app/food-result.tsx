@@ -671,6 +671,7 @@ export default function FoodResultScreen() {
                   {isAffiliate ? <Text style={Fonts.tiny}> · affiliate link</Text> : null}
                 </Text>
               </Pressable>
+              {offer.discount && <Text selectable style={Fonts.body}>Verified code {offer.discount.code} · {offer.discount.terms}</Text>}
               {isAffiliate && <AffiliateDisclosure />}
             </>
           );

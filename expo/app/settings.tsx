@@ -192,7 +192,7 @@ export default function SettingsScreen() {
     try {
       const payload =
         mode === "remote"
-          ? await privacyService.exportAll()
+          ? { ...await privacyService.exportAll(), deviceRoutines: deviceData.routines }
           : { app: "Petwell", exportedAt: new Date().toISOString(), data: deviceData };
       const method = await exportJson(payload, "petwell-data-export.json");
       if (method === "none") throw new Error("Export failed.");

@@ -18,6 +18,8 @@ import React, { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { SectionTitle } from "@/components/ui";
+import { usePets } from "@/providers/PetProvider";
+import { nextCheck } from "@/lib/integrative/routine";
 import Colors, { Fonts, Radius, Space, cardShadow } from "@/constants/colors";
 
 /**
@@ -48,6 +50,7 @@ const HUB: Entry[] = [
   { label: "Home check", sub: "Environment", route: "/environment", Icon: HomeIcon },
   { label: "Programs", sub: "7/14/30-day", route: "/programs", Icon: CalendarCheck },
   { label: "Trusted picks", sub: "No pay-to-rank", route: "/marketplace", Icon: ShoppingBag },
+  { label: "Shopping guide", sub: "List, labels & follow-ups", route: "/shopping-guide", Icon: ShoppingBag },
 ];
 
 const Tile = memo(function Tile({ entry, onPress }: { entry: Entry; onPress: () => void }) {
@@ -72,10 +75,16 @@ const Tile = memo(function Tile({ entry, onPress }: { entry: Entry; onPress: () 
 
 export default function ToolsScreen() {
   const router = useRouter();
+  const { routine, routineToday } = usePets();
+  const due = routine?.trials.filter(t => nextCheck(t,routineToday)?.due).length ?? 0;
   const open = (entry: Entry) => router.push((entry.params ? { pathname: entry.route, params: entry.params } : entry.route) as never);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ title: "Tools" }} />
+      {due>0 && <Pressable accessibilityRole="button" style={styles.tile} onPress={()=>open({label:"Follow-ups", route:"/shopping-guide", params:{part:"follow"}, Icon:CalendarCheck})}>
+        <CalendarCheck size={20} color={Colors.teal700}/>
+        <Text style={styles.label}>{due} routine check-in{due===1?"":"s"} due</Text>
+      </Pressable>}
       <View>
         <SectionTitle title="Quick actions" />
         <View style={styles.grid}>

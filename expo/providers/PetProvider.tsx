@@ -39,11 +39,13 @@ import {
   type NewPetInput,
 } from "@/services";
 import type { CareItem, Pet, Reminder, TimelineEntry } from "@/types/pet";
+import { forOwner, updateRoutine, type HouseholdRoutines, type Routine } from "@/lib/integrative/routine";
 
 const STORAGE_KEY = "petwell.state.v1";
 const ONBOARD_KEY = "petwell.onboarded.v1";
 
 interface PersistedState {
+  routines: HouseholdRoutines;
   selectedPetId: string;
   careDone: Record<string, string[]>;
   reminderState: Record<string, boolean>;
@@ -54,6 +56,7 @@ interface PersistedState {
 }
 
 const DEFAULT_STATE: PersistedState = {
+  routines: {},
   selectedPetId: PETS[0].id,
   careDone: {},
   reminderState: {},
@@ -203,6 +206,10 @@ export const [PetProvider, usePets] = createContextHook(() => {
   );
 
   const petId = selectedPet?.id ?? null;
+  const saveRoutine = useCallback((update:(previous:Routine)=>Routine) => persist(prev=>{
+    if (!loaded || !petId || getUserId() !== authInfo.userId) throw new Error("Check your account and selected pet.");
+    return {...prev,routines:updateRoutine(prev.routines,authInfo.userId,petId,update)};
+  }),[loaded,petId,persist,authInfo.userId]);
   const trendKey = selectedPet?.demoKey ?? selectedPet?.id ?? null;
 
   // Remote per-pet data — only when remote AND a pet is selected. No pet ⇒ the
@@ -493,7 +500,12 @@ export const [PetProvider, usePets] = createContextHook(() => {
       requiresSignIn: config.isProduction && !remoteMode,
       clearDeviceData,
       hasDeviceData: persisted.extraPets.length > 0,
-      deviceData: persisted,
+      // Only this account's private on-device comparisons belong in an export.
+      deviceData: {...persisted, routines:forOwner(persisted.routines,authInfo.userId)},
+      routineScope: JSON.stringify([authInfo.userId,petId]),
+      routine: petId ? forOwner(persisted.routines,authInfo.userId)[petId] : undefined,
+      saveRoutine,
+      routineToday: deviceToday,
       signUp,
       signIn,
       signOut,
@@ -520,6 +532,8 @@ export const [PetProvider, usePets] = createContextHook(() => {
       reminders,
       toggleReminder,
       addLog,
+      saveRoutine,
+      petId,
       setPremium,
       completeOnboarding,
       derived,
