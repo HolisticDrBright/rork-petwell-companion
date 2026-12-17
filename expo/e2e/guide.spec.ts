@@ -93,5 +93,20 @@ for (const species of ["dog", "cat"]) {
     await tap("Erase this guide");
     await tap("My list");
     await expect(page.getByText(/No current matches/)).toBeVisible();
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("petwell.state.v1")!);
+      state.extraPets[0].allergies = ["Beef"];
+      state.routines.otherOwner = {
+        [state.selectedPetId]: { saved: [], trials: [], costs: {}, labels: [{name:"Private label", text:"DHA"}] },
+      };
+      localStorage.setItem("petwell.state.v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await expect(page.getByText("Shopping paused")).toBeVisible();
+    await expect(page.getByText(/Pupsicle|View at store|Dog is Human/)).toHaveCount(0);
+    await tap("Labels");
+    await expect(page.getByText("Private label")).toHaveCount(0);
+    await tap("Follow-ups");
+    await expect(page.getByText("New observation")).toBeVisible();
   });
 }

@@ -1,4 +1,5 @@
 import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { Cat, Dog, Lightbulb } from "lucide-react-native";
 import React, { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { AffiliateDisclosure } from "@/components/AffiliateDisclosure";
@@ -124,6 +125,7 @@ function Guide({ pet }: { pet: Pet }) {
   const total = priced.reduce((a, b) => a + b, 0);
   const options = guide.filter((i) => i.topics.includes(topic) && eligible(i));
   const warnings = guide.filter((i) => i.kind === "Raw" && i.topics.includes(topic));
+  const ProfileIcon = pet.species === "cat" ? Cat : Dog;
   const due = routine.trials.filter((t) => nextCheck(t, today)?.due).length;
   const toggle = (id: string) =>
     save((prev) => {
@@ -133,12 +135,13 @@ function Guide({ pet }: { pet: Pet }) {
       return { ...prev, costs, saved: prev.saved.filter((n) => n !== id) };
     });
   return (
-    <FormScrollView style={s.screen} contentContainerStyle={s.content}>
+    <FormScrollView key={tab} style={s.screen} contentContainerStyle={s.content}>
       <Stack.Screen options={{ title: "Shopping guide", headerShown: true }} />
       <View style={s.hero}>
-        <Text style={[Fonts.small, s.white]}>
-          {pet.species === "cat" ? "CAT" : "DOG"} · {pet.name}
-        </Text>
+        <View style={s.row}>
+          <ProfileIcon size={21} color={Colors.teal100}/>
+          <Text style={[Fonts.small, s.white]}>{pet.name} · Saved on this device</Text>
+        </View>
         <Text style={[Fonts.title, s.white]}>
           {tab === "Explore"
             ? "Shop by concern"
@@ -147,9 +150,6 @@ function Guide({ pet }: { pet: Pet }) {
               : tab === "Labels"
                 ? "Check for overlap"
                 : "Track a change"}
-        </Text>
-        <Text style={[Fonts.body, s.white]}>
-          Saved on this device for this pet. Included in Export all my data.
         </Text>
       </View>
       <View style={s.row}>
@@ -193,10 +193,7 @@ function Guide({ pet }: { pet: Pet }) {
       )}
       {!hold && (tab === "Explore" || tab === "My list") && (
         <>
-          <Text style={Fonts.small}>
-            Filtered by species, recorded age and health history. Missing history can hide risks. No vet
-            clearance is implied.
-          </Text>
+          <Text style={Fonts.small}>Based on recorded age, species and history. Check changes with your vet.</Text>
           {(pet.ageYears < 1 || pet.conditions.length > 0 || pet.status !== "stable") && (
             <Text style={s.notice}>
               Age or health details limit these options. Ask your vet before changing this routine.
@@ -217,7 +214,10 @@ function Guide({ pet }: { pet: Pet }) {
                   />
                 ))}
               </View>
-              <Text style={s.tip}>{concerns[topic]}</Text>
+              <View style={s.idea}>
+                <Lightbulb size={20} color={Colors.teal800}/>
+                <Text style={[s.tip,{flex:1}]}>{concerns[topic]}</Text>
+              </View>
             </>
           ) : (
             <>
@@ -253,17 +253,9 @@ function Guide({ pet }: { pet: Pet }) {
               )}
             </>
           )}
-          <Text style={Fonts.small}>
-            Why these options? Each example includes a limitation and an alternative. Commissions never affect
-            placement.
-          </Text>
-          <AffiliateDisclosure />
-          {!(tab === "Explore" ? options : visible).some(
-            (i) => shoppingLink(i.page, guideAction(i, pet, care.medications))?.discount,
-          ) && <Text style={Fonts.small}>No verified Petwell discounts for these items.</Text>}
           {linkError && (
             <Text accessibilityRole="alert" style={s.notice}>
-              Couldn’t open the store. Try again later.
+              Couldn’t open the link. Try again later.
             </Text>
           )}
           {(tab === "Explore" ? options : visible).map((i) => {
@@ -280,6 +272,7 @@ function Guide({ pet }: { pet: Pet }) {
                 <Text style={s.notice}>{i.caution}</Text>
                 <Text style={Fonts.bodySoft}>Another option · {i.alternative}</Text>
                 {i.ingredients && <Text style={Fonts.small}>Selected label items · {i.ingredients}</Text>}
+                {offer?.affiliate && <AffiliateDisclosure />}
                 {offer?.discount && (
                   <Text selectable style={s.tip}>
                     Verified code {offer.discount.code} · {offer.discount.terms}
@@ -346,10 +339,15 @@ function Guide({ pet }: { pet: Pet }) {
                 </Pressable>
               </View>
             ))}
+          {!(tab === "Explore" ? options : visible).some(
+            (i) => shoppingLink(i.page, guideAction(i, pet, care.medications))?.discount,
+          ) && <Text style={Fonts.small}>No verified Petwell discounts for these items.</Text>}
+          <AffiliateDisclosure />
         </>
       )}
       {tab === "Labels" && <Labels routine={routine} items={visible} save={save} />}
       {tab === "Follow-ups" && <Tracker routine={routine} save={save} today={today} initial={selected} />}
+      <Text style={Fonts.small}>This guide stays on this device. Use Settings → Export all my data to keep a copy.</Text>
       {confirm ? (
         <View style={s.warn}>
           <Text style={Fonts.body}>
@@ -607,6 +605,7 @@ const s = StyleSheet.create({
   hero: { gap: 8, backgroundColor: Colors.teal900, borderRadius: Radius.lg, padding: 20 },
   heroLight: { gap: 8, backgroundColor: Colors.teal50, borderRadius: Radius.md, padding: 16 },
   card: { gap: 10 },
+  idea: { flexDirection: "row", gap: 10, backgroundColor: Colors.teal100, borderRadius: Radius.md, padding: 14 },
   white: { color: Colors.surface },
   dim: { opacity: 0.55 },
   button: {

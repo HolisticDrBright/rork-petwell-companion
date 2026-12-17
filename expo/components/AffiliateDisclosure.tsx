@@ -28,5 +28,5 @@ const styles = StyleSheet.create({
     padding: Space.sm,
     marginTop: Space.sm,
   },
-  text: { ...Fonts.tiny, color: Colors.inkFaint, lineHeight: 16 },
+  text: { ...Fonts.small, color: Colors.inkSoft, lineHeight: 19 },
 });
