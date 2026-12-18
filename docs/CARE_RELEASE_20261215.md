@@ -23,7 +23,7 @@ Build the standalone viewers from expo with the intended public Supabase URL and
 
 1. Put the share directory under the petwell site directory without replacing the homepage. Preserve the .htaccess file. Check HTTPS, script integrity, the no-store policy and fragment-preserving redirects at both routes.
 2. Test an owner-created Medical ID and expiring visit package with fictional data on a signed-out second device. Check allergies, contact visibility, photos and the correct pet. Revoke each and confirm access disappears on refresh and in a new browser. A previously saved printout cannot be revoked.
-3. Only after those checks set EXPO_PUBLIC_PETWELL_SHARE_WEB_URL to https://www.ailongevitypro.app/petwell/share/ in the build environment and repeat with an actual QR scan. Printed and PDF handoffs remain available.
+3. Only after those checks set EXPO_PUBLIC_PETWELL_SHARE_WEB_URL to https://www.getpetwell.app/share/ in the build environment and repeat with an actual QR scan. Printed and PDF handoffs remain available.
 
 The Pro screen previews $9.99, $14.99 and $19.99 per month, in USD, with a proposed 14-day trial. One owned pet, up to four and unlimited are the test capacities. Shared pets are excluded from the illustration. Compare with $10 plus $5 per extra pet. No checkout, automatic trial or pet-count enforcement starts here.
 

@@ -420,11 +420,11 @@ the live site's existing `index.html` in its `petwell` directory.
 
 | Console field | Value |
 | --- | --- |
-| Support URL | https://www.ailongevitypro.app/petwell/support.html |
-| Privacy Policy URL | https://www.ailongevitypro.app/petwell/privacy.html |
-| Account deletion URL | https://www.ailongevitypro.app/petwell/delete-account.html |
-| Terms of Use | https://www.ailongevitypro.app/petwell/terms.html |
-| Marketing URL | https://www.ailongevitypro.app/petwell/ |
+| Support URL | https://www.getpetwell.app/support.html |
+| Privacy Policy URL | https://www.getpetwell.app/privacy.html |
+| Account deletion URL | https://www.getpetwell.app/delete-account.html |
+| Terms of Use | https://www.getpetwell.app/terms.html |
+| Marketing URL | https://www.getpetwell.app/ |
 | Support email | info@ailongevitypro.app |
 | Copyright | Use the seller's legal name from the developer account |
 
