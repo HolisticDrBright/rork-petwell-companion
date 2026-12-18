@@ -103,8 +103,8 @@ test("signup offers working policy links and unconfirmed sign-in can resend conf
 
   await page.goto("/account");
   for (const [label, path, contact] of [
-    ["Privacy Policy", "/privacy-policy", "Questions about privacy? Email info@ailongevitypro.app."],
-    ["Terms of Use", "/terms", "Questions? Email info@ailongevitypro.app."],
+    ["Privacy Policy", "/privacy-policy", "Questions about privacy? Email info@getpetwell.app."],
+    ["Terms of Use", "/terms", "Questions? Email info@getpetwell.app."],
   ]) {
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));

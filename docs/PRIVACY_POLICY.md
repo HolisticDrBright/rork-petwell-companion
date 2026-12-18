@@ -234,7 +234,7 @@ summary.
 
 ## Contact us
 
-Questions about privacy? Email **info@ailongevitypro.app**.
+Questions about privacy? Email **info@getpetwell.app**.
 
 The in-app policy and its public HTML export use the contact address defined in
 `expo/lib/publicContact.ts`.

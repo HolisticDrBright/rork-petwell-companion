@@ -165,7 +165,7 @@ These Terms are governed by the laws of `[INSERT GOVERNING JURISDICTION]`, witho
 
 Questions about these Terms? We'd love to hear from you.
 
-**Email:** `info@ailongevitypro.app`
+**Email:** `info@getpetwell.app`
 **Entity / address:** `[INSERT LEGAL ENTITY NAME AND ADDRESS]`
 
 ---

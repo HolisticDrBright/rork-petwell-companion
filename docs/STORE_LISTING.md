@@ -425,7 +425,7 @@ the live site's existing `index.html` in its `petwell` directory.
 | Account deletion URL | https://www.getpetwell.app/delete-account.html |
 | Terms of Use | https://www.getpetwell.app/terms.html |
 | Marketing URL | https://www.getpetwell.app/ |
-| Support email | info@ailongevitypro.app |
+| Support email | info@getpetwell.app |
 | Copyright | Use the seller's legal name from the developer account |
 
 The homepage returned HTTP 200 on December 3. The four companion pages returned

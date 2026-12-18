@@ -123,4 +123,4 @@ grep -rIn -E "SERVICE_ROLE|service_role|OPENAI_API_KEY|LLM_API_KEY" expo \
 
 - Rotate keys immediately if a secret is ever committed; Supabase service-role and
   LLM keys can be rotated from their dashboards.
-- Report suspected vulnerabilities to `info@ailongevitypro.app`.
+- Report suspected vulnerabilities to `info@getpetwell.app`.

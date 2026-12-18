@@ -83,7 +83,7 @@ const supportBody = `
 <p>What you were doing, what you expected, and what happened instead. A screenshot helps. Your app version is shown at the bottom of Settings (${SETTINGS_PATH}).</p>
 <h2>Signing in</h2>
 <p>Petwell needs an account. After you sign up we email a confirmation link — open it on the phone where Petwell is installed, then sign in. To reset a password, tap <strong>Forgot password?</strong> on the sign-in screen and open the reset link on that same phone.</p>
-<p>Account emails are sent by “Petwell” from an address ending in <strong>@ailongevitypro.app</strong>. If one doesn't arrive within a few minutes, check your spam or junk folder, then request a new link.</p>
+<p>Look for a message from “Petwell” in the inbox you used to create your account. If one doesn't arrive within a few minutes, check your spam or junk folder, then request a new link.</p>
 <h2>Emergencies</h2>
 <p>Petwell is not for emergencies. If your pet shows severe signs or you suspect poisoning, contact your veterinarian, an emergency clinic, the ASPCA Animal Poison Control Center (888-426-4435), or the Pet Poison Helpline (855-764-7661) right away.</p>
 <h2>Your data</h2>
