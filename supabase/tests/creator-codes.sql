@@ -216,7 +216,9 @@ declare
   sample record; rescue record; retired record; n int;
 begin
   -- The last quarter of 2026.
-  select count(*) into n from public.admin_creator_payouts('2026-10-01', as_of);
+  -- Check the three fixtures even when the database already has unrelated creators.
+  select count(*) into n from public.admin_creator_payouts('2026-10-01', as_of)
+    where code in ('SAMPLE', 'EXAMPLERESCUE', 'RETIRED');
   if n <> 3 then raise exception 'A statement lists every creator, earning or not: expected 3 rows, got %', n; end if;
   select * into sample from public.admin_creator_payouts('2026-10-01', as_of) where code = 'SAMPLE';
   -- Counted: Alice's three payments and the edge subscriber's last payment inside the term. The December
@@ -279,7 +281,8 @@ begin
   if rescue.payable_usd <> 8.75 or rescue.held_usd <> 0 then raise exception 'A payment was not released after its 30 days: %', row_to_json(rescue); end if;
 
   -- The list of creators, for the admin, with how many accounts hold each code.
-  select count(*) into n from public.admin_creator_partners();
+  select count(*) into n from public.admin_creator_partners()
+    where code in ('SAMPLE', 'EXAMPLERESCUE', 'RETIRED');
   if n <> 3 then raise exception 'The admin must see all three creators, saw %', n; end if;
   if (select subscribers from public.admin_creator_partners() where code = 'SAMPLE') <> 1
     or (select active from public.admin_creator_partners() where code = 'RETIRED') then

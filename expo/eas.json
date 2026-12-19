@@ -13,6 +13,14 @@
       "distribution": "internal",
       "environment": "preview"
     },
+    "ios-checkout-test": {
+      "extends": "production",
+      "ios": {
+        "env": {
+          "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT": "1"
+        }
+      }
+    },
     "production": {
       "environment": "production",
       "autoIncrement": true,
