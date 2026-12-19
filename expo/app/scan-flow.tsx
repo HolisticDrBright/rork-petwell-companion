@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
+import { pickPhoto, type PhotoSource } from "@/lib/pickPhoto";
 import { FormScrollView } from "@/components/FormScrollView";
 import { CapabilityDisclosure } from "@/components/CapabilityDisclosure";
-import { Camera, ImagePlus, Lightbulb, Target, Upload } from "lucide-react-native";
+import { Camera, ImagePlus, Lightbulb, Target } from "lucide-react-native";
 import React, { useCallback, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { PrimaryButton } from "@/components/ui";
@@ -16,7 +16,7 @@ import { usePets } from "@/providers/PetProvider";
 const GUIDANCE = [
   { icon: Lightbulb, text: "Use bright, natural light" },
   { icon: Target, text: "Keep the area centered and in focus" },
-  { icon: ImagePlus, text: "Upload existing photos if that's easier" },
+  { icon: ImagePlus, text: "Include just one pet and one area in the frame" },
 ];
 
 export default function ScanFlowScreen() {
@@ -33,16 +33,9 @@ export default function ScanFlowScreen() {
     [type]
   );
 
-  const pickImage = useCallback(async () => {
-    try {
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        quality: 0.7,
-      });
-      if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
-    } catch {
-      // ignore picker errors
-    }
+  const pickImage = useCallback(async (source: PhotoSource) => {
+    const asset = await pickPhoto(source);
+    if (asset) setPhoto(asset.uri);
   }, []);
 
   const analyze = useCallback(() => {
@@ -67,27 +60,22 @@ export default function ScanFlowScreen() {
         For {selectedPet.name} · {category?.hint}
       </Text>
 
-      {/* Photo area */}
-      <Pressable onPress={pickImage} style={styles.photoArea}>
-        {photo ? (
-          <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" />
-        ) : (
-          <>
-            <View style={styles.cameraCircle}>
-              <Camera size={30} color={Colors.teal700} />
-            </View>
-            <Text style={styles.photoTitle}>Take or upload a photo</Text>
-            <Text style={styles.photoHint}>Tap to choose from your library</Text>
-          </>
-        )}
-      </Pressable>
-
-      {photo ? (
-        <Pressable onPress={pickImage} style={styles.replaceRow}>
-          <Upload size={15} color={Colors.teal700} />
-          <Text style={styles.replaceText}>Replace photo</Text>
+      {photo && (
+        <View style={styles.photoArea}>
+          <Image source={{ uri: photo }} accessibilityLabel="Selected photo" style={styles.photo} contentFit="contain" />
+        </View>
+      )}
+      {Platform.OS !== "web" && (
+        <Pressable accessibilityRole="button" onPress={() => pickImage("camera")}
+          style={[styles.action, styles.take]}>
+          <Camera size={21} color="#fff" />
+          <Text style={[styles.actionText, { color: "#fff" }]}>{photo ? "Retake photo" : "Take photo"}</Text>
         </Pressable>
-      ) : null}
+      )}
+      <Pressable accessibilityRole="button" onPress={() => pickImage("library")} style={styles.action}>
+        <ImagePlus size={21} color={Colors.teal700} />
+        <Text style={styles.actionText}>{photo ? "Replace from library" : "Choose from library"}</Text>
+      </Pressable>
 
       {/* Guidance overlay */}
       <View style={styles.guideCard}>
@@ -135,26 +123,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderWidth: 2,
     borderColor: Colors.hairline,
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
     overflow: "hidden",
   },
   photo: { width: "100%", height: "100%" },
-  cameraCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Colors.teal50,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 6,
+  action: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Space.sm,
+    backgroundColor: Colors.surface, borderRadius: Radius.md, borderWidth: 1,
+    borderColor: Colors.teal700, minHeight: 50, padding: Space.sm, marginTop: Space.sm,
   },
-  photoTitle: { ...Fonts.h3 },
-  photoHint: { ...Fonts.small },
-  replaceRow: { flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", marginTop: 12 },
-  replaceText: { ...Fonts.small, color: Colors.teal700 },
+  take: { backgroundColor: Colors.teal700 },
+  actionText: { ...Fonts.body, fontWeight: "700", color: Colors.teal700, flexShrink: 1, textAlign: "center" },
   guideCard: {
     backgroundColor: Colors.teal50,
     borderRadius: Radius.md,

@@ -72,6 +72,20 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   await page.getByPlaceholder("Password", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText("Scout");
+  await page.goto("/scan-flow?type=ear&priorNotes=Right%20ear");
+  const notes = page.getByPlaceholder(/Softer than usual/);
+  await expect(notes).toHaveValue("Right ear");
+  await notes.fill("Right ear, since yesterday");
+  for (const name of ["Choose from library", "Replace from library"]) {
+    const [file] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", { name }).click(),
+    ]);
+    await file.setFiles("assets/images/icon.png");
+    await expect(page.getByRole("button", { name: "Replace from library" })).toBeVisible();
+    await expect(notes).toHaveValue("Right ear, since yesterday");
+    expect(photoReads).toBe(0);
+  }
   const photo = `${baseURL}/fixture-photo.png`;
   await page.goto(`/scan-result?type=ear&photo=${encodeURIComponent(photo)}`);
   const read = page.getByRole("button", { name: "Read this photo with AI, observations only" });

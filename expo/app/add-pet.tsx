@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
+import { choosePhotoSource, pickPhoto as selectPhoto } from "@/lib/pickPhoto";
 import { Stack, useRouter } from "expo-router";
 import { Camera, Cat, Dog, PawPrint } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -93,13 +93,11 @@ export default function AddPetScreen() {
   const validMetrics = (!weight.trim() || (Number.isFinite(+weight) && +weight>0)) && (!age.trim() || (Number.isFinite(+age) && +age>=0));
   const canSave = name.trim().length > 0 && !saving && validMetrics;
 
-  const pickPhoto = useCallback(async () => {
-    try {
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7, allowsEditing: true, aspect: [1, 1] });
-      if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
-    } catch {
-      // ignore picker errors
-    }
+  const pickPhoto = useCallback(() => {
+    choosePhotoSource("Pet photo", async (source) => {
+      const asset = await selectPhoto(source, true);
+      if (asset) setPhoto(asset.uri);
+    });
   }, []);
 
   const handleSave = useCallback(async () => {

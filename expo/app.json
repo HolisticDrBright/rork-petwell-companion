@@ -131,7 +131,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Petwell uses the camera to capture photos you choose to add, such as food labels and veterinary records.",
+          "cameraPermission": "Petwell uses the camera to capture photos you choose to add, including pet profiles, health scans, food labels and veterinary records.",
           "photosPermission": "Petwell accesses photos you select to add to a pet profile, symptom check, food label scan, or veterinary record."
         }
       ]

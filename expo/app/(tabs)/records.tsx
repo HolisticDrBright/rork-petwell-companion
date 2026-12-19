@@ -1,4 +1,4 @@
-import * as ImagePicker from "expo-image-picker";
+import { choosePhotoSource, pickPhoto, type PhotoSource } from "@/lib/pickPhoto";
 import { useRouter } from "expo-router";
 import {
   Bluetooth,
@@ -177,13 +177,13 @@ export default function RecordsScreen() {
     setAddTitle("");
   }), [addTitle, addCategory, mode, selectedPet, queryClient, runRecordSave]);
 
-  const uploadDoc = useCallback(async () => {
+  const uploadDoc = useCallback(async (source: PhotoSource) => {
     if (!selectedPet) return;
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
-      if (res.canceled || !res.assets[0]) return;
-      const uri = res.assets[0].uri;
-      const title = res.assets[0].fileName || `Document ${todayLabel()}`;
+      const image = await pickPhoto(source);
+      if (!image) return;
+      const uri = image.uri;
+      const title = image.fileName || `Document ${todayLabel()}`;
       setBusy(true);
       setStatus(null);
       if (mode === "remote") {
@@ -281,7 +281,8 @@ export default function RecordsScreen() {
           <Plus size={18} color={Colors.teal700} />
           <Text style={styles.quickText}>Add record</Text>
         </Pressable>
-        <Pressable style={styles.quickBtn} onPress={uploadDoc}>
+        <Pressable style={styles.quickBtn} accessibilityRole="button" disabled={busy}
+          onPress={() => choosePhotoSource("Add document photo for " + selectedPet.name, uploadDoc)}>
           <FolderOpen size={18} color={Colors.teal700} />
           <Text style={styles.quickText}>Upload doc</Text>
         </Pressable>
