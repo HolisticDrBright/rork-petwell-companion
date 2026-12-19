@@ -33,8 +33,12 @@ For each calendar quarter, use Settings → Admin → Creator codes & payouts. R
 
 [RevenueCat’s fee and tax percentages](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields) are estimates. Reconcile with Apple’s financial report. The owner approves each payout manually and sends funds outside Petwell. Record the completed transfer once using the unique payment reference in [the operator instructions](CREATOR_CODES.md). No transfer is initiated from a webhook or statement.
 
+## Apple server notifications
+
+On 19 December 2026 both the Production Server URL and Sandbox Server URL were saved in Petwell’s [App Information](https://appstoreconnect.apple.com/apps/6786129678/distribution/info). A fresh App Store Connect page showed an exact match to the app-specific RevenueCat notification URL in each field. Apple did not display a notification version selector. Keep the address private.
+
 ## Open checks
 
-- Apple’s direct server notifications need the app-specific URL from RevenueCat. Both fields were empty when inspected. [RevenueCat’s setup instructions](https://www.revenuecat.com/docs/platform-resources/server-notifications/apple-server-notifications) recommend version 2 for production and sandbox. Keep the URL private.
+- RevenueCat showed no Apple notifications received at verification time. Check the Apple server notification status in [RevenueCat](https://app.revenuecat.com/projects/b31fcbc0/apps/app564740ba82) after a sandbox renewal or refund. Verify the corresponding transaction and check that sandbox activity leaves affiliate balances unchanged. The separate RevenueCat-to-Petwell webhook test does not verify this Apple delivery.
 - Complete the iPhone checks above. Apple review notes and US localizations are saved. Attach genuine subscription screenshots, prepare the review account, and [submit the first subscriptions with the app version](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/) when release is approved.
 - Verify the first actual payment, renewal and refund against store reports before approving a payout. No public sales or real transfers were started.
