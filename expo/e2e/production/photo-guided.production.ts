@@ -63,10 +63,10 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
         if (liveResult === "hold") await delayed;
         expect(input.imagePath).toBeUndefined();
         expect(input.notes).toBeUndefined();
-        return route.fulfill({json: paused ? {ok:false, disabled:true, disabledReason:"Paused for veterinary review."} : {ok:true, data:{revision:PHOTO_REVISION}}});
+        return route.fulfill({json: paused ? {ok:false, disabled:true, disabledReason:"Paused for veterinary review."} : {ok:true, data:{revision:PHOTO_REVISION, preview:false}}});
       }
       photoReads++;
-      body = { ok: true, data: { revision: liveResult === "legacy" ? undefined : PHOTO_REVISION,
+      body = { ok: true, data: { preview: false, revision: liveResult === "legacy" ? undefined : PHOTO_REVISION,
         area: "ear", quality: "clear", subject:"single_match",
         observations: [{feature:"surface",value:"red",confidence:"high"}], observedRedFlags: liveResult === "flag" ? ["severe_swelling"] : ["none"],
       } };
@@ -151,6 +151,7 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   paused = false;
   await read.click();
   await expect(page.getByText("red",{exact:true})).toBeVisible();
+  await expect(page.getByTestId("private-photo-preview")).toHaveCount(0);
   expect(preflights).toBe(2);
   expect(uploads).toBe(1);
   expect(photoReads).toBe(1);

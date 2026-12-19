@@ -18,6 +18,7 @@ Expo app  →  Supabase Edge Function  →  OpenAI (Responses API)
 | `ai-record-summary` | record_summary | uploaded PDF/image → structured; `needs_review`; never invents |
 | `ai-coa-extract` | coa_extraction | **admin-only**; never `verified_lab`; never writes `lab_tests`; queues review |
 | `ai-vision-label` | food_label_vision | OCR fallback; label only; never contaminant confidence |
+| `ai-vision-symptom-preview` | symptom_vision | Private TestFlight route. Keep separate from the release deployment and require confirmed tester access. |
 | `ai-vision-symptom` | symptom_vision | describes OBSERVABLE features in a symptom photo (stool/skin/ear/eye/teeth); never diagnoses/scores; server rules (not the model) set urgency; hands off to the rule-based triage |
 | `ai-explain` | explanation | explains a deterministic result; adds no conclusions |
 | `ai-care-plan` | care_plan | phrases an already-gated plan; suppresses gentle options on red flags |
@@ -46,6 +47,7 @@ NEVER as `EXPO_PUBLIC_*`:
 | `AI_ENABLED` | master switch; `false` disables all AI | `true` |
 | `AI_CHAT_MODEL` | chat/explain/care-plan model | `gpt-4.1-mini` |
 | `AI_VISION_MODEL` | label and document model | `gpt-4.1` |
+| `PETWELL_PHOTO_TESTERS` | private preview only, up to two revision-bound verified emails | unset disables testing. See [access controls](PHOTO_CLINICAL_REVIEW.md) |
 | `PETWELL_PHOTO_VET_REVIEW` | server release control for the reviewed symptom photo workflow | unset, photo reading paused. See [veterinary review](PHOTO_CLINICAL_REVIEW.md) |
 | `AI_SUMMARY_MODEL` | record/COA/report model | `gpt-4.1-mini` |
 | `AI_DAILY_BUDGET_CENTS` | global daily cost cap (0 = none) | `0` |

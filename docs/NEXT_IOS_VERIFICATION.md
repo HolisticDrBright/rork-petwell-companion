@@ -1,6 +1,15 @@
 # Petwell · next internal iPhone test
 
-These changes are local. The previous uploaded build is 1.0.0 (16). Use fictional records and keep general sales and account enforcement unchanged. Confirm the intended account can open the approved checkout before spending a build.
+The client changes are local. The separate private preview endpoint is live with two reserved addresses. Preflight returned 200. Missing-session and anonymous calls each returned 401. Successful reads with signed-in testers still require a device test. The previous uploaded build is 1.0.0 (16). Use fictional records and keep general sales and account enforcement unchanged. Confirm the intended account can open the approved checkout before spending a build.
+
+## Two-person photo preview
+
+When another build is authorized, use the dedicated `ios-photo-test` profile for internal and approved external testing. It inherits the iOS checkout test settings. Do not submit this binary to the App Store.
+
+1. Each tester signs in to their own verified Petwell account, selects their own test pet and opens Settings → AI. Check AI, document processing and photo storage consent. Use a test image you have permission to share.
+2. Select a skin, ear, eye, stool or dental photo. Use a fictional case to check that one Yes or Not sure immediately opens emergency help. Start again with a different test photo and make sure answers reset.
+3. For a fictional nonurgent case, answer each question. Confirm the Private TestFlight preview notice is visible before sending anything. Run the read and check the same notice remains on the result. Report missed warnings or false alarms using the case ID only.
+4. A third, uninvited test account must be refused before image upload. Confirm the ordinary profile never selects the preview endpoint. See [photo review and access controls](PHOTO_CLINICAL_REVIEW.md).
 
 ## What to test on a phone
 

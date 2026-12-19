@@ -10,7 +10,8 @@
  */
 import { getMode, getUserId, requireUserId } from "@/lib/backend";
 import { getAiPreferences } from "@/lib/ai/config";
-import { photoDecision, type PhotoScreen } from "@/lib/ai/photoSafety";
+import { Platform } from "react-native";
+import { photoChannel, photoDecision, type PhotoScreen } from "@/lib/ai/photoSafety";
 import { assessInput } from "@/lib/ai/safety";
 import type {
   AiEnvelope,
@@ -73,6 +74,9 @@ async function invokeAi<T>(fn: string, body: Record<string, unknown>): Promise<A
     return { ok: false, error: e instanceof Error ? e.message : "AI request failed." };
   }
 }
+
+export const symptomPhotos = photoChannel(Platform.OS, process.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST);
+type PhotoProtocol = {revision: string; preview: boolean};
 
 export const aiService = {
   /** Local, instant emergency/toxin pre-check (server re-checks authoritatively). */
@@ -143,9 +147,9 @@ export const aiService = {
   },
 
   /** No image or owner notes leave the device during the review check. */
-  async checkPhotoAvailability(input: { petId: string; area: SymptomObservation["area"]; screen: PhotoScreen }): Promise<AiEnvelope<{revision: string}>> {
+  async checkPhotoAvailability(input: { petId: string; area: SymptomObservation["area"]; screen: PhotoScreen }): Promise<AiEnvelope<PhotoProtocol>> {
     if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
-    return (await gate({ needsDocs: true })) ?? invokeAi<{ revision: string }>("ai-vision-symptom", {
+    return (await gate({ needsDocs: true })) ?? invokeAi<PhotoProtocol>(symptomPhotos.endpoint, {
       action: "checkAvailability", petId: input.petId, area: input.area, screen: input.screen,
     });
   },
@@ -156,9 +160,9 @@ export const aiService = {
     area: "poop" | "skin" | "ear" | "eye" | "teeth";
     petId?: string | null;
     notes?: string | null;
-  }): Promise<AiEnvelope<SymptomObservation & { revision: string }>> {
+  }): Promise<AiEnvelope<SymptomObservation & PhotoProtocol>> {
     if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
-    return (await gate({ needsDocs: true })) ?? invokeAi<SymptomObservation & { revision: string }>("ai-vision-symptom", input);
+    return (await gate({ needsDocs: true })) ?? invokeAi<SymptomObservation & PhotoProtocol>(symptomPhotos.endpoint, input);
   },
 
   async explain(input: { feature: string; result: unknown }): Promise<AiEnvelope<ExplainReply>> {

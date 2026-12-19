@@ -1,6 +1,6 @@
 # Petwell symptom photo review
 
-**Pending veterinary review. No approval is recorded.** The new workflow is off by default. It applies to stool, skin, ear, eye and dental images for dogs and cats. It does not change food label reading, lab imports, manual notes or emergency help.
+**Pending veterinary review. No public approval is recorded.** Public access to the new workflow is off by default. A private two-person preview is described below. It applies to stool, skin, ear, eye and dental images for dogs and cats. It does not change food label reading, lab imports, manual notes or emergency help.
 
 ## What the reviewer should check
 
@@ -40,6 +40,15 @@ Record the following in the private clinical review file. Reassess a changed wor
 - Owner wording, urgent action and fallback assessment, including missed pallor and exposure history
 - Required changes, decisions on acceptable thresholds, remaining risks and date for reassessment
 - Decision of hold, revise, or approve this exact scope, with dated reviewer confirmation
+
+## Private TestFlight exception
+
+The next private iOS build uses the `ios-photo-test` profile. Build 16 has no six-question screen and cannot use this preview. The profile selects `ai-vision-symptom-preview`. Only that entrypoint uses the tester list. It never accepts an approval claim, email or tester ID from the app. The production profile calls the separate `ai-vision-symptom` endpoint, which must pass public review in this revision. Never distribute the preview binary as the App Store build.
+
+- The preview requires the signed-in account’s current confirmed email, checked by Supabase Auth. Being invited to TestFlight or Apple’s testing group is insufficient. A person who has not yet registered must create and verify their own Petwell account first.
+- The private setting `PETWELL_PHOTO_TESTERS` is a comma-separated list of at most two lowercase SHA-256 fingerprints. The input for each fingerprint is the exact review ID below, a vertical bar, then the trimmed, lowercased verified email, encoded as UTF-8. Keep addresses and fingerprints out of source control. Remove a fingerprint to revoke that invitation. Unset the setting to pause all private reads. Review and renew access separately when the review ID changes.
+- The server checks access on both availability and analysis. Release approval cannot unlock the private endpoint. The tester setting cannot unlock the general endpoint. The release control in step 5 pauses general access only. To stop both channels, remove both settings.
+- Use only test photos you have permission to share. This is a functional test. Do not rely on either model for real care decisions. Each successful read can use two provider calls against the existing AI budget. Existing plan, privacy, storage, emergency routing and pet ownership rules apply. Review records are tagged `private_photo_preview`.
 
 ## Engineering release steps
 

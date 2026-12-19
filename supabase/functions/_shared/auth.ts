@@ -25,6 +25,8 @@ export function userClient(authHeader: string): SupabaseClient {
 export interface Caller {
   userId: string;
   authHeader: string;
+  /** Server-side only. Do not log or return this to a client. */
+  verifiedEmail?: string;
 }
 
 /** Resolve the authenticated owner from the request, or null if unauthenticated. */
@@ -34,7 +36,11 @@ export async function getCaller(req: Request): Promise<Caller | null> {
   if (!token) return null;
   const { data, error } = await userClient(authHeader).auth.getUser(token);
   if (error || !data.user) return null;
-  return { userId: data.user.id, authHeader };
+  const user = data.user;
+  return {
+    userId: user.id, authHeader,
+    verifiedEmail: user.email_confirmed_at && !user.is_anonymous ? user.email : undefined,
+  };
 }
 
 /** Whether a user has the admin flag (profiles.is_admin). Best-effort. */

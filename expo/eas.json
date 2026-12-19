@@ -21,11 +21,21 @@
         }
       }
     },
+    "ios-photo-test": {
+      "extends": "ios-checkout-test",
+      "ios": {
+        "env": {
+          "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT": "1",
+          "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "1"
+        }
+      }
+    },
     "production": {
       "environment": "production",
       "autoIncrement": true,
       "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "macos-sequoia-15.6-xcode-26.0",
+        "env": { "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "0" }
       }
     }
   },

@@ -23,7 +23,7 @@ import type { SymptomObservation } from "@/lib/ai/types";
 import { URGENCY_LABEL, type KbUrgency, type SymptomKbEntry } from "@/lib/symptomKb/types";
 import { usePets } from "@/providers/PetProvider";
 import { scanService } from "@/services";
-import { aiService } from "@/services/aiService";
+import { aiService, symptomPhotos } from "@/services/aiService";
 import { privacyService } from "@/services/privacyService";
 import { symptomKbService } from "@/services/symptomKbService";
 
@@ -152,7 +152,7 @@ function ScanPreview() {
       const ready = await aiService.checkPhotoAvailability({ petId: selectedPet.id, area: aiArea, screen });
       if (cancelled()) return;
       if (ready.safety?.routing) { setUrgentRouting(true); return; }
-      if (!ready.ok || ready.data?.revision !== PHOTO_REVISION) {
+      if (!ready.ok || ready.data?.revision !== PHOTO_REVISION || ready.data.preview !== symptomPhotos.preview) {
         setAiNote(ready.disabledReason ?? "Photo reading is unavailable. You can still use the guided check or save your notes.");
         return;
       }
@@ -182,7 +182,7 @@ function ScanPreview() {
       }
       const checked=photoReport(res.data,aiArea);
       if (checked.observedRedFlags.some(f=>f!=="none")) {setUrgentRouting(true);return;}
-      if (res.data.revision !== PHOTO_REVISION) {
+      if (res.data.revision !== PHOTO_REVISION || res.data.preview !== symptomPhotos.preview) {
         setAiNote("Photo checks have changed. Please start a new check or contact your vet.");
         return;
       }
@@ -304,6 +304,12 @@ function ScanPreview() {
 
       {!!photo && aiArea && (
         <View style={{ gap: 6, marginTop: Space.sm }}>
+          {symptomPhotos.preview && (
+            <View testID="private-photo-preview" style={{backgroundColor: Colors.amber100, padding: Space.md, borderRadius: Radius.md, gap: 4}}>
+              <Text style={Fonts.h3}>Private TestFlight preview</Text>
+              <Text style={Fonts.body}>These AI checks haven’t been reviewed by a veterinarian. Use them only for testing. Don’t base care decisions on the results.</Text>
+            </View>
+          )}
           <Text style={Fonts.body}>Photos can miss emergencies and misread gum color. If you’re worried, contact an emergency vet now.</Text>
           <Pressable onPress={stopForHelp} accessibilityRole="button" style={{paddingVertical: 12}}>
             <Text style={{...Fonts.body, color: Colors.red600, fontWeight: "700"}}>A warning sign appeared · Get urgent help</Text>

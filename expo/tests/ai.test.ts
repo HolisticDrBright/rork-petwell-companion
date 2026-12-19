@@ -211,8 +211,8 @@ ck("16 symptom schema has no diagnosis/score/urgency/severity field", !/diagnos|
 ck("16 symptom schema is strict (additionalProperties:false)", /additionalProperties:\s*false/.test(symSchema));
 
 // The function decides routing deterministically — not the model.
-const symFnSrc = has("../../supabase/functions/ai-vision-symptom/index.ts")
-  ? read("../../supabase/functions/ai-vision-symptom/index.ts")
+const symFnSrc = has("../../supabase/functions/_shared/symptomPhoto.ts")
+  ? read("../../supabase/functions/_shared/symptomPhoto.ts")
   : "";
 ck("16 symptom function exists", symFnSrc.length > 0);
 ck("16 symptom function runs deterministic assessInput on notes", /assessInput\(notes\)/.test(symFnSrc));

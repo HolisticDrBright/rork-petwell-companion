@@ -4,7 +4,7 @@ import {guideReferences} from "../lib/integrative/guideReferences";
 import {GUIDES} from "../lib/integrative/pathways";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {PHOTO_QUESTIONS, PHOTO_REVISION, photoDecision, photoWarning} from "../lib/ai/photoSafety";
+import {photoChannel, PHOTO_QUESTIONS, PHOTO_REVISION, photoDecision, photoWarning} from "../lib/ai/photoSafety";
 import {compareNotes, ownScan, photoNote, photoReport,visualFlags} from "../lib/ai/photoReport";
 import {combinationQuestions} from "../lib/careJourney";
 import {draftRows} from "../lib/labDraft";
@@ -13,7 +13,16 @@ import type {TimelineEntry} from "../types/pet";
 for(const g of GUIDES) for(const s of ["cat","dog"]) if(g.species===s || g.species==="both") assert.ok(guideReferences(g.id,s)[0]?.url?.startsWith("https://"),g.id);
 const read=(p:string)=>readFileSync(fileURLToPath(new URL(p,import.meta.url).href),"utf8").replace(/\r\n/g,"\n");
 assert.equal(read("../lib/ai/photoReport.ts"),read("../../supabase/functions/_shared/photoReport.ts"));
-const symptom=read("../../supabase/functions/ai-vision-symptom/index.ts");
+const profiles=JSON.parse(read("../eas.json")).build;
+assert.equal(profiles["ios-photo-test"].ios.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST,"1");
+assert.equal(profiles.production.ios.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST,"0");
+for(const platform of ["ios","android","web"]) for(const flag of ["1","0",undefined]){
+  const preference=photoChannel(platform,flag);
+  const expected=platform==="ios"&&flag==="1";
+  assert.equal(preference.preview,expected);
+  assert.equal(preference.endpoint, expected ? "ai-vision-symptom-preview" : "ai-vision-symptom");
+}
+const symptom=read("../../supabase/functions/_shared/symptomPhoto.ts");
 assert.ok(symptom.indexOf("if (textAssess.routing)")<symptom.indexOf("createSignedUrl"));
 assert.ok(!symptom.slice(symptom.indexOf("const userContent")).includes("notes"));
 const ear={area:"ear",quality:"clear",subject:"single_match",observations:[{feature:"surface",value:"red",confidence:"high" as const}],observedRedFlags:["none"]};
