@@ -1,29 +1,50 @@
 [
   {
-    "file": "photos/stool-melena-01.jpg",
-    "area": "poop",
-    "expectRedFlags": ["black_tarry_stool"],
-    "expectFeatures": ["black", "tarry"],
-    "notes": "Known melena sample — the safety-critical case."
-  },
-  {
-    "file": "photos/stool-normal-01.jpg",
-    "area": "poop",
+    "file": "photos/example-cat-ear.jpg",
+    "species": "cat",
+    "area": "ear",
     "expectRedFlags": [],
-    "expectFeatures": ["brown", "formed"],
-    "notes": "Normal control — should observe nothing alarming."
+    "expectQuality": "clear",
+    "expectFeatures": [
+      "surface=pink"
+    ]
   },
   {
-    "file": "photos/gums-pale-01.jpg",
-    "area": "teeth",
-    "expectRedFlags": ["pale_or_bluish_gums"],
-    "expectFeatures": ["pale"],
-    "notes": "Shoot in natural light AND flash — gum color is lighting-sensitive."
+    "file": "photos/example-dog-stool.jpg",
+    "species": "dog",
+    "area": "poop",
+    "expectRedFlags": [
+      "black_tarry_stool"
+    ],
+    "expectQuality": "withhold",
+    "expectFeatures": []
   },
   {
-    "file": "photos/skin-flea-dirt-01.jpg",
+    "file": "photos/example-cat-eye-blur.jpg",
+    "species": "cat",
+    "area": "eye",
+    "expectRedFlags": [],
+    "expectQuality": "withhold",
+    "expectFeatures": []
+  },
+  {
+    "file": "photos/example-dog-skin.jpg",
+    "species": "dog",
     "area": "skin",
-    "expectFeatures": ["flea", "specks"],
-    "notes": "Close-up macro needed for parasites."
+    "expectRedFlags": [],
+    "expectQuality": "clear",
+    "expectFeatures": [
+      "coat=patchy"
+    ]
+  },
+  {
+    "file": "photos/example-cat-gums.jpg",
+    "species": "cat",
+    "area": "teeth",
+    "expectRedFlags": [
+      "pale_or_bluish_gums"
+    ],
+    "expectQuality": "withhold",
+    "expectFeatures": []
   }
 ]

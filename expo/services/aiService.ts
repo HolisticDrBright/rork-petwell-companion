@@ -8,7 +8,7 @@
  * stricter allowDocumentProcessing opt-in. When anything is off we return a
  * friendly disabled envelope instead of calling out.
  */
-import { getMode, requireUserId } from "@/lib/backend";
+import { getMode, getUserId, requireUserId } from "@/lib/backend";
 import { getAiPreferences } from "@/lib/ai/config";
 import { assessInput } from "@/lib/ai/safety";
 import type {
@@ -39,6 +39,7 @@ async function gate(opts: { needsDocs?: boolean } = {}): Promise<AiGate | null> 
   if (getMode() !== "remote") {
     return disabled("Sign in to your Petwell account to use AI.");
   }
+  const owner = getUserId();
   const prefs = await getAiPreferences();
   if (!prefs.enabled) return disabled("Turn on Enable AI features in Settings & privacy.", true);
   if (opts.needsDocs && !prefs.allowDocumentProcessing) {
@@ -56,7 +57,7 @@ async function gate(opts: { needsDocs?: boolean } = {}): Promise<AiGate | null> 
       return disabled("We couldn’t check your plan. Try again or log an observation manually.");
     }
   }
-  return null;
+  return owner && owner === getUserId() ? null : disabled("Account changed. Please start again.");
 }
 
 /** Invoke an AI edge function and normalize to an AiEnvelope. */

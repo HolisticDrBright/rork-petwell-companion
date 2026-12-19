@@ -1,37 +1,24 @@
-# Vision golden set — validating the symptom-photo observer
+# Petwell photo comparison
 
-Before marketing photo observations, measure them. This harness runs the exact
-prompt + strict JSON schema that `ai-vision-symptom` uses against a folder of
-**labeled real photos** and scores the output. It is the same evidence discipline
-the food layer uses: claims are backed by measurements, not vibes.
+The app currently describes observations in stool, skin, ear, eye and dental photos. Its server chooses the configured AI_VISION_MODEL, with gpt-4.1 as the code default. The offline tests use simulated responses. They cannot establish real accuracy or determine which model to use.
 
-## Assemble the set
+## Prepare a private, labeled set
 
-- **30–50 photos per area** (`poop`, `skin`, `ear`, `eye`, `teeth`), mixing
-  positives (known findings) and normal controls.
-- JPEG/PNG/WebP only (convert HEIC first). Vary lighting — gum-color photos
-  especially must include flash and natural-light versions.
-- Label each in `expo/data/vision-golden-set/manifest.json` (copy
-  `manifest.example.json`): expected red flags (from the fixed schema list) and
-  feature tokens that should appear in the observations.
-- Photos are gitignored by default — keep them out of the repo unless you have
-  consent to store them.
+1. Use only photos cleared for this purpose and for sharing with the provider. Remove identifying details, names and location metadata. Keep the original files outside the repository. Use a separate study ID for each case.
+2. From expo/data/vision-golden-set copy manifest.example.json to manifest.json and replace the examples. Put the de-identified copies in photos/. Both the manifest and photo directory are ignored by Git. The examples contain fictional labels and no patient files.
+3. Have a veterinary reviewer label each case independently before viewing model outputs. Include both dogs and cats, controls with no expected flag, visible warning signs, varied lighting, obstructions, multiple subjects, and wrong-area images. Aim initially for 30–50 per area. Keep a separate unseen set for final confirmation. Count related photos of one animal together when splitting sets.
+4. Match the requested area and allowed feature=value pairs in supabase/functions/_shared/photoReport.ts. For a clear case list visible features in expectFeatures. For a warning sign or unusable picture choose withhold and leave expectFeatures empty. Enter every expected visual flag in expectRedFlags. A reviewer must check the labels and image quality. The script checks file format and label vocabulary only.
 
-## Run
+## Compare locally
 
-```powershell
-cd expo
-$env:OPENAI_API_KEY="sk-..."          # server-side key; never ships in the app
-bun scripts/vision-golden-set.ts       # optional: $env:AI_VISION_MODEL="gpt-4.1"
+Set AI_VISION_MODELS to the comma-separated IDs chosen for the study. From expo run the following offline preflight.
+
+```sh
+bun scripts/vision-golden-set.ts data/vision-golden-set/manifest.json
 ```
 
-Output: per-image pass/fail lines + `report-<date>.json` next to the manifest.
+Only after approving the providers, images and request budget, provide a server-side OPENAI_API_KEY in the local test environment and rerun with --run. Each image is sent once per selected model. No patient record, file name, species label, reference answer or owner notes are part of the model request. The request uses high detail, the same system prompt, feature vocabulary, schema and output screening as the symptom-photo path. It sets store to false. Never put credentials in the app or its repository.
 
-## Read the results
+The dated report contains metrics per model, per species and area, and per case index. Confirm enough positive and control examples in each group. Review missed flags, false alarms, failed requests, unsafe displays, withheld results and unexpected details individually. An error on a positive case counts as a miss. Any safety miss, false alarm, incomplete overall coverage or failed request gives a nonzero exit. A passing run is only a screening result. Keep clinical review separate. No script changes the app model.
 
-- **Red-flag recall is the safety-critical metric** — the script exits non-zero
-  if any expected red flag was missed. Missing a red flag is fail-unsafe; an
-  extra (unexpected) red flag is fail-safe (over-routing to a vet) and acceptable.
-- Feature hit-rate is the quality metric; use it to compare models
-  (`AI_VISION_MODEL`) and to decide what the store listing may honestly claim.
-- Keep dated reports — they are your evidence trail for what the feature can do.
+For reproducible offline checks of the scoring and safety filters, run bun tests/nextRelease.test.ts and bun tests/visionWellness.test.ts from expo. These tests do not make image requests.

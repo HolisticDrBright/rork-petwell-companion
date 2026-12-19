@@ -1,0 +1,24 @@
+import type { CustomerInfo } from "./types";
+import { HOUSEHOLD_PLANS, productFor } from "./plans";
+
+export function planStatus(product: string, owned: number, entitlement: CustomerInfo["entitlements"]["active"][string] | undefined, now = Date.now()) {
+  const tier = HOUSEHOLD_PLANS.find(p => productFor(p.id, "monthly") === product);
+  if (!tier) return null;
+  const left = tier.pets - owned;
+  const capacity = !Number.isFinite(left) ? "Unlimited pets" : left < 0 ?
+    "Over the limit by " + -left + ". Existing records remain available." :
+    left === 1 ? "1 pet slot left" : left + " pet slots left";
+  const end = entitlement?.expirationDate ? Date.parse(entitlement.expirationDate) : NaN;
+  const base = { label: tier.label, capacity };
+  if (!entitlement?.isActive || entitlement.productIdentifier !== product || !Number.isFinite(end) || end <= now) {
+    return { ...base, details: null };
+  }
+  const trial = entitlement.periodType === "TRIAL";
+  const billingIssue = !!entitlement.billingIssueDetectedAt;
+  const renews = entitlement.willRenew && !billingIssue;
+  const test = entitlement.isSandbox;
+  const hour = 3600000;
+  const lead = end - now > 48*hour ? 48 : test ? 1 : 25;
+  const remindAt = trial && renews && end - now > lead*hour ? end - lead*hour : null;
+  return { ...base, details: { trial, end, renews, test, billingIssue, remindAt } };
+}

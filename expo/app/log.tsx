@@ -36,6 +36,7 @@ import { shouldShowDemoData } from "@/lib/dataMode";
 import { usePets } from "@/providers/PetProvider";
 import { localDateLabel } from "@/services/careScheduleService";
 import type { LogCategory, TimelineEntry } from "@/types/pet";
+import { changeLabels } from "@/lib/wellnessRoadmap";
 
 type LogKind = Extract<
   LogCategory,
@@ -100,6 +101,7 @@ export default function LogScreen() {
   const [visitDate, setVisitDate] = useState(() => localDateLabel(new Date()));
   const [visitDateError, setVisitDateError] = useState(false);
   const [notes, setNotes] = useState<string>("");
+  const [change, setChange] = useState<"food" | "meds" | null>(null);
 
   // Medication-name autocomplete hints. Demo records are only consulted in
   // dev/demo mode so production never surfaces sample medications.
@@ -148,7 +150,7 @@ export default function LogScreen() {
           ...base,
           category: "food",
           title: `${meal}: ${food.trim()}`,
-          detail: [portion.trim(), note].filter(Boolean).join(" · ") || undefined,
+          detail: [change === "food" && changeLabels.food, portion.trim(), note].filter(Boolean).join(" · ") || undefined,
         };
       case "stool":
         return {
@@ -188,7 +190,7 @@ export default function LogScreen() {
           ...base,
           category: "meds",
           title: `${med.trim()} given`,
-          detail: note || undefined,
+          detail: [change === "meds" && changeLabels.meds, note].filter(Boolean).join(" · ") || undefined,
         };
       case "symptom":
         return {
@@ -213,6 +215,7 @@ export default function LogScreen() {
     selectedPet,
     todayIso,
     notes,
+    change,
     meal,
     food,
     portion,
@@ -446,6 +449,11 @@ export default function LogScreen() {
       </View>
 
       {/* Shared notes */}
+      {(kind === "food" || kind === "meds") && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:change === kind}}
+        style={{paddingVertical:14}} onPress={()=>setChange(change === kind ? null : kind)}>
+        <Text style={Fonts.h3}>{change === kind ? "☑" : "☐"} {kind === "food" ? "This was a food change" : "This was a supplement change"}</Text>
+        <Text style={Fonts.small}>Mark actual changes to compare dates with symptoms in Patterns.</Text>
+      </Pressable>}
       <Label style={{ marginTop: Space.lg }}>Notes (optional)</Label>
       <TextInput
         accessibilityLabel="Notes"

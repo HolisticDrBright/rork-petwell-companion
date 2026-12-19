@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase";
  * path in the private documents bucket resolved to a short-lived signed URL.
  * Renders nothing until a usable URI exists (and nothing at all on failure).
  */
-export function AttachedPhoto({ imagePath, size = 56 }: { imagePath: string; size?: number }) {
+export function AttachedPhoto({ imagePath, size = 56, fit = "cover" }: { imagePath: string; size?: number; fit?: "cover" | "contain" }) {
   const direct = /^(file:|content:|https?:|data:)/.test(imagePath);
   const [uri, setUri] = useState<string | null>(direct ? imagePath : null);
 
@@ -31,7 +31,7 @@ export function AttachedPhoto({ imagePath, size = 56 }: { imagePath: string; siz
   }, [imagePath, direct]);
 
   if (!uri) return null;
-  return <Image source={{ uri }} style={[styles.thumb, { width: size, height: size }]} contentFit="cover" />;
+  return <Image source={{ uri }} style={[styles.thumb, { width: size, height: size, maxWidth: "100%" }]} contentFit={fit} />;
 }
 
 const styles = StyleSheet.create({

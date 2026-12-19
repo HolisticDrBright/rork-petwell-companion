@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, Text, TextInput, View, Pressable } from "react-native";
 import { FormScrollView } from "@/components/FormScrollView";
+import { WellnessRoadmap } from "@/components/WellnessRoadmap";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { UrgentNotice } from "@/components/UrgentNotice";
 import { Card, LoadFailed, PrimaryButton } from "@/components/ui";
@@ -74,6 +75,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
     </View>
     {timelineFailed?<LoadFailed title="Records unavailable" subtitle="Reconnect to see this pet’s history." onRetry={retryTimeline}/>:timelineLoading?<Text>Loading records…</Text>:<>
     {tab==="My plan" && <>
+      {!care.alert && <WellnessRoadmap pet={pet} logs={logs} today={today} hold={care.hold} review={()=>setTab("Interactions")}/>}
       <Card style={{gap:10}}>
         <Text style={Fonts.h3}>Healthy aging</Text>
         <Text style={Fonts.body}>{pet.species==="cat"?"Cat":"Dog"} · {pet.breed} · {pet.ageYears} years</Text>
@@ -86,7 +88,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
         <PrimaryButton label="Log weight" variant="outline" onPress={()=>router.push("/log?type=weight")}/>
         <PrimaryButton label="Record a vet visit" variant="outline" onPress={()=>router.push("/log?type=vet")}/>
       </Card>
-      {care.hold && <Card><Text style={Fonts.body}>{holdCopy[care.hold]}</Text></Card>}
+      {care.alert && care.hold && <Card><Text style={Fonts.body}>{holdCopy[care.hold]}</Text></Card>}
       <Text style={Fonts.h3}>What to follow up</Text>
       {!summary.open.length && <Text style={Fonts.bodySoft}>Choose a concern to start a care note. Track one change at a time.</Text>}
       {summary.open.slice(0,4).map(e=>{

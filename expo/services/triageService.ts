@@ -14,45 +14,48 @@ export interface AnswerInput {
   sort?: number;
 }
 
+export interface CheckRecord {
+  id: string;
+  owner: string;
+  petId: string;
+  concern: string;
+  label: string;
+  completedAt: string;
+  answers: (AnswerInput & { id: string })[];
+  outcome: TriageOutcome;
+}
+
 export const triageService = {
-  async createSession(
-    petId: string,
-    concern: string,
-    concernLabel?: string
-  ): Promise<string> {
-    const owner_id = requireUserId();
-    const { data, error } = await supabase
-      .from("symptom_sessions")
-      .insert({ pet_id: petId, owner_id, concern, concern_label: concernLabel ?? null })
-      .select("id")
-      .single();
-    if (error) throw error;
-    return data.id;
-  },
-
-  async addAnswers(sessionId: string, answers: AnswerInput[]): Promise<void> {
-    const { error } = await supabase.from("symptom_answers").insert(answers.map((a) => ({
-      session_id: sessionId,
-      question_id: a.questionId,
-      question_text: a.questionText,
-      answer_id: a.answerId ?? null,
-      answer_label: a.answerLabel ?? null,
-      is_red_flag: a.isRedFlag ?? false,
-      sort: a.sort ?? 0,
-    })));
-    if (error) throw error;
-  },
-
-  async completeSession(sessionId: string, redFlagCount: number): Promise<void> {
-    const { error } = await supabase
-      .from("symptom_sessions")
-      .update({
-        status: "completed",
-        red_flag_count: redFlagCount,
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", sessionId);
-    if (error) throw error;
+  // Reuse primary keys on every retry, including when the server saved a
+  // request but its response was lost. Publish the result last.
+  async saveCheck(check: CheckRecord) {
+    const { id, owner, petId, answers, outcome, completedAt } = check;
+    const verify = () => {
+      if (owner !== requireUserId()) throw Error("Account changed");
+    };
+    verify();
+    const session = await supabase.from("symptom_sessions").upsert({
+      id, pet_id: petId, owner_id: owner, concern: check.concern, concern_label: check.label,
+      started_at: completedAt, completed_at: completedAt, status: "completed", red_flag_count: outcome.redFlags.length,
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (session.error) throw session.error;
+    if (answers.length) {
+      verify();
+      const rows = await supabase.from("symptom_answers").upsert(answers.map(a => ({
+        id: a.id, session_id: id, question_id: a.questionId, question_text: a.questionText,
+        answer_id: a.answerId ?? null, answer_label: a.answerLabel ?? null,
+        is_red_flag: !!a.isRedFlag, sort: a.sort,
+      })), { onConflict: "id", ignoreDuplicates: true });
+      if (rows.error) throw rows.error;
+    }
+    verify();
+    const result = await supabase.from("triage_results").upsert({
+      id, session_id: id, owner_id: owner, pet_id: petId, created_at: completedAt,
+      urgency: outcome.urgency, confidence: outcome.confidence, causes: asJson(outcome.causes),
+      supports: asJson(outcome.supports), changes_urgency: asJson(outcome.changesUrgency),
+      steps: asJson(outcome.steps), summary: outcome.summary, red_flags: asJson(outcome.redFlags),
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (result.error) throw result.error;
   },
 
   /** Latest completed triage for a pet — used to compile the vet report. */
@@ -138,31 +141,4 @@ export const triageService = {
     });
   },
 
-  /** Persist the triage outcome ("possible causes" + urgency, never a diagnosis). */
-  async saveResult(
-    petId: string,
-    args: { sessionId?: string; outcome: TriageOutcome }
-  ): Promise<string> {
-    const owner_id = requireUserId();
-    const { outcome } = args;
-    const {data,error} = await supabase
-      .from("triage_results")
-      .insert({
-        pet_id: petId,
-        owner_id,
-        session_id: args.sessionId ?? null,
-        urgency: outcome.urgency,
-        confidence: outcome.confidence,
-        causes: asJson(outcome.causes),
-        supports: asJson(outcome.supports),
-        changes_urgency: asJson(outcome.changesUrgency),
-        steps: asJson(outcome.steps),
-        summary: outcome.summary,
-        red_flags: asJson(outcome.redFlags),
-      })
-      .select("id")
-      .single();
-    if (error) throw error;
-    return data.id;
-  },
 };

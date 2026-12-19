@@ -9,10 +9,12 @@ import type { PurchasesPackage, TrialEligibilityByProduct } from "@/lib/purchase
 import { useSubscription } from "@/providers/SubscriptionProvider";
 import { checkHousehold, type Access } from "@/services/householdAccess";
 import { subscriptionService } from "@/services/subscriptionService";
+import { ActivePlan } from "./ActivePlan";
 
 export function HouseholdCheckout({ children }: React.PropsWithChildren) {
   const router=useRouter();
-  const {ready,offerings,refresh,purchase,isPro}=useSubscription();
+  const {ready,offerings,refresh,purchase,isPro,customerInfo,entitlementId}=useSubscription();
+  const currentProduct = customerInfo?.entitlements.active[entitlementId]?.productIdentifier;
   const [access,setAccess]=useState<Access|null>(null);
   const [trials,setTrials]=useState<TrialEligibilityByProduct>({});
   const [message,setMessage]=useState("");
@@ -38,7 +40,7 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
     setTrials({});
     setMessage("");
     if(ready && owner) void load().catch(()=>setMessage("Couldn’t check your plan. Please try again."));
-  },[ready,owner,isPro,load]);
+  },[ready,owner,isPro,currentProduct,load]);
   const run=async(pkg?:PurchasesPackage)=>{
     if(lock.current)return;
     lock.current=true;
@@ -83,7 +85,7 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
       <Text style={Fonts.h3}>Your household</Text>
       <Text style={Fonts.bodySoft}>An active plan lets you add pets and request new AI analyses. Pets shared with you don’t count toward your limit. Manual logs, existing records, emergency guidance, exports and account deletion remain available if your plan ends.</Text>
       {access && <Text style={Fonts.bodySoft}>Pets you own · {access.owned}</Text>}
-      {access?.product && <Text style={Fonts.h3}>{HOUSEHOLD_PLANS.find(p=>productFor(p.id,"monthly")===access.product)?.label} · Active</Text>}
+      {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier===access.product)?.product.priceString : undefined} />}
       {(!valid || !access?.enabled) && !access?.product && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
       {isPro && !access?.product && <Text style={Fonts.bodySoft}>We’re waiting for your plan to sync. Refresh before adding a pet. Don’t purchase again.</Text>}
       {!!message && <Text accessibilityRole="alert" style={Fonts.bodySoft}>{message}</Text>}

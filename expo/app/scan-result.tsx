@@ -1,4 +1,5 @@
 import { photoNote, photoReport, retakeTips } from "@/lib/ai/photoReport";
+import { stagePhotoContext } from "@/lib/triage/store";
 import { CarePause } from "@/components/CarePause";
 import { warningSigns } from "@/lib/safetySignals";
 import { useSaveAction } from "@/hooks/useSaveAction";
@@ -149,9 +150,15 @@ export default function ScanResultScreen() {
     }
   }, [selectedPet, aiArea, photo, notes, uploadedPath]);
 
-  const goGuided = useCallback(() => {
-    router.push({ pathname: "/ask-flow", params: { concern: guidedConcern } });
-  }, [router, guidedConcern]);
+  const [savedCorrection, setSavedCorrection] = useState("");
+  const scanText = [notes?.trim(), savedCorrection && "Owner correction · " + savedCorrection,
+    !savedCorrection && confirmed && aiObs && aiArea && photoNote(aiArea, aiObs.observations)]
+    .filter(Boolean).join("\n");
+  const goGuided = () => {
+    if (!selectedPet) return;
+    const source = scanText ? stagePhotoContext(selectedPet.id, guidedConcern, scanText) : undefined;
+    router.push({ pathname: "/ask-flow", params: { concern: guidedConcern, source } });
+  };
 
   const { runSave: runCorrection } = correction;
   const saveCorrection = useCallback(() => runCorrection(async () => {
@@ -163,6 +170,8 @@ export default function ScanResultScreen() {
     if (mode === "remote") {
       await scanService.saveCorrection({ scanType: type ?? "scan", note });
     }
+    setSavedCorrection(note);
+    setConfirmed(false);
     setCorrected(true);
     setCorrectOpen(false);
   }), [correctText, mode, type, runCorrection]);
@@ -188,21 +197,21 @@ export default function ScanResultScreen() {
       date: todayIso,
       time: nowLabel(),
       category: "scan",
-      title: mockScan ? `${result.title} saved` : imagePath ? "Photo saved to timeline" : "Scan notes saved",
+      title: mockScan ? `${result.title} saved` : imagePath ? (aiArea ? "Photo · " + aiArea : "Photo saved to timeline") : "Scan notes saved",
       detail: mockScan && result.score
         ? `${result.scoreLabel}: ${result.score}`
-        : [notes?.trim(), confirmed && aiObs && aiArea && photoNote(aiArea,aiObs.observations)].filter(Boolean).join("\n") || undefined,
+        : scanText || undefined,
       value: undefined,
       urgency: mockScan ? result.urgency : aiBanner ? "red" : undefined,
     });
     // The confirmed timeline entry is the saved observation. Do not write the
     // preview's illustrative scores into a real user's scan records.
     router.replace("/(tabs)/timeline");
-  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, confirmed, aiArea, aiObs, aiBanner, uploadedPath, photo, notes]);
+  }), [runSave, addLog, selectedPet, todayIso, result, mode, router, mockScan, scanText, aiArea, aiBanner, uploadedPath, photo]);
 
   if (!selectedPet) return <NoPetSelected />;
   if(scanPet && scanPet!==selectedPet.id) return <PrimaryButton label="Pet changed · start a new scan" onPress={()=>router.replace("/scan")}/>;
-  const flag = warningSigns([notes, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];
+  const flag = warningSigns([notes, savedCorrection, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];
   if (urgentRouting || flag || kbMatches.some(k => k.urgency === "emergency")) return <CarePause label={flag || "Possible emergency sign in this check"} />;
 
   return (
@@ -298,7 +307,7 @@ export default function ScanResultScreen() {
                     ))}
                   </View>
                 ) : null}
-                {aiObs.quality==="clear" && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={{paddingVertical:12}} onPress={()=>setConfirmed(c=>!c)}><Text style={Fonts.body}>{confirmed?"☑":"☐"} These details match my photo. Include them if I save.</Text></Pressable>}
+                {aiObs.quality==="clear" && !savedCorrection && <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} style={{paddingVertical:12}} onPress={()=>setConfirmed(c=>!c)}><Text style={Fonts.body}>{confirmed?"☑":"☐"} These details match my photo. Include them in my check and saved notes.</Text></Pressable>}
                 <PrimaryButton label="Retake photo" variant="outline" onPress={()=>router.replace({pathname:"/scan-flow",params:{type:aiArea,priorNotes:notes}})}/>
                 <Text style={styles.aiFootnote}>
                   Observations only — not a diagnosis or score.
@@ -369,8 +378,12 @@ export default function ScanResultScreen() {
           )}
 
           {/* Always hand off to the real, rule-based triage. */}
+          {!!scanText && <Text style={Fonts.bodySoft}>Your notes and confirmed details go into the check and vet report. Save to the timeline separately to keep the photo.</Text>}
+          {!!savedCorrection && <Text style={Fonts.body}>Using your correction in place of the AI details · {savedCorrection}</Text>}
+          {correctOpen && <Text style={Fonts.body}>Save or cancel your correction before continuing.</Text>}
           <Pressable
             onPress={goGuided}
+            disabled={correctOpen || aiBusy || saving}
             accessibilityRole="button"
             accessibilityLabel="Continue to guided check"
             style={({ pressed }) => [styles.guidedCta, pressed && { opacity: 0.85 }]}
@@ -439,7 +452,7 @@ export default function ScanResultScreen() {
           label="Save to timeline"
           icon={<Save size={18} color="#fff" />}
           variant="primary"
-          disabled={aiBusy||saving}
+          disabled={aiBusy||saving||correctOpen}
           onPress={saveToTimeline}
           style={{ flex: 1 }}
         />
@@ -447,7 +460,12 @@ export default function ScanResultScreen() {
           label="Prepare for vet visit"
           icon={<FileText size={18} color={Colors.teal800} />}
           variant="outline"
-          onPress={() => router.replace({ pathname: "/vet-report", params: { prepare: "1" } })}
+          disabled={correctOpen || aiBusy || saving}
+          onPress={() => {
+            if (!scanText) { router.push({ pathname: "/vet-report", params: { prepare: "1" } }); return; }
+            const source = stagePhotoContext(selectedPet.id, "vet-report", scanText);
+            router.push({ pathname: "/vet-report", params: { prepare: "1", source } });
+          }}
           style={{ flex: 1 }}
         />
       </View>

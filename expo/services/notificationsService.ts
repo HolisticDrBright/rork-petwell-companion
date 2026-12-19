@@ -38,7 +38,8 @@ if (!isWeb) {
 export function initNotificationLinkHandler(): () => void {
   if (isWeb) return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    const {followUp,petId,url}=response.notification.request.content.data ?? {};
+    const {followUp,petId,url,trial}=response.notification.request.content.data ?? {};
+    if (trial === true) { router.push("/premium"); return; }
     if (typeof followUp==="string" && typeof petId==="string" && /^[a-zA-Z0-9-]+$/.test(followUp) && /^[a-zA-Z0-9-]+$/.test(petId)) {
       router.push({pathname:"/health-score",params:{focus:followUp,petId}});
       return;
@@ -217,6 +218,26 @@ export async function refillAlert(id:string,due:Date,enable:boolean){
 }
 export async function clearRefillAlerts(){
   if(isWeb)return;
+  await clearTrialReminder().catch(()=>{});
   const scheduled=await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(scheduled.filter(s=>s.identifier.startsWith("petwell-stock-")).map(s=>Notifications.cancelScheduledNotificationAsync(s.identifier)));
+}
+
+const trialId = "petwell-trial-end";
+export async function clearTrialReminder() {
+  if (!isWeb) await Notifications.cancelScheduledNotificationAsync(trialId);
+}
+export async function trialReminder(end: number) {
+  if (isWeb) return null;
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const match = scheduled.find(n => n.identifier === trialId);
+  if (match && match.content.data?.end !== end) await clearTrialReminder();
+  return match && match.content.data?.end === end ? Number(match.content.data?.at) : null;
+}
+export async function setTrialReminder(at: number, end: number) {
+  if (isWeb || !await ensureReady() || at <= Date.now() || at >= end) return false;
+  await Notifications.scheduleNotificationAsync({identifier:trialId,
+    content:{title:"Petwell trial reminder",body:"Review your trial end date and renewal options in Petwell Pro.",data:{trial:true,at,end}},
+    trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(at),channelId:"reminders"}});
+  return true;
 }

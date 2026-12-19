@@ -14,6 +14,8 @@ import { supabase } from "@/lib/supabase";
 import { usePets } from "@/providers/PetProvider";
 import { creatorCodeService } from "@/services/creatorCodeService";
 import { subscriptionService } from "@/services/subscriptionService";
+import { AppState } from "react-native";
+import { clearTrialReminder } from "@/services/notificationsService";
 
 interface SubscriptionContextValue {
   /** Initial entitlement + offerings have loaded. */
@@ -143,6 +145,22 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     setCustomerInfo(snap.customerInfo);
     setOfferings(offers);
   }, []);
+
+  useEffect(() => {
+    if (!customerInfo) return;
+    const active = customerInfo.entitlements.active[ENTITLEMENT_ID];
+    if (!active?.isActive || active.periodType !== "TRIAL" || !active.willRenew || active.billingIssueDetectedAt) {
+      void clearTrialReminder().catch(() => {});
+    }
+  }, [customerInfo]);
+
+  useEffect(() => {
+    if (!ready || !subscriptionService.isSupported) return;
+    const listener = AppState.addEventListener("change", state => {
+      if (state === "active") void refresh().catch(() => {});
+    });
+    return () => listener.remove();
+  }, [ready, refresh]);
 
   const purchase = useCallback(
     async (pkg: PurchasesPackage) => {

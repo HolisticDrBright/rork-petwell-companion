@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
-import { getMode } from "@/lib/backend";
-import { triageService, type AnswerInput } from "@/services";
+import { uuid } from "expo-modules-core";
+import { getMode, getUserId } from "@/lib/backend";
+import { sendCheck } from "@/services/pendingChecks";
+import type { CheckRecord } from "@/services/triageService";
 import type { Pet } from "@/types/pet";
 
 import { applyAnswer, buildOutcome, emptyContext, personalize } from "./engine";
@@ -14,6 +16,14 @@ import type { AnswerOption, ConcernModule, Question, TriageContext, TriageOutcom
  * (best-effort — local mode just keeps it in memory). The most recent outcome
  * is kept so the result screen and the vet report can read it.
  */
+type PhotoContext = { owner: string | null; petId: string; concern: string; text: string; token: string };
+
+export function stagePhotoContext(petId: string, concern: string, text: string) {
+  const token = uuid.v4();
+  useTriage.setState({ handoff: { owner: getUserId(), petId, concern, text, token } });
+  return token;
+}
+
 interface TriageState {
   module: ConcernModule | null;
   ctx: TriageContext | null;
@@ -21,11 +31,15 @@ interface TriageState {
   outcome: TriageOutcome | null;
   outcomePetId: string | null;
   concernLabel: string | null;
-  remoteSession: Promise<string | null> | null;
+  owner: string | null;
+  handoff: PhotoContext | null;
+  photoContext: string;
+  checkId: string | null;
+  saving: boolean;
   finishing: boolean;
   saveFailed: boolean;
 
-  start: (pet: Pet, concernId: string) => void;
+  start: (pet: Pet, concernId: string, token?: string) => void;
   answer: (q: Question, options: AnswerOption[]) => void;
   back: () => boolean;
   finish: (petId: string) => Promise<void>;
@@ -39,17 +53,15 @@ export const useTriage = create<TriageState>((set, get) => ({
   outcome: null,
   outcomePetId: null,
   concernLabel: null,
-  remoteSession: null,
+  owner: null, handoff: null, photoContext: "", checkId: null, saving: false,
   finishing: false, saveFailed: false,
 
-  start: (pet, concernId) => {
+  start: (pet, concernId, token) => {
     const module = getModule(concernId);
-    const remoteSession = getMode() === "remote"
-      ? triageService.createSession(pet.id, module.id, module.label).catch((error) => {
-        console.warn("[petwell] triage session create failed:", error);
-        return null;
-      })
-      : null;
+    const owner = getUserId();
+    const handoff = get().handoff;
+    const photoContext = handoff && handoff.token === token && handoff.owner === owner &&
+      handoff.petId === pet.id && handoff.concern === concernId ? handoff.text : "";
     set({
       module,
       ctx: emptyContext(pet),
@@ -57,7 +69,7 @@ export const useTriage = create<TriageState>((set, get) => ({
       outcome: null,
       outcomePetId: null,
       concernLabel: module.label,
-      remoteSession,
+      owner, handoff: null, photoContext, checkId: null, saving: false,
       finishing: false, saveFailed: false,
     });
   },
@@ -75,52 +87,37 @@ export const useTriage = create<TriageState>((set, get) => ({
   },
 
   finish: async (petId) => {
-    const { module, ctx, remoteSession, finishing } = get();
-    if (!module || !ctx || ctx.pet.id !== petId || finishing) return;
-    set({ finishing: true });
-
+    const { module, ctx, owner, finishing, photoContext } = get();
+    if (!module || !ctx || ctx.pet.id !== petId || finishing || owner !== getUserId()) return;
     const outcome = buildOutcome(module, ctx);
-    set({ outcome, outcomePetId: petId });
-
-    if (!remoteSession) return;
-    try {
-      const remoteSessionId = await remoteSession;
-      if (remoteSessionId) {
-        const answers: AnswerInput[] = [];
-        for (const qid of ctx.order) {
-          const question = module.questions.find((q) => q.id === qid);
-          if (!question) continue;
-          for (const opt of ctx.picked[qid] ?? [null]) {
-            answers.push({
-              questionId: qid,
-              questionText: personalize(question.text, ctx.pet),
-              answerId: opt?.id,
-              answerLabel: opt?.label ?? "Not sure",
-              isRedFlag: !!opt?.redFlag,
-              sort: answers.length,
-            });
-          }
-        }
-        if (answers.length) await triageService.addAnswers(remoteSessionId, answers);
+    set({ outcome, outcomePetId: petId, finishing: true });
+    if (!owner || getMode() !== "remote") return;
+    const answers: CheckRecord["answers"] = [];
+    if (photoContext) answers.push({
+      id: uuid.v4(), questionId: "photo-context", questionText: "Owner’s scan notes",
+      answerLabel: photoContext, sort: 0,
+    });
+    for (const qid of ctx.order) {
+      const q = module.questions.find(question => question.id === qid);
+      if (!q) continue;
+      for (const opt of ctx.picked[qid] ?? [null]) {
+        answers.push({
+          id: uuid.v4(), questionId: qid, questionText: personalize(q.text, ctx.pet),
+          answerId: opt?.id, answerLabel: opt?.label ?? "Not sure",
+          isRedFlag: !!opt?.redFlag, sort: answers.length,
+        });
       }
-      await triageService.saveResult(petId, {
-        sessionId: remoteSessionId ?? undefined,
-        outcome,
-      });
-      if (remoteSessionId) await triageService.completeSession(remoteSessionId, outcome.redFlags.length);
-      else if(get().outcome===outcome) set({saveFailed:true});
-    } catch {
-      if(get().outcome===outcome) set({saveFailed:true});
-      console.warn("[petwell] triage save failed");
     }
+    const id = uuid.v4();
+    set({ saving: true, checkId: id });
+    const ok = await sendCheck({ id, owner, petId, outcome, answers, completedAt: new Date().toISOString(),
+      concern: module.id, label: module.label }, true);
+    if (get().checkId === id) set({ saving: false, saveFailed: !ok });
   },
 
-  reset: () =>
-    set({
-      module: null,
-      ctx: null,
-      history: [],
-      remoteSession: null,
-      finishing: false, saveFailed: false,
-    }),
+  reset: () => set({
+    module: null, ctx: null, history: [], outcome: null, outcomePetId: null, concernLabel: null,
+    owner: null, handoff: null, photoContext: "", checkId: null, saving: false,
+    finishing: false, saveFailed: false,
+  }),
 }));

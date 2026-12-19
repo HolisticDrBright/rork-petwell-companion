@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BackendRequired } from "@/components/BackendRequired";
 import { BetaReferral } from "@/components/BetaReferral";
+import { CheckSync } from "@/components/CheckSync";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Colors from "@/constants/colors";
 import { isBackendRequiredButMissing } from "@/lib/supabaseConfig";
@@ -116,6 +117,7 @@ export default function RootLayout() {
               <StatusBar style="dark" />
               <RootLayoutNav />
               <BetaReferral />
+              <CheckSync />
             </GestureHandlerRootView>
           </SubscriptionProvider>
         </PetProvider>

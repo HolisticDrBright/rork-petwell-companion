@@ -27,11 +27,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 
 import { Card, PrimaryButton } from "@/components/ui";
+import { RetryChecks } from "@/components/CheckSync";
+import { appVersion, ProblemReport } from "@/components/ProblemReport";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { clearDeletedSession, isCurrentUserAdmin } from "@/lib/backend";
 import { config } from "@/lib/config";
 import { shouldShowDemoData } from "@/lib/dataMode";
-import { AI_DATA_NOTICE, DEFAULT_AI_PREFS, getAiPreferences, setAiPreferences, type AiPreferences } from "@/lib/ai/config";
+import { aiOwner, AI_DATA_NOTICE, DEFAULT_AI_PREFS, getAiPreferences, setAiPreferences, type AiPreferences } from "@/lib/ai/config";
 import { PETWELL_WEBSITE } from "@/lib/publicContact";
 import { exportJson } from "@/lib/report/export";
 import { usePets } from "@/providers/PetProvider";
@@ -71,6 +73,7 @@ export default function SettingsScreen() {
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [aiPrefs, setAiPrefs] = useState<AiPreferences>(DEFAULT_AI_PREFS);
   const [aiPrefsReady, setAiPrefsReady] = useState(false);
+  const owner = aiOwner();
   const [savingAiPrefs, setSavingAiPrefs] = useState(false);
   const savingAiPrefsRef = useRef(false);
 
@@ -120,17 +123,19 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     let active = true;
+    setAiPrefsReady(false);
+    setAiPrefs(DEFAULT_AI_PREFS);
     getAiPreferences()
       .then((p) => {
         if (active) {
           setAiPrefs(p);
-          setAiPrefsReady(true);
+          setAiPrefsReady(!!owner);
         }
       })
     return () => {
       active = false;
     };
-  }, []);
+  }, [owner]);
 
   const toggleAi = useCallback(
     async (key: keyof AiPreferences, value: boolean) => {
@@ -142,7 +147,7 @@ export default function SettingsScreen() {
         ? DEFAULT_AI_PREFS
         : { ...aiPrefs, [key]: value };
       try {
-        await setAiPreferences(next);
+        await setAiPreferences(next, owner);
         setAiPrefs(next);
       } catch {
         setStatus("Couldn’t save this AI setting. Please try again.");
@@ -151,7 +156,7 @@ export default function SettingsScreen() {
         setSavingAiPrefs(false);
       }
     },
-    [aiPrefs, aiPrefsReady],
+    [aiPrefs, aiPrefsReady, owner],
   );
 
   const onTryDemo = useCallback(async () => {
@@ -368,6 +373,7 @@ export default function SettingsScreen() {
       </View>
 
       {/* Account */}
+      <RetryChecks />
       <View style={styles.group}>
         <Text style={styles.groupTitle}>Account</Text>
         <Card style={{ gap: 0 }}>
@@ -478,6 +484,8 @@ export default function SettingsScreen() {
       <View style={styles.group}>
         <Text style={styles.groupTitle}>Support</Text>
         <Card style={{ gap: 0 }}>
+          <ProblemReport key={owner ?? "guest"}/>
+          <View style={styles.divider} />
           <ActionRow
             icon={Mail}
             label="Contact us"
@@ -533,7 +541,7 @@ export default function SettingsScreen() {
         </Pressable>
       )}
 
-      <Text style={styles.version}>Petwell · v1.0.0</Text>
+      <Text style={styles.version}>{appVersion}</Text>
     </ScrollView>
   );
 }

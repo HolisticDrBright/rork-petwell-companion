@@ -15,6 +15,7 @@ import {
 } from "@/lib/integrative/patterns";
 import { usePets } from "@/providers/PetProvider";
 import { integrativeService } from "@/services";
+import { repeatedTiming } from "@/lib/wellnessRoadmap";
 
 const CONF_COLOR: Record<PatternConfidence, string> = {
   high: Colors.teal700,
@@ -110,7 +111,8 @@ const PatternCard = memo(function PatternCard({
 
 export default function PatternsScreen() {
   const router = useRouter();
-  const { selectedPet, timeline, mode, timelineFailed, retryTimeline } = usePets();
+  const { selectedPet, timeline, mode, todayIso, timelineLoading, timelineFailed, retryTimeline } = usePets();
+  const timing = selectedPet && !timelineLoading && !timelineFailed ? repeatedTiming(timeline,selectedPet.id,todayIso) : [];
   const patterns = useMemo(
     () => (selectedPet ? detectPatterns(selectedPet, timeline) : []),
     [selectedPet, timeline],
@@ -138,6 +140,12 @@ export default function PatternsScreen() {
         </InfoNote>
 
         <View style={{ height: Space.md }} />
+        {!timelineFailed && !timelineLoading && <Card style={{gap:8,marginBottom:Space.md}}>
+          <Text style={Fonts.h3}>Food and supplement changes · 28 days</Text>
+          {timing.length ? timing.map(line=><Text key={line} style={Fonts.body}>{line}</Text>) :
+            <Text style={Fonts.body}>Mark changes in your food or medication logs. We’ll show when the same sign and type of change were logged together on at least two dates.</Text>}
+          <Text style={Fonts.small}>Dates alone can’t show what caused a symptom. Missing entries tell us nothing about how your pet felt. Review changes with your vet.</Text>
+        </Card>}
 
         {timelineFailed ? (
           // "No clear patterns" is a finding. Never report it when the logs

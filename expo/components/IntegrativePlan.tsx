@@ -17,6 +17,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card } from "@/components/ui";
 import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { evidenceLabel } from "@/lib/integrative/engine";
+import { EVIDENCE_GRADES } from "@/lib/integrative/catalog";
+import { Link } from "expo-router";
 import type { EvidenceGrade, IntegrativePlan, Recommendation } from "@/lib/integrative/types";
 
 const EVIDENCE_COLOR: Record<EvidenceGrade, { color: string; bg: string }> = {
@@ -74,6 +76,8 @@ function StepRow({ r, icon: Icon }: { r: Recommendation; icon: React.ComponentTy
           {r.evidence ? <EvidenceBadge grade={r.evidence} /> : null}
         </View>
         <Text style={styles.stepDetail}>{r.detail}</Text>
+        {!!r.evidence && <Text style={Fonts.small}>{EVIDENCE_GRADES[r.evidence].note}</Text>}
+        {!!r.whenToAskVet && <Text style={Fonts.small}>{r.whenToAskVet}</Text>}
       </View>
     </View>
   );
@@ -91,6 +95,9 @@ function NaturalCard({ r }: { r: Recommendation }) {
         {r.evidence ? <EvidenceBadge grade={r.evidence} /> : null}
       </View>
       <Text style={styles.naturalDetail}>{r.detail}</Text>
+      {!!r.evidence && <Text style={Fonts.small}>{EVIDENCE_GRADES[r.evidence].note}</Text>}
+      {!!r.whenToAskVet && <Text style={Fonts.body}>{r.whenToAskVet}</Text>}
+      <Link href="/care-plan?part=Interactions" style={{...Fonts.h3,color:Colors.teal800,paddingVertical:12}}>Review medication and supplement interactions</Link>
 
       {r.askVetFirst ? (
         <View style={styles.askVet}>
@@ -160,6 +167,11 @@ export const IntegrativePlanView = memo(function IntegrativePlanView({
         <Text style={styles.headline}>{plan.headline}</Text>
       )}
 
+      {!plan.emergencyOverride && <Card style={{gap:6,marginTop:Space.sm}}>
+        <Text style={Fonts.h3}>Why these options appear</Text>
+        <Text style={Fonts.body}>{plan.conditionTitle || plan.systemLabel} · These ideas match the care topic and pet profile. An evidence grade describes the support for an option. It cannot predict your pet’s response.</Text>
+        <Text style={Fonts.small}>Review the exact product, ingredients and medication list with your vet before changing care. An unlisted interaction can still occur.</Text>
+      </Card>}
       {/* Safety / vet steps */}
       {vetSafety.length > 0 ? (
         <Card style={{ gap: 12, marginTop: Space.sm }}>

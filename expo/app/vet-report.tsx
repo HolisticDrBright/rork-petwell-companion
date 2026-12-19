@@ -55,8 +55,10 @@ function toTimelineItems(timeline: TimelineEntry[]) {
 }
 
 export default function VetReportScreen() {
-  const { prepare } = useLocalSearchParams<{ prepare?: string }>();
+  const { prepare, source } = useLocalSearchParams<{ prepare?: string; source?: string }>();
   const { selectedPet, timeline, mode, todayIso, timelineFailed, timelineLoading, retryTimeline } = usePets();
+  const draft = useTriage(s => s.handoff);
+  const draftText = draft && draft.token === source && draft.concern === "vet-report" && draft.petId === selectedPet?.id ? draft.text : "";
   const [report,setReport] = useState<{petId:string; events:TimelineEntry[]; data:ReportData} | null>(null);
   const data = report && report.petId === selectedPet?.id && report.events === timeline ? report.data : null;
   const [failed,setFailed] = useState(false);
@@ -90,6 +92,7 @@ export default function VetReportScreen() {
   const tLabel = useTriage((s) => s.concernLabel);
   const tModule = useTriage((s) => s.module);
   const tCtx = useTriage((s) => s.ctx);
+  const scanContext = useTriage(s => s.photoContext);
 
   const storeTriage = useMemo<CompileInput["triage"]>(() => {
     if (!selectedPet || !tOutcome || tPetId !== selectedPet.id || !tModule || !tCtx) return null;
@@ -100,6 +103,7 @@ export default function VetReportScreen() {
         return { question: q.text, answer: tCtx.picked[qid]?.map((opt) => opt.label).join("; ") ?? "Not sure" };
       })
       .filter(Boolean) as { question: string; answer: string }[];
+    if (scanContext) answers.unshift({ question: "Owner’s scan notes", answer: scanContext });
     return {
       concernLabel: tLabel,
       urgency: tOutcome.urgency,
@@ -109,7 +113,7 @@ export default function VetReportScreen() {
       summary: tOutcome.summary,
       answers,
     };
-  }, [tOutcome, tPetId, selectedPet, tModule, tCtx, tLabel]);
+  }, [tOutcome, tPetId, selectedPet, tModule, tCtx, tLabel, scanContext]);
 
   useEffect(() => {
     if (!selectedPet) return;
@@ -132,7 +136,10 @@ export default function VetReportScreen() {
         },
         allergies: selectedPet.allergies,
         conditions: selectedPet.conditions,
-        timeline: toTimelineItems(timeline),
+        timeline: [
+          ...(draftText ? [{date:todayIso, category:"scan", title:"Owner’s scan notes · report only", detail:draftText}] : []),
+          ...toTimelineItems(timeline),
+        ],
       };
 
       let input: CompileInput;
@@ -169,7 +176,7 @@ export default function VetReportScreen() {
     return () => {
       active = false;
     };
-  }, [selectedPet, timeline, mode, storeTriage, timelineLoading, timelineFailed, attempt]);
+  }, [selectedPet, timeline, mode, storeTriage, timelineLoading, timelineFailed, attempt, draftText, todayIso]);
 
   const saveSnapshot = useCallback(async (): Promise<boolean> => {
     if (!data || !selectedPet || mode !== "remote") return true;

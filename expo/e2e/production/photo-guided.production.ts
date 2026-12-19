@@ -26,7 +26,8 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   let storePhotos = false;
   let uploads = 0;
   let photoReads = 0;
-  let savedAnswers: { question_id: string; answer_id: string }[] = [];
+  let savedAnswers: { question_id: string; answer_id: string; answer_label:string }[] = [];
+  const writes: string[] = [];
   await page.addInitScript(() => localStorage.setItem("petwell.onboarded.v1", "true"));
   await page.route("**/fixture-photo.png", (route) => route.fulfill({ path: "assets/images/icon.png" }));
   await page.route("https://petwell-test.supabase.co/**", async (route) => {
@@ -56,7 +57,11 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     } else if(path==="/rest/v1/triage_results" && request.method()==="GET") {
       body=[];
     } else if (path === "/rest/v1/symptom_sessions" || path === "/rest/v1/triage_results") {
-      if(path==="/rest/v1/triage_results") storedRating=request.postDataJSON().confidence;
+      if(path==="/rest/v1/triage_results") {
+        writes.push(request.postDataJSON().id);
+        if(writes.length===1) return route.fulfill({status:500,json:{message:"simulated interrupted save"}});
+        storedRating=request.postDataJSON().confidence;
+      }
       body = { id: "f0000000-0000-4000-8000-000000000003" };
     }
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
@@ -98,7 +103,9 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   expect(uploads).toBe(1);
   expect(photoReads).toBe(1);
 
+  await page.getByRole("checkbox",{name:/These details match/}).click();
   await page.getByRole("button", { name: "Continue to guided check" }).click();
+  await expect(page.getByText(/Photo check · ear · surface=red/).first()).toBeVisible();
   await page.getByTestId("ask-opt-none").click();
   await page.getByTestId("ask-opt-no").click();
   await expect(page.getByText("Select all that apply, then tap Continue.")).toBeVisible();
@@ -120,7 +127,10 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   await expect(neither).not.toBeChecked();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/triage-result$/);
+  await page.getByRole("button",{name:"Retry save"}).click();
   await expect.poll(()=>storedRating).toBe("Unrated");
+  expect(writes).toEqual([writes[0],writes[0]]);
+  expect(savedAnswers.find(a=>a.question_id==="photo-context")?.answer_label).toContain("Photo check · ear · surface=red");
   await expect.poll(() => savedAnswers.filter((a) => a.question_id === "signs").map((a) => a.answer_id))
     .toEqual(["shake", "odor"]);
   await expect(page.getByText("Ear scratching or head shaking",{exact:true}).first()).toBeVisible();

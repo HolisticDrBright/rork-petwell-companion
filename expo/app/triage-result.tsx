@@ -1,5 +1,6 @@
 import { FormScrollView } from "@/components/FormScrollView";
 import { CareObservation } from "@/components/CareObservation";
+import { RetryChecks } from "@/components/CheckSync";
 import { useCareWarning } from "@/hooks/useCareWarning";
 import { UrgentNotice } from "@/components/UrgentNotice";
 import { Stack, useRouter } from "expo-router";
@@ -40,6 +41,8 @@ export default function TriageResultScreen() {
   const { selectedPet, mode } = usePets();
 
   const saveFailed=useTriage(s=>s.saveFailed);
+  const savingCheck=useTriage(s=>s.saving);
+  const scanContext=useTriage(s=>s.photoContext);
   const outcome = useTriage((s) => s.outcome);
   const concernLabel = useTriage((s) => s.concernLabel) ?? "your concern";
   const tModule = useTriage((s) => s.module);
@@ -130,7 +133,9 @@ export default function TriageResultScreen() {
 
         <UrgentNotice label={outcome.urgency==="red"?"Contact an emergency vet now":care.alert}/>
         {!emergency && outcome.urgency==="orange" && <Text accessibilityRole="alert" style={Fonts.h3}>Call your vet now for a same-day assessment.</Text>}
-        {saveFailed && <Text accessibilityRole="alert" style={Fonts.body}>The complete check could not be saved. This result is still available here. Keep a copy for your vet.</Text>}
+        {savingCheck && <Text style={Fonts.bodySoft}>Saving check…</Text>}
+        {saveFailed && <><Text accessibilityRole="alert" style={Fonts.body}>The complete check could not be saved. We’ll retry automatically. Keep a copy for your vet.</Text><RetryChecks petId={selectedPet.id} /></>}
+        {!!scanContext && <Card style={{gap:6}}><Text style={Fonts.h3}>Your scan notes</Text><Text style={Fonts.body}>{scanContext}</Text></Card>}
         {/* Red flags present */}
         {outcome.redFlags.length > 0 ? (
           <View style={styles.redCard}>

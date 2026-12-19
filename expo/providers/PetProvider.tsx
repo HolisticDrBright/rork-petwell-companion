@@ -1,5 +1,7 @@
 import { clearRecurringAlerts, refreshDeviceAlerts } from "@/services/recurringAlerts";
 import { localDateLabel } from "@/services/careScheduleService";
+import { useTriage } from "@/lib/triage/store";
+import { clearCheckMemory } from "@/services/pendingChecks";
 import createContextHook from "@nkzw/create-context-hook";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -131,6 +133,8 @@ export const [PetProvider, usePets] = createContextHook(() => {
       const next = getAuthInfo();
       if (previousIdentity.current !== next.userId) {
         previousIdentity.current = next.userId;
+        useTriage.getState().reset();
+        clearCheckMemory();
         const remoteQueries = { predicate: (q: { queryKey: readonly unknown[] }) => !["petwell-state", "petwell-onboarded", "backend-init"].includes(String(q.queryKey[0])) };
         void queryClient.cancelQueries(remoteQueries);
         queryClient.removeQueries(remoteQueries);

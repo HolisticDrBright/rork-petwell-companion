@@ -19,7 +19,8 @@ import { usePets } from "@/providers/PetProvider";
 export default function AskFlowScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { concern } = useLocalSearchParams<{ concern: string }>();
+  const { concern, source } = useLocalSearchParams<{ concern: string; source?: string }>();
+  const scanContext = useTriage(s => s.photoContext);
   const { selectedPet } = usePets();
   const petId = selectedPet?.id;
 
@@ -47,8 +48,8 @@ export default function AskFlowScreen() {
     navigatedRef.current = false;
     setDraft(null);
     if (!petRef.current) return;
-    start(petRef.current, concern ?? "other");
-  }, [concern, petId, start]);
+    start(petRef.current, concern ?? "other", source);
+  }, [concern, petId, start, source]);
 
   const ready = storeModuleId === module.id && ctx?.pet.id === selectedPet?.id;
   const q = ready && ctx ? nextQuestion(module, ctx) : null;
@@ -144,6 +145,10 @@ export default function AskFlowScreen() {
           {selectedPet.name} · {module.label}
         </Text>
 
+        {ready && !!scanContext && ctx?.order.length === 0 && <View style={{padding:14, gap:6, backgroundColor:Colors.teal50, borderRadius:Radius.md}}>
+          <Text style={Fonts.h3}>From your scan</Text><Text style={Fonts.body}>{scanContext}</Text>
+          <Text style={Fonts.small}>We’ll include these notes in your vet report. Please answer each question yourself.</Text>
+        </View>}
         {q ? (
           <View style={styles.qCard}>
             {q.kind === "redflag" ? (
