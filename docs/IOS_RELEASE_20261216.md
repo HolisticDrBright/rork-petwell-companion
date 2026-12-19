@@ -1,5 +1,7 @@
 # Petwell iOS handoff · 16 December 2026
 
+> Historical snapshot. See the [build 16 checkout record](IOS_CHECKOUT_16.md) for the current Apple, RevenueCat and affiliate setup.
+
 This candidate follows TestFlight 1.0.0 (14). It has not been built for iPhone, submitted or released. Use this document for the current monthly catalog in place of earlier example identifiers, annual pricing or test-store defaults.
 
 ## Subscription setup

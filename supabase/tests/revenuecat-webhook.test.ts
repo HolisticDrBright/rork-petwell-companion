@@ -347,3 +347,43 @@ console.log("PASS a payment is recorded once, without the account's id, and its 
   assert.ok(!logged.join().includes(ALICE) && !logged.join().includes("database unavailable"));
 }
 console.log("PASS a creator is credited only for payments made while the subscriber held their code, and a failed write asks for a retry");
+
+// Simulated 15% store commission and no tax. Actual rates come from each event.
+for (const [tier, price, expected] of [
+  ["individual", 9.99, 8.49], ["family", 14.99, 12.74], ["unlimited", 19.99, 16.99],
+] as const) {
+  const { handler, ledger } = server();
+  const base = {
+    store: "APP_STORE", product_id: "petwell_" + tier + "_monthly",
+    original_transaction_id: "trial-" + tier, commission_percentage: 0.15,
+    tax_percentage: 0, price, price_in_purchased_currency: price,
+  };
+  const issue = async (overrides: Record<string, unknown>) => {
+    const payload = event({ ...base, ...overrides });
+    const res = await handler(post(payload));
+    assert.equal(res.status, 200);
+    return payload;
+  };
+  await issue({ environment: "SANDBOX" });
+  await issue({ period_type: "TRIAL", price: 0, price_in_purchased_currency: 0 });
+  assert.equal(ledger.length, 0);
+  const paid = await issue({ type: "RENEWAL", is_trial_conversion: true,
+    purchased_at_ms: at("2026-12-15T10:00:00Z"), event_timestamp_ms: at("2026-12-15T10:00:01Z") });
+  assert.equal((await handler(post(paid))).status, 200);
+  const renewal = await issue({ type: "RENEWAL",
+    purchased_at_ms: at("2027-01-15T10:00:00Z"), event_timestamp_ms: at("2027-01-15T10:00:01Z") });
+  await issue({ type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE",
+    transaction_id: renewal.event.transaction_id, event_timestamp_ms: at("2027-01-16T10:00:01Z") });
+  await issue({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -price,
+    price_in_purchased_currency: -price, transaction_id: renewal.event.transaction_id,
+    event_timestamp_ms: at("2027-01-17T10:00:01Z") });
+  assert.deepEqual(ledger.map(r => [r.kind, r.partner_id, r.product_id, r.proceeds_usd]), [
+    ["payment", SAMPLE, base.product_id, expected],
+    ["payment", SAMPLE, base.product_id, expected],
+    ["refund", SAMPLE, base.product_id, -expected],
+  ]);
+  assert.equal(ledger[0].share_percent, 25);
+  assert.equal(ledger[0].term_months, 12);
+  assert.equal(ledger[0].hold_days, 30);
+}
+console.log("PASS all three monthly plans exclude sandbox and trial events and credit conversions and renewals once, net of refunds");
