@@ -10,6 +10,7 @@
  */
 import { getMode, getUserId, requireUserId } from "@/lib/backend";
 import { getAiPreferences } from "@/lib/ai/config";
+import { photoDecision, type PhotoScreen } from "@/lib/ai/photoSafety";
 import { assessInput } from "@/lib/ai/safety";
 import type {
   AiEnvelope,
@@ -141,15 +142,23 @@ export const aiService = {
     return (await gate({ needsDocs: true })) ?? invokeAi<LabelExtraction>("ai-vision-label", input);
   },
 
-  /** Describe observable features in a symptom photo (never a diagnosis/score).
-   *  Deterministic red-flag routing comes back in `safety`; hand off to guided triage. */
+  /** No image or owner notes leave the device during the review check. */
+  async checkPhotoAvailability(input: { petId: string; area: SymptomObservation["area"]; screen: PhotoScreen }): Promise<AiEnvelope<{revision: string}>> {
+    if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
+    return (await gate({ needsDocs: true })) ?? invokeAi<{ revision: string }>("ai-vision-symptom", {
+      action: "checkAvailability", petId: input.petId, area: input.area, screen: input.screen,
+    });
+  },
+
   async observeSymptomPhoto(input: {
+    screen: PhotoScreen;
     imagePath: string;
     area: "poop" | "skin" | "ear" | "eye" | "teeth";
     petId?: string | null;
     notes?: string | null;
-  }): Promise<AiEnvelope<SymptomObservation>> {
-    return (await gate({ needsDocs: true })) ?? invokeAi<SymptomObservation>("ai-vision-symptom", input);
+  }): Promise<AiEnvelope<SymptomObservation & { revision: string }>> {
+    if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
+    return (await gate({ needsDocs: true })) ?? invokeAi<SymptomObservation & { revision: string }>("ai-vision-symptom", input);
   },
 
   async explain(input: { feature: string; result: unknown }): Promise<AiEnvelope<ExplainReply>> {

@@ -2,6 +2,10 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { pickPhoto, type PhotoSource } from "@/lib/pickPhoto";
 import { FormScrollView } from "@/components/FormScrollView";
+import { UrgentNotice } from "@/components/UrgentNotice";
+import { photoWarning } from "@/lib/ai/photoSafety";
+import { warningSigns } from "@/lib/safetySignals";
+import { assessInput } from "@/lib/ai/safety";
 import { CapabilityDisclosure } from "@/components/CapabilityDisclosure";
 import { Camera, ImagePlus, Lightbulb, Target } from "lucide-react-native";
 import React, { useCallback, useMemo, useState } from "react";
@@ -46,6 +50,9 @@ export default function ScanFlowScreen() {
   if (!scanPet) {setScanPet(selectedPet.id);return null;}
   if (scanPet!==selectedPet.id) return <PrimaryButton label="Pet changed · start a new scan" onPress={()=>router.replace("/scan")}/>;
 
+  const symptom = ["poop","ear","skin","eye","teeth"].includes(type ?? "poop");
+  const concern = symptom && (photoWarning(notes) || warningSigns(notes)[0] || assessInput(notes).banner);
+
   return (
     <FormScrollView
       style={styles.container}
@@ -60,6 +67,7 @@ export default function ScanFlowScreen() {
         For {selectedPet.name} · {category?.hint}
       </Text>
 
+      {symptom && <Text style={{...Fonts.body, color: Colors.red600, marginVertical: Space.sm}}>If you suspect an emergency, contact an emergency vet now. Don’t delay care to take a photo.</Text>}
       {photo && (
         <View style={styles.photoArea}>
           <Image source={{ uri: photo }} accessibilityLabel="Selected photo" style={styles.photo} contentFit="contain" />
@@ -100,15 +108,15 @@ export default function ScanFlowScreen() {
         style={styles.input}
       />
 
-      <PrimaryButton
-        label="Continue to scan preview"
+      {concern ? <UrgentNotice label={concern}/> : <PrimaryButton
+        label={symptom && photo ? "Check for warning signs" : "Continue to scan preview"}
         variant="coral"
         onPress={analyze}
         style={{ marginTop: Space.lg }}
-      />
-      <Text style={styles.footNote}>
-        On the next screen, you can read a photo with AI or start a guided symptom check.
-      </Text>
+      />}
+      {symptom && !concern && <Text style={styles.footNote}>
+        You can use the guided check without AI. Answer the safety questions before reading a symptom photo.
+      </Text>}
     </FormScrollView>
   );
 }

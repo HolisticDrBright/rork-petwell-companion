@@ -1,6 +1,9 @@
+import { PHOTO_QUESTIONS, PHOTO_REVISION } from "../../lib/ai/photoSafety";
 import { expect, test } from "@playwright/test";
 
 test("photo settings preserve the scan and Guided Check saves multiple answers", async ({ page, baseURL }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({width: 390, height: 844});
   const user = {
     id: "f0000000-0000-4000-8000-000000000001",
     email: "test@example.invalid",
@@ -26,6 +29,12 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   let storePhotos = false;
   let uploads = 0;
   let photoReads = 0;
+  let preflights = 0;
+  let paused = true;
+  let liveResult: "detail" | "legacy" | "flag" | "hold" = "detail";
+  let releasePreflight: () => void = () => {};
+  const delayed = new Promise<void>(resolve => { releasePreflight = resolve; });
+  const screen = { revision: PHOTO_REVISION, answers: Object.fromEntries(PHOTO_QUESTIONS.map(q => [q.id, "no"])) };
   let savedAnswers: { question_id: string; answer_id: string; answer_label:string }[] = [];
   const writes: string[] = [];
   await page.addInitScript(() => localStorage.setItem("petwell.onboarded.v1", "true"));
@@ -47,10 +56,19 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
       uploads++;
       body = { Key: path.slice("/storage/v1/object/".length) };
     } else if (path === "/functions/v1/ai-vision-symptom") {
+      const input = request.postDataJSON();
+      expect(input.screen).toEqual(screen);
+      if (input.action === "checkAvailability") {
+        preflights++;
+        if (liveResult === "hold") await delayed;
+        expect(input.imagePath).toBeUndefined();
+        expect(input.notes).toBeUndefined();
+        return route.fulfill({json: paused ? {ok:false, disabled:true, disabledReason:"Paused for veterinary review."} : {ok:true, data:{revision:PHOTO_REVISION}}});
+      }
       photoReads++;
-      body = { ok: true, data: {
+      body = { ok: true, data: { revision: liveResult === "legacy" ? undefined : PHOTO_REVISION,
         area: "ear", quality: "clear", subject:"single_match",
-        observations: [{feature:"surface",value:"red",confidence:"high"}], observedRedFlags: ["none"],
+        observations: [{feature:"surface",value:"red",confidence:"high"}], observedRedFlags: liveResult === "flag" ? ["severe_swelling"] : ["none"],
       } };
     } else if (path === "/rest/v1/symptom_answers") {
       savedAnswers = request.postDataJSON();
@@ -87,8 +105,23 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
     expect(photoReads).toBe(0);
   }
   const photo = `${baseURL}/fixture-photo.png`;
-  await page.goto(`/scan-result?type=ear&photo=${encodeURIComponent(photo)}`);
+  const url = `/scan-result?type=ear&photo=${encodeURIComponent(photo)}`;
   const read = page.getByRole("button", { name: "Read this photo with AI, observations only" });
+  for (const choice of ["gums-yes", "exposure-unsure"]) {
+    await page.goto(url + "&answers=all-no");
+    await page.getByTestId("photo-" + choice).click();
+    await expect(page.getByTestId("urgent-action")).toContainText("Find an emergency vet");
+    await expect(read).toHaveCount(0);
+    await expect(page.getByRole("button", {name:"Continue to guided check"})).toHaveCount(0);
+  }
+  await page.goto(url + "&notes=Possible%20snakebite");
+  await expect(page.getByTestId("urgent-action")).toBeVisible();
+  expect([preflights, uploads, photoReads]).toEqual([0, 0, 0]);
+  await page.goto(url);
+  for (const { id } of PHOTO_QUESTIONS) {
+    await expect(read).toHaveCount(0);
+    await page.getByTestId("photo-" + id + "-no").click();
+  }
   await read.click();
   await expect(page.getByText("Turn on Enable AI features in Settings & privacy.")).toBeVisible();
   await page.getByRole("link", { name: "Open photo settings" }).click();
@@ -113,7 +146,12 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   expect(uploads).toBe(0);
   expect(photoReads).toBe(0);
   await read.click();
+  await expect(page.getByText("Paused for veterinary review.")).toBeVisible();
+  expect([preflights, uploads, photoReads]).toEqual([1, 0, 0]);
+  paused = false;
+  await read.click();
   await expect(page.getByText("red",{exact:true})).toBeVisible();
+  expect(preflights).toBe(2);
   expect(uploads).toBe(1);
   expect(photoReads).toBe(1);
 
@@ -150,4 +188,31 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   await expect(page.getByText("Ear scratching or head shaking",{exact:true}).first()).toBeVisible();
   await expect(page.getByText(/cross-contact risks/).first()).toBeVisible();
   await expect(page.getByText(/sardines|fish.oil|white fish|elimination diet/i)).toHaveCount(0);
+
+  // Each new scan needs new answers. A legacy detail payload cannot escape
+  // validation and a warning from either model takes precedence.
+  for (const example of ["legacy","flag","hold"] as const) {
+    liveResult = example;
+    await page.goto(url);
+    await expect(page.getByTestId("photo-breathing-no")).toBeVisible();
+    await expect(read).toHaveCount(0);
+    for (const {id} of PHOTO_QUESTIONS) await page.getByTestId("photo-" + id + "-no").click();
+    const before = preflights;
+    const uploadsBefore = uploads;
+    await read.click();
+    if (example === "legacy") {
+      await expect(page.getByText(/Photo checks have changed/)).toBeVisible();
+    } else {
+      if (example === "hold") {
+        await expect.poll(() => preflights).toBe(before + 1);
+        await page.getByRole("button", {name:/A warning sign appeared/}).click();
+        releasePreflight();
+        await page.waitForLoadState("networkidle");
+        expect(uploads).toBe(uploadsBefore);
+      }
+      await expect(page.getByTestId("urgent-action")).toBeVisible();
+      await expect(page.getByRole("button", {name:"Continue to guided check"})).toHaveCount(0);
+    }
+    await expect(page.getByText("red",{exact:true})).toHaveCount(0);
+  }
 });

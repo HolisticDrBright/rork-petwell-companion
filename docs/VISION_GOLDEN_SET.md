@@ -1,6 +1,6 @@
 # Petwell photo comparison
 
-The app currently describes observations in stool, skin, ear, eye and dental photos. Its server chooses the configured AI_VISION_MODEL, with gpt-4.1 as the code default. The offline tests use simulated responses. They cannot establish real accuracy or determine which model to use.
+The pending symptom photo workflow uses GPT-6.2 Sol for warning signs followed by GPT-4.1 for eligible details. The setting AI_VISION_MODEL applies to other image tasks. The standalone comparison below tests models independently. It does not activate Petwell's [clinical release control](PHOTO_CLINICAL_REVIEW.md).
 
 ## Prepare a private, labeled set
 

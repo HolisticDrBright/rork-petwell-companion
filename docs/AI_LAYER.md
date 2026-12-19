@@ -45,7 +45,8 @@ NEVER as `EXPO_PUBLIC_*`:
 | `AI_PROVIDER` | `openai` (Anthropic later) | `openai` |
 | `AI_ENABLED` | master switch; `false` disables all AI | `true` |
 | `AI_CHAT_MODEL` | chat/explain/care-plan model | `gpt-4.1-mini` |
-| `AI_VISION_MODEL` | symptom/label vision model | `gpt-4.1` (full-size: trust-critical, low volume) |
+| `AI_VISION_MODEL` | label and document model | `gpt-4.1` |
+| `PETWELL_PHOTO_VET_REVIEW` | server release control for the reviewed symptom photo workflow | unset, photo reading paused. See [veterinary review](PHOTO_CLINICAL_REVIEW.md) |
 | `AI_SUMMARY_MODEL` | record/COA/report model | `gpt-4.1-mini` |
 | `AI_DAILY_BUDGET_CENTS` | global daily cost cap (0 = none) | `0` |
 | `AI_USER_DAILY_LIMIT` | per-user daily call cap (0 = none) | `100` |
@@ -90,10 +91,12 @@ supabase functions deploy ai-vet-report-rewrite ai-record-summary ai-coa-extract
   and never writes `lab_tests`.
 - Care plans are drafts to discuss with a vet; gentle options are suppressed on red
   flags server-side.
-- **Symptom photos** produce *observations only* — no diagnosis, score, or urgency.
-  The model observes visible features; deterministic server rules (`assessInput` on
-  the notes + a fixed observed-red-flag → routing map) decide urgency, and the UI
-  hands off to the rule-based guided triage. Observations are `needs_review`.
+- **Symptom photos** require six owner answers. The app checks for urgent
+  signs before consent, purchases or storage. The authenticated server checks
+  the revision, owner input and release status again before reading a photo.
+  GPT-6.2 Sol screens first. GPT-4.1 returns controlled observations only for
+  eligible photos. An urgent finding at either stage ends the check. Each pass
+  has its own usage record and budget check. See [release controls](PHOTO_CLINICAL_REVIEW.md).
 - Sentry scrubs prompts/records/PII (`sendDefaultPii:false` + `beforeSend`).
 
 ## Roadmap: symptom image knowledge base

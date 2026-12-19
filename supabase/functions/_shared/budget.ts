@@ -3,7 +3,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // Standard uncached token estimates. Explicit rate overrides take precedence.
 export function estimateCostCents(tokensIn:number,tokensOut:number,model="") {
-  const rates=/^gpt-4\.1-mini(?:-|$)/.test(model)?[40,160]:/^gpt-5\.4-mini(?:-|$)/.test(model)?[75,450]:[200,800];
+  const rates=/^gpt-6\.2-sol(?:-|$)/.test(model)?[200,1000]:/^gpt-4\.1-mini(?:-|$)/.test(model)?[40,160]:/^gpt-5\.4-mini(?:-|$)/.test(model)?[75,450]:[200,800];
   const rate=(name:string,fallback:number)=>{
     const n=Number(Deno.env.get(name));
     return Number.isFinite(n)&&n>0?n:fallback;

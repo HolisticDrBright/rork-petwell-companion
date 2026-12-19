@@ -4,6 +4,7 @@ import {guideReferences} from "../lib/integrative/guideReferences";
 import {GUIDES} from "../lib/integrative/pathways";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {PHOTO_QUESTIONS, PHOTO_REVISION, photoDecision, photoWarning} from "../lib/ai/photoSafety";
 import {compareNotes, ownScan, photoNote, photoReport,visualFlags} from "../lib/ai/photoReport";
 import {combinationQuestions} from "../lib/careJourney";
 import {draftRows} from "../lib/labDraft";
@@ -17,6 +18,24 @@ assert.ok(symptom.indexOf("if (textAssess.routing)")<symptom.indexOf("createSign
 assert.ok(!symptom.slice(symptom.indexOf("const userContent")).includes("notes"));
 const ear={area:"ear",quality:"clear",subject:"single_match",observations:[{feature:"surface",value:"red",confidence:"high" as const}],observedRedFlags:["none"]};
 assert.equal(photoReport(ear,"ear").observations.length,1);
+const screen={revision:PHOTO_REVISION,answers:Object.fromEntries(PHOTO_QUESTIONS.map(q=>[q.id,"no"]))};
+assert.equal(photoDecision(screen),"answered");
+assert.equal(photoDecision({...screen,revision:"old"}),"incomplete");
+for(const {id} of PHOTO_QUESTIONS){
+  for(const value of ["yes","unsure"]){
+    assert.equal(photoDecision({revision:"old",answers:{[id]:value}}),"urgent");
+  }
+  assert.equal(photoDecision({...screen,answers:{...screen.answers,[id]:undefined}}),"incomplete");
+}
+for(const text of ["her gums are very pale","snake bite","swollen face","gums look blue","tongue turned gray","black, tarry stool","severe pain"])assert.ok(photoWarning(text),text);
+for(const text of ["pink gums","black coat","white tooth","brown debris"])assert.equal(photoWarning(text),undefined);
+const mixed={...ear,observations:[...ear.observations,{feature:"debris",value:"brown",confidence:"medium"}]};
+assert.equal(photoReport(mixed,"ear",true,"screen").quality,"clear");
+assert.deepEqual(photoReport(mixed,"ear",true,"screen").observations,[]);
+assert.equal(photoReport(mixed,"ear").quality,"unclear");
+const pinkGums={feature:"gums",value:"pink",confidence:"high" as const};
+assert.equal(photoNote("teeth",[pinkGums]),"");
+assert.equal(photoNote("teeth",[pinkGums,{feature:"tooth",value:"white",confidence:"high"}]),"Photo check · teeth · tooth=white");
 for(const change of [{area:"eye"},{quality:"unclear"},{subject:"other"},{subject:"multiple"},{subject:undefined},
  {observations:[]},{observedRedFlags:[]},{observations:[null]},{observations:[{...ear.observations[0],confidence:"medium"}]},
  {observations:[{...ear.observations[0],value:"take this medication"}]},{observations:[...ear.observations,...ear.observations]}]){

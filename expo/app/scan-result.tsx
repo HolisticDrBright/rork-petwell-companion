@@ -1,3 +1,6 @@
+import { PhotoQuestions } from "@/components/ai/PhotoQuestions";
+import { PHOTO_REVISION, photoDecision, photoWarning, type PhotoScreen } from "@/lib/ai/photoSafety";
+import { getUserId } from "@/lib/backend";
 import { photoNote, photoReport, retakeTips } from "@/lib/ai/photoReport";
 import { stagePhotoContext } from "@/lib/triage/store";
 import { CarePause } from "@/components/CarePause";
@@ -66,6 +69,21 @@ type AiArea = (typeof AI_AREAS)[number];
 const CONCERN_FOR: Record<string, string> = { poop: "diarrhea", skin: "skin", ear: "ear", eye: "eye", teeth: "teeth" };
 
 export default function ScanResultScreen() {
+  const router = useRouter();
+  const { type, notes, photo, scanPet } = useLocalSearchParams();
+  const { selectedPet } = usePets();
+  // A switch of account, pet, image, area or notes invalidates every answer
+  // and any in-flight analysis. Never accept safety answers from a deep link.
+  const owner = getUserId();
+  const key = useMemo(() => JSON.stringify([owner, selectedPet?.id, scanPet, type, photo, notes]),
+    [owner, selectedPet?.id, scanPet, type, photo, notes]);
+  if ([type, notes, photo, scanPet].some(Array.isArray)) {
+    return <PrimaryButton label="Invalid photo link · Start a new scan" onPress={() => router.replace("/scan")} />;
+  }
+  return <ScanPreview key={key} />;
+}
+
+function ScanPreview() {
   const { saving, saveError, runSave } = useSaveAction();
   const correction = useSaveAction();
   const router = useRouter();
@@ -76,8 +94,8 @@ export default function ScanResultScreen() {
   // Photo "scoring" of symptom pictures is illustrative only. In production
   // (mockScanEnabled = false) we never present fabricated scores/findings — we
   // offer AI *observations* (opt-in) and route to the real adaptive triage.
-  const mockScan = config.mockScanEnabled;
   const aiArea: AiArea | null = (AI_AREAS as readonly string[]).includes(type ?? "") ? (type as AiArea) : null;
+  const mockScan = config.mockScanEnabled && !(aiArea && photo);
   const guidedConcern = CONCERN_FOR[type ?? ""] ?? "other";
 
   const [correctOpen, setCorrectOpen] = useState<boolean>(false);
@@ -95,9 +113,30 @@ export default function ScanResultScreen() {
   const [kbMatches, setKbMatches] = useState<SymptomKbEntry[]>([]);
   const [uploadedPath, setUploadedPath] = useState<string | null>(null);
 
+  const [savedCorrection, setSavedCorrection] = useState("");
+  const [answers, setAnswers] = useState<PhotoScreen["answers"]>({});
+  const screen = useMemo(() => ({revision: PHOTO_REVISION, answers}), [answers]);
+  const decision = photoDecision(screen);
+  const ownerNotes = [notes, savedCorrection].filter(Boolean).join("\n");
+  const concern = aiArea && (photoWarning(ownerNotes) || warningSigns(ownerNotes)[0] || aiService.assessInput(ownerNotes).banner);
+  const stopped = React.useRef(false);
+  const running = React.useRef(false);
+  React.useEffect(() => {
+    stopped.current = false;
+    return () => { stopped.current = true; };
+  }, []);
+  const stopForHelp = () => {
+    stopped.current = true;
+    setUrgentRouting(true);
+  };
+
   const onAnalyzeAi = useCallback(async () => {
     if (!selectedPet || !aiArea || !photo) return;
-    if (aiService.assessInput(notes || "").routing) { setUrgentRouting(true); return; }
+    if (concern || decision === "urgent") { setUrgentRouting(true); return; }
+    if (decision !== "answered" || correctOpen || running.current || stopped.current) return;
+    running.current = true;
+    const owner = getUserId();
+    const cancelled = () => stopped.current || owner !== getUserId();
     setAiBusy(true);
     setAiNote(null);
     setAiNeedsSettings(false);
@@ -109,7 +148,16 @@ export default function ScanResultScreen() {
         setAiNeedsSettings(!!availability.settingsRequired);
         return;
       }
+      if (cancelled()) return;
+      const ready = await aiService.checkPhotoAvailability({ petId: selectedPet.id, area: aiArea, screen });
+      if (cancelled()) return;
+      if (ready.safety?.routing) { setUrgentRouting(true); return; }
+      if (!ready.ok || ready.data?.revision !== PHOTO_REVISION) {
+        setAiNote(ready.disabledReason ?? "Photo reading is unavailable. You can still use the guided check or save your notes.");
+        return;
+      }
       const path = uploadedPath ?? (await aiService.uploadScanImage(photo));
+      if (cancelled()) return;
       if (!path) {
         setAiNote("Couldn't upload the photo — please try again.");
         return;
@@ -119,8 +167,10 @@ export default function ScanResultScreen() {
         imagePath: path,
         area: aiArea,
         petId: selectedPet.id,
-        notes: notes || undefined,
+        notes: ownerNotes || undefined,
+        screen,
       });
+      if (cancelled()) return;
       if (res.safety?.routing || res.data?.observedRedFlags?.some(f=>f!=="none")) { setUrgentRouting(true); return; }
       if (res.disabled) {
         setAiNote(res.disabledReason ?? "Turn on AI and document processing in Settings to read photos.");
@@ -132,6 +182,10 @@ export default function ScanResultScreen() {
       }
       const checked=photoReport(res.data,aiArea);
       if (checked.observedRedFlags.some(f=>f!=="none")) {setUrgentRouting(true);return;}
+      if (res.data.revision !== PHOTO_REVISION) {
+        setAiNote("Photo checks have changed. Please start a new check or contact your vet.");
+        return;
+      }
       setAiObs(checked as SymptomObservation);
       if(checked.quality!=="clear") return;
       setAiBanner(res.safety?.banner ?? null);
@@ -142,15 +196,16 @@ export default function ScanResultScreen() {
         observations: checked.observations,
         summary: checked.summary,
       });
+      if (cancelled()) return;
       setKbMatches(kb.filter(k=>k.reviewStatus==="vet_reviewed"));
     } catch {
       setAiNote("Couldn’t process this photo. You can still use the guided check.");
     } finally {
+      running.current = false;
       setAiBusy(false);
     }
-  }, [selectedPet, aiArea, photo, notes, uploadedPath]);
+  }, [selectedPet, aiArea, photo, ownerNotes, concern, decision, correctOpen, screen, uploadedPath]);
 
-  const [savedCorrection, setSavedCorrection] = useState("");
   const scanText = [notes?.trim(), savedCorrection && "Owner correction · " + savedCorrection,
     !savedCorrection && confirmed && aiObs && aiArea && photoNote(aiArea, aiObs.observations)]
     .filter(Boolean).join("\n");
@@ -167,6 +222,10 @@ export default function ScanResultScreen() {
       setCorrectOpen(false);
       return;
     }
+    if (aiArea && (photoWarning(note) || warningSigns(note).length || aiService.assessInput(note).routing)) {
+      setUrgentRouting(true);
+      return;
+    }
     if (mode === "remote") {
       await scanService.saveCorrection({ scanType: type ?? "scan", note });
     }
@@ -174,7 +233,7 @@ export default function ScanResultScreen() {
     setConfirmed(false);
     setCorrected(true);
     setCorrectOpen(false);
-  }), [correctText, mode, type, runCorrection]);
+  }), [correctText, mode, type, runCorrection, aiArea]);
 
   const saveToTimeline = useCallback(() => runSave(async () => {
     if (!selectedPet) return;
@@ -212,7 +271,14 @@ export default function ScanResultScreen() {
   if (!selectedPet) return <NoPetSelected />;
   if(scanPet && scanPet!==selectedPet.id) return <PrimaryButton label="Pet changed · start a new scan" onPress={()=>router.replace("/scan")}/>;
   const flag = warningSigns([notes, savedCorrection, aiObs?.summary, ...((aiObs?.observations ?? []).map(o => o.feature + " " + o.value))].join(". "))[0];
+  if (concern) return <CarePause label={concern}/>;
+  if (decision === "urgent") return <CarePause label="Contact an emergency vet now. Don’t wait for a photo check." />;
   if (urgentRouting || flag || kbMatches.some(k => k.urgency === "emergency")) return <CarePause label={flag || "Possible emergency sign in this check"} />;
+
+  if (photo && aiArea && decision === "incomplete") {
+    return <PhotoQuestions pet={selectedPet.name} answers={answers}
+      answer={(id, value) => setAnswers(previous => ({...previous, [id]: value}))} />;
+  }
 
   return (
     <FormScrollView
@@ -235,6 +301,15 @@ export default function ScanResultScreen() {
           </View>
         ) : null}
       </View>
+
+      {!!photo && aiArea && (
+        <View style={{ gap: 6, marginTop: Space.sm }}>
+          <Text style={Fonts.body}>Photos can miss emergencies and misread gum color. If you’re worried, contact an emergency vet now.</Text>
+          <Pressable onPress={stopForHelp} accessibilityRole="button" style={{paddingVertical: 12}}>
+            <Text style={{...Fonts.body, color: Colors.red600, fontWeight: "700"}}>A warning sign appeared · Get urgent help</Text>
+          </Pressable>
+        </View>
+      )}
 
       {mockScan ? (
         <>
@@ -295,6 +370,7 @@ export default function ScanResultScreen() {
                   <Sparkles size={16} color={Colors.teal700} />
                   <Text style={styles.aiTitle}>AI photo observations</Text>
                 </View>
+                {aiArea === "teeth" && <Text style={{...Fonts.body, color: Colors.red600}}>Lighting can hide pale or blue gums. If you’ve noticed unusual paleness or a blue tint, contact an emergency vet now, even if you only see tooth details below.</Text>}
                 <Text style={styles.aiSummary}>{aiObs.summary}</Text>
                 {aiObs.quality!=="clear" && <Text style={Fonts.body}>{retakeTips[aiArea]}</Text>}
                 {aiObs.observations.length > 0 ? (
@@ -346,18 +422,17 @@ export default function ScanResultScreen() {
               <View style={styles.previewBanner}>
                 <Text style={styles.previewTitle}>Read this photo with AI</Text>
                 <Text style={styles.previewBody}>
-                  Optional: AI can describe what&apos;s visible (color, redness, blood, discharge) as
-                  observations — never a diagnosis or score. The guided check makes the actual assessment.
+                  Two AI checks can review the same photo. The first looks for visible warning signs. The second describes details for you to confirm. Neither can diagnose your pet or rule out an emergency.
                 </Text>
                 <Pressable
                   onPress={onAnalyzeAi}
-                  disabled={aiBusy}
+                  disabled={aiBusy || correctOpen || saving}
                   accessibilityRole="button"
                   accessibilityLabel="Read this photo with AI, observations only"
                   style={({ pressed }) => [styles.previewCta, pressed && { opacity: 0.85 }]}
                 >
                   {aiBusy ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color="#fff" accessibilityLabel="Checking photo" />
                   ) : (
                     <Text style={styles.previewCtaText}>Read photo (observations only)</Text>
                   )}
@@ -437,7 +512,7 @@ export default function ScanResultScreen() {
           <SaveStatus saving={correction.saving} saveError={correction.saveError} />
         </View>
       ) : (
-        <Pressable style={styles.correctRow} onPress={() => setCorrectOpen(true)}>
+        <Pressable disabled={aiBusy || saving} style={styles.correctRow} onPress={() => setCorrectOpen(true)}>
           <Pencil size={15} color={Colors.teal700} />
           <Text style={styles.correctText}>
             {corrected ? (mode === "remote" ? "Correction saved · edit again" : "Edit correction for this session") : "Something off? Correct this result by hand"}

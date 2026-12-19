@@ -18,7 +18,7 @@ export function ownScan(path:string,owner:string) {
   return path.split("/")[0]===owner && /^[a-zA-Z0-9-]+\/ai-scan-\d+-[a-z0-9]+\.jpg$/.test(path);
 }
 export type Feature = {feature:string;value:string;confidence:"high"|"medium"|"low"};
-export function photoReport(raw:unknown, requested:string, safe=true) {
+export function photoReport(raw:unknown, requested:string, safe=true, stage: "screen" | "detail" = "detail") {
   const r=(raw && typeof raw==="object"?raw:{}) as Record<string,unknown>;
   const rows=Array.isArray(r.observations)?r.observations:[];
   const flags=Array.isArray(r.observedRedFlags)?r.observedRedFlags:[];
@@ -29,19 +29,24 @@ export function photoReport(raw:unknown, requested:string, safe=true) {
   for (const o of rows) {
     if (o?.feature==="gums" && ["pale","bluish"].includes(o.value) && !observedRedFlags.includes("pale_or_bluish_gums")) observedRedFlags.push("pale_or_bluish_gums");
     if (!o || typeof o.feature!=="string" || !Object.prototype.hasOwnProperty.call(allowed,o.feature)
-      || !allowed[o.feature].includes(o.value) || o.confidence!=="high" || observations.some(p=>p.feature===o.feature)) {
+      || !allowed[o.feature].includes(o.value) || !["high","medium","low"].includes(o.confidence) || observations.some(p=>p.feature===o.feature)) {
       valid=false;
       continue;
     }
-    observations.push({feature:o.feature,value:o.value,confidence:"high"});
+    // Sol's confidence in a secondary non-urgent detail is not an image
+    // quality rating. Only the detail pass can author owner-facing rows.
+    if (stage === "detail" && o.confidence !== "high") valid=false;
+    observations.push({feature:o.feature,value:o.value,confidence:o.confidence});
   }
-  const clear=safe && valid && !observedRedFlags.length && r.area===requested && r.quality==="clear" && r.subject==="single_match";
+  // Photos have misread pale gums as pink. Never display, save, or hand off that inference.
+  const details = observations.filter(o => !(o.feature === "gums" && o.value === "pink"));
+  const clear=safe && details.some(o => o.confidence === "high") && valid && !observedRedFlags.length && r.area===requested && r.quality==="clear" && r.subject==="single_match";
   const mismatch=r.subject==="wrong_area" || r.subject==="other" || (typeof r.area==="string" && requested!==r.area);
   return {
     area:requested, quality:clear?"clear" as const:mismatch?"not_applicable" as const:"unclear" as const,
     subject:clear?"single_match":mismatch?"wrong_area":"uncertain",
     summary:clear?"Visible details to check against the photo.":mismatch?"This photo may show a different subject or area.":"There isn’t enough reliable detail to describe this photo.",
-    observations:clear?observations:[], observedRedFlags:observedRedFlags.length?observedRedFlags:["none"],
+    observations:clear && stage==="detail"?details:[], observedRedFlags:observedRedFlags.length?observedRedFlags:["none"],
   };
 }
 
