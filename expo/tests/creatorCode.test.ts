@@ -56,6 +56,7 @@ import {
   type PayoutRow,
 } from "../lib/creatorPayout";
 import { CREATOR_CODE_ATTRIBUTE, parseCheck } from "../lib/creatorCode";
+import "./referralLink.test";
 import { OWNED_TABLES } from "../services/ownedTables";
 
 // ── The shape of a code ─────────────────────────────────────────────────────

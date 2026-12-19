@@ -3803,6 +3803,7 @@ export type Database = {
       check_creator_code: { Args: { p_code: string }; Returns: Json };
       redeem_creator_code: { Args: { p_code: string }; Returns: Json };
       my_creator_code: { Args: Record<string, never>; Returns: Json };
+      my_beta_referral: { Args: { p_action: string; p_code: string }; Returns: Json };
       admin_creator_payouts: {
         Args: { p_quarter_start: string; p_as_of?: string };
         Returns: {

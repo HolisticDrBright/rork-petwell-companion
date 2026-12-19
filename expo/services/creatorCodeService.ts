@@ -86,6 +86,10 @@ const syncer = creatorCodeSyncer({
 });
 
 export const creatorCodeService = {
+  refreshAfterReferral() {
+    syncer.forget();
+    void syncer.sync();
+  },
   /**
    * Whether this server has creator codes at all. An app build can reach a
    * phone before the database change that adds them; until then there is

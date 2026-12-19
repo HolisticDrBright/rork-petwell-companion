@@ -28,7 +28,7 @@ export const COPYRIGHT_LINE = "© 2026 The Holistic Approach LLC. All rights res
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
-  lastUpdated: "December 16, 2026",
+  lastUpdated: "December 19, 2026",
   intro: [
     "Petwell helps you track and understand your pet's health. This policy explains what we collect, how it is used, who helps us process it, and the control you have. It is written to be read by a person, not just a lawyer.",
   ],
@@ -39,7 +39,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         "Your account: Petwell requires an account, so we collect your email address and a password. The password is handled by our sign-in provider and is never visible to us in readable form.",
         "Your pet's records: pet profiles (name, species, breed, age, weight, conditions, allergies, and an optional photo), the logs you add (food, stool, skin, weight, activity, medications, symptoms), triage answers, reminders, and the photos, documents, and notes you choose to attach or scan. You decide what to enter.",
         "Medical ID: if you fill in a pet's Medical ID, we store what you add to it: blood type, microchip number, the name, phone number, and address of your vet and emergency vet, a short note, and the names and phone numbers of up to four people to call. The conditions, allergies, medications, and vaccines shown on the card are read from the records you already keep in Petwell. If you list another person as a contact, make sure they are happy to have their number on the card.",
-        "Creator code: if a creator or a rescue sent you to Petwell and you enter their code, we store which code your account holds and when you entered it. Entering one is optional, and a code cannot be changed once it has been entered.",
+        "Referral links and creator codes are optional. Petwell can fill in a code from a partner link or Google Play install. You can remove it before signup. If you save a referral with an iPhone beta request, we use the email you provide for the request. We match a protected version of that address to your verified new account for up to 30 days. You can confirm or skip the match. We store the applied code and date with your account. The first applied code stays. A partner may earn a commission at no extra cost to you.",
       ],
     },
     {

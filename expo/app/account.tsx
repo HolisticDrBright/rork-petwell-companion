@@ -1,8 +1,8 @@
 import * as Linking from "expo-linking";
 import { requestPasswordReset } from "@/lib/authRecovery";
-import { Link, Stack, useRouter } from "expo-router";
+import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Check, LogOut, Mail, ShieldCheck } from "lucide-react-native";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { CreatorCodeField, useCreatorCodeEntry } from "@/components/CreatorCode";
@@ -12,6 +12,9 @@ import Colors, { Fonts, Radius, Space } from "@/constants/colors";
 import { usePets } from "@/providers/PetProvider";
 import { resendSignupConfirmation } from "@/lib/backend";
 import { exportJson } from "@/lib/report/export";
+import { singleReferral } from "@/lib/referralLink";
+import { installationReferral } from "@/services/installReferral";
+import { creatorCodeService } from "@/services/creatorCodeService";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,7 +22,8 @@ export default function AccountScreen() {
   const router = useRouter();
   const { authEmail, isAuthenticated, canUseAuth, signUp, signIn, signOut, hasDeviceData, deviceData } = usePets();
 
-  const [mode, setMode] = useState<"signup" | "signin" | "reset">("signin");
+  const ref = singleReferral(useLocalSearchParams<{ ref?: string | string[] }>().ref);
+  const [mode, setMode] = useState<"signup" | "signin" | "reset">(ref ? "signup" : "signin");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [busy, setBusy] = useState<boolean>(false);
@@ -29,6 +33,24 @@ export default function AccountScreen() {
   // Optional, and only on "Create account": the code of the creator or rescue who sent this person.
   const creatorCode = useCreatorCodeEntry();
   const confirmCreatorCode = creatorCode.confirm;
+  const changeCreatorCode = creatorCode.change;
+  const edited = useRef(false);
+  const submitting = useRef(false);
+  const [source, setSource] = useState<string | null>(null);
+  useEffect(() => {
+    if (isAuthenticated || !canUseAuth || edited.current) return;
+    let cancelled = false;
+    void (async () => {
+      const code = ref ?? await installationReferral();
+      if (!code || cancelled || edited.current || submitting.current) return;
+      const check = await creatorCodeService.check(code);
+      if (!check.valid || check.code !== code || cancelled || edited.current || submitting.current) return;
+      changeCreatorCode(code);
+      setSource(check.name);
+      setMode(previous => previous === "reset" ? previous : "signup");
+    })().catch(() => { /* An unavailable referral must never block ordinary signup. */ });
+    return () => { cancelled = true; };
+  }, [ref, isAuthenticated, canUseAuth, changeCreatorCode]);
 
   const emailValid = EMAIL_RE.test(email.trim());
   const passwordValid = mode === "reset" || password.length >= (mode === "signup" ? 8 : 6);
@@ -37,6 +59,7 @@ export default function AccountScreen() {
 
   const changeMode = (nextMode: typeof mode) => {
     if (nextMode === mode) return;
+    if (nextMode !== "signup") edited.current = true;
     setMode(nextMode);
     setPassword("");
     setError(null);
@@ -45,6 +68,7 @@ export default function AccountScreen() {
 
   const submit = useCallback(async () => {
     if (!canSubmit) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -64,6 +88,8 @@ export default function AccountScreen() {
       const res = mode === "signup" ? await signUp(email, password, Linking.createURL("account"), referredBy) : await signIn(email, password);
       if (res.needsConfirmation) setConfirmationEmail(email.trim().toLowerCase());
       if (!res.ok) { setError(res.error ?? "Something went wrong."); return; }
+      edited.current = true;
+      void installationReferral(true);
       if (res.needsConfirmation) {
         setPassword("");
         return;
@@ -72,7 +98,10 @@ export default function AccountScreen() {
       router.replace("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Account services are unavailable. Please try again.");
-    } finally { setBusy(false); }
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   }, [canSubmit, mode, email, password, signUp, signIn, router, confirmCreatorCode]);
 
   const resendConfirmation = async () => {
@@ -226,7 +255,17 @@ export default function AccountScreen() {
                 returnKeyType="go"
               />
             </View> : null}
-            {mode === "signup" ? <CreatorCodeField entry={creatorCode} editable={!busy} /> : null}
+            {mode === "signup" && source ? (
+              <Text accessibilityLiveRegion="polite" style={styles.body}>
+                Referred by {source}. We filled in their code. You can remove it before creating your account.
+              </Text>
+            ) : null}
+            {mode === "signup" ? <CreatorCodeField entry={{ ...creatorCode, change: next => {
+              edited.current = true;
+              setSource(null);
+              void installationReferral(true);
+              changeCreatorCode(next);
+            } }} editable={!busy} /> : null}
 
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
             {showConfirmation ? (

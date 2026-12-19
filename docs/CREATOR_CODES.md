@@ -149,8 +149,55 @@ value and production events.
 
 ### 5. Add creators
 
-In the SQL editor. A code is 3 to 20 capital letters and digits, and no two creators
-can share one.
+For website applicants, review the public name and preferred code in the contact's first
+Petwell application note. Once terms are agreed, move the Petwell Affiliates card to
+Approved. Leave the referral field empty for a new applicant. The approval service
+registers a unique code, saves it on the contact and sends the partner their link.
+The applicant's requested code is optional and availability is checked at approval.
+The link displays the code and can carry it to the signup form. On iPhone beta
+requests the website can also save the referral for a new account. Manual entry
+remains available before payment.
+
+#### First-install verification
+
+- The website validates one active code. The mobile **Open in Petwell** action uses
+  `petwell://join?ref=CODE`. Verify cold and warm launches, a prefilled signup
+  form, an editable choice and a first sign-in that mirrors the assigned code.
+  A visit alone must never change an existing account.
+- With the app uninstalled, follow a real affiliate link. Request beta access with
+  matching selected. In the new build create an account with the same email
+  within 30 days, verify the address and sign in. Confirm the displayed partner
+  with one tap. Verify the assigned partner on Pro and repeat the sign-in.
+  Repeat on a fresh test identity and skip the referral. Check opt-out, different
+  email, old accounts, manual entry taking priority, outages and the expired case.
+- Site intake calls petwell-referral-intake only after the normal beta request succeeds.
+  The intake checks the dedicated inter-service key. The private lookup stores a
+  keyed digest of the normalized email, the partner, the code and the request time.
+  The first request stays until consumed or expired. Access expires at 30 days.
+  Expired rows are removed on subsequent intake or lookup. The verified account
+  must be new and eligible. Applying uses the existing first-code rule in one
+  transaction. No ad ID, clipboard read, IP matching or silent email claim is used.
+- The current website offers iPhone beta access. When the Google Play listing is
+  available, mark its official details anchor with `data-petwell-play`. Verify
+  that the nested Play referrer contains `utm_source=petwell_partner&ref=CODE`.
+  Test through Play on a fresh installation and confirm that clearing the code
+  or signing out prevents reuse by another account on the same installation.
+- A public iOS App Store launch needs its own handoff. A normal store URL has no
+  guaranteed delivery of an arbitrary referral. For selected partners, an approved
+  custom product page can open the join URL on iOS 18 or newer when the customer
+  taps Open from that page. Retain the email option and manual fallback.
+- Before announcing availability, verify on physical devices with a released
+  build, then check attribution on a sandbox purchase and refund. The existing
+  TestFlight binary does not include these changes.
+
+This requires migration `20261219180000_affiliate_approval.sql`, the private
+`petwell-affiliate-issuer` service and the verified approval workflow. Approving
+again does not resend a completed welcome. Existing manually assigned codes stay
+under manual management. Do not pre-create a website applicant's code in SQL.
+
+For separately managed creators only, the SQL editor examples below illustrate
+direct registration and retirement. Codes are unique and contain 3 to 20 uppercase
+letters or digits.
 
 ```sql
 -- On the standard terms: 25%, 12 months, 30-day hold.
