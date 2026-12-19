@@ -39,6 +39,6 @@ On 19 December 2026 both the Production Server URL and Sandbox Server URL were s
 
 ## Open checks
 
-- RevenueCat showed no Apple notifications received at verification time. Check the Apple server notification status in [RevenueCat](https://app.revenuecat.com/projects/b31fcbc0/apps/app564740ba82) after a sandbox renewal or refund. Verify the corresponding transaction and check that sandbox activity leaves affiliate balances unchanged. The separate RevenueCat-to-Petwell webhook test does not verify this Apple delivery.
+- On 19 December, an iPhone started a US Individual sandbox trial in build 16 despite the checkout displaying regular prices. [RevenueCat](https://app.revenuecat.com/projects/b31fcbc0/apps/app564740ba82) received an Apple notification in the same minute and reported an active trial. Petwell verified sandbox access, allowed AI and enforced the one-pet limit. No live payment or payout was recorded. This test account has no affiliate code. Verify conversion, renewal and refund separately, keeping production commissions at zero throughout.
 - Complete the iPhone checks above. Apple review notes and US localizations are saved. Attach genuine subscription screenshots, prepare the review account, and [submit the first subscriptions with the app version](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/) when release is approved.
 - Verify the first actual payment, renewal and refund against store reports before approving a payout. No public sales or real transfers were started.
