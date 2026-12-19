@@ -151,6 +151,17 @@ function expectedScore(species: Species, events: EventRow[]) {
   );
 }
 
+test("Settings is available before adding a pet", async ({ page, context }) => {
+  await standIn("dog").serve(context);
+  await signIn(page, PETS.dog.name);
+  await context.route(`${API}/rest/v1/pet_profiles**`, route => route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.reload();
+  await expect(page.getByText("Add your first pet", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
 for (const species of ["cat", "dog"] as const) {
   const pet = PETS[species];
   const second = PETS[other(species)];
@@ -225,19 +236,36 @@ for (const species of ["cat", "dog"] as const) {
     // On the smallest phone the app supports, nothing sits on top of anything else:
     // the status line is whole, and the three shortcuts fit side by side.
     await page.setViewportSize({ width: 320, height: 568 });
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    await expect(settings).toHaveText("Settings");
+    const controls = await Promise.all(["All tools", `Log something for ${pet.name}`, "Reminders", "Settings"]
+      .map(async id => ({ id, ...(await page.getByRole("button", { name: id, exact: true }).boundingBox())! })));
+    for (const button of controls) {
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
     // "pet-carousel", not "pet-switcher": the Scan tab, visited above, keeps its own switcher mounted.
     const boxes = await Promise.all(["pet-carousel", "home-shortcut-medical-id", "home-shortcut-scan", "home-shortcut-ask", "home-status-line"]
       .map(async id => ({ id, ...(await page.getByTestId(id).boundingBox())! })));
-    const log = (await page.getByRole("button", { name: `Log something for ${pet.name}` }).boundingBox())!;
+    boxes.push(...controls);
     const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
       Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1;
     for (const box of boxes) {
-      expect(overlaps(box, log), `${box.id} is not covered by the Log button`).toBe(false);
       expect(box.x, `${box.id} starts on screen`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${box.id} ends on screen`).toBeLessThanOrEqual(320);
       for (const next of boxes) if (next !== box) expect(overlaps(box, next), `${box.id} and ${next.id}`).toBe(false);
     }
     expect(await status.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole("button", { name: /Petwell Pro/ }).click();
+    await expect(page).toHaveURL(/\/premium$/);
+    await expect(page.getByText(/Proposed 14-day free trial/)).toBeVisible();
+    await expect(page.getByText(/Preview only\. Nothing starts or renews here/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /with Apple/ })).toHaveCount(0);
+    await page.goBack();
+    await page.goBack();
 
     // Logging is still one tap from home.
     await page.getByRole("button", { name: `Log something for ${pet.name}` }).click();

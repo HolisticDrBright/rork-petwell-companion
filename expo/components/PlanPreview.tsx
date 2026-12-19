@@ -10,7 +10,8 @@ export function PlanPreview(){
  const suggested=planForOwnedPets(pets);
  return <Card style={{gap:14,marginTop:Space.md}}>
    <Text style={Fonts.h3}>Explore proposed pricing</Text>
-   <Text style={Fonts.bodySoft}>Preview only · USD · {TRIAL_DAYS} days proposed for eligible new subscribers. Nothing starts or renews here.</Text>
+   <Text style={Fonts.body}>Proposed {TRIAL_DAYS}-day free trial for eligible new subscribers, then the monthly price shown in USD.</Text>
+   <Text style={Fonts.bodySoft}>Preview only. Nothing starts or renews here.</Text>
    <Text style={Fonts.body}>How many pets do you own?</Text>
    <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
      {[1,2,3,4,5].map(n=><Pressable accessibilityRole="radio" accessibilityState={{checked:n===pets}} accessibilityLabel={n===5?"Five or more pets":n+" pets"} key={n} onPress={()=>setPets(n)} style={{backgroundColor:n===pets?Colors.teal700:Colors.cream2,padding:14,borderRadius:14,minWidth:44}}>

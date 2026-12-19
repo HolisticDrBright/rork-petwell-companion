@@ -14,6 +14,10 @@ import type {
  */
 export type { CustomerInfo, PurchasesOffering, PurchasesOfferings, PurchasesPackage };
 
+/** A missing or inconclusive answer is not a rejection. Apple confirms at checkout. */
+export type TrialEligibility = "eligible" | "ineligible" | "unknown";
+export type TrialEligibilityByProduct = Partial<Record<string, TrialEligibility>>;
+
 /** Outcome of presenting a paywall (platform-agnostic mirror of PAYWALL_RESULT). */
 export type PaywallOutcome = "purchased" | "restored" | "cancelled" | "not_presented" | "error";
 
@@ -50,7 +54,7 @@ export interface SubscriptionService {
   signOut(): Promise<void>;
   getSnapshot(): Promise<SubscriptionSnapshot>;
   getOfferings(): Promise<PurchasesOfferings | null>;
-  eligibleTrials(productIds: string[]): Promise<string[]>;
+  getTrialEligibility(productIds: string[]): Promise<TrialEligibilityByProduct>;
   purchasePackage(pkg: PurchasesPackage): Promise<PurchaseOutcome>;
   restore(): Promise<PurchaseOutcome>;
   /** Present the RevenueCat Paywall UI (optionally for a specific offering). */

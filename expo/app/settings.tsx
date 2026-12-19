@@ -37,6 +37,7 @@ import { exportJson } from "@/lib/report/export";
 import { usePets } from "@/providers/PetProvider";
 import { useSubscription } from "@/providers/SubscriptionProvider";
 import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
+import { TRIAL_DAYS } from "@/lib/purchases/plans";
 import { DEFAULT_PRIVACY, privacyService, type PrivacyKey, type PrivacyPrefs } from "@/services";
 import { aiService } from "@/services/aiService";
 
@@ -345,14 +346,14 @@ export default function SettingsScreen() {
       <Stack.Screen options={{ title: "Settings & privacy" }} />
 
       {/* Premium banner — export does NOT require this */}
-      <Pressable onPress={() => router.push("/premium")} style={({ pressed }) => [styles.premiumBanner, pressed && { opacity: 0.92 }]}>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/premium")} style={({ pressed }) => [styles.premiumBanner, pressed && { opacity: 0.92 }]}>
         <View style={styles.crownWrap}>
           <Crown size={22} color={Colors.amber500} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.premiumTitle}>{isPro ? "Petwell Pro active" : "Petwell Pro"}</Text>
           <Text style={styles.premiumSub}>
-            {isPro ? "Review your subscription" : PRO_SALES_ENABLED ? "View plans for your household" : "New Pro subscriptions are paused"}
+            {isPro ? "Review your subscription" : PRO_SALES_ENABLED ? `View plans and ${TRIAL_DAYS}-day free trial eligibility` : "New Pro subscriptions are paused"}
           </Text>
         </View>
         <ChevronRight size={20} color="rgba(255,255,255,0.8)" />

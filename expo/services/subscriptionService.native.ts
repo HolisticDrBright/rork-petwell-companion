@@ -4,7 +4,7 @@ import RevenueCatUI from "react-native-purchases-ui";
 import { getAuthInfo } from "@/lib/backend";
 import { ENTITLEMENT_ID, PRO_SALES_ENABLED, REVENUECAT_API_KEY, isPurchasesConfigured } from "@/lib/purchases/config";
 import { householdOfferReady, IOS_HOUSEHOLD_OFFERING } from "@/lib/purchases/plans";
-import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot } from "@/lib/purchases/types";
+import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot, TrialEligibilityByProduct } from "@/lib/purchases/types";
 
 async function storeOffers() {
   const offers = await Purchases.getOfferings();
@@ -113,12 +113,23 @@ export const subscriptionService:SubscriptionService={
       return await matches(owner,version) ? offers : null;
     } catch {return null;}
   },
-  async eligibleTrials(productIds){
-    if (!PRO_SALES_ENABLED || !await matches(identity,revision))return [];
+  async getTrialEligibility(productIds) {
+    const owner = identity, version = revision;
+    if (!PRO_SALES_ENABLED || !await matches(owner, version)) return {};
     try {
-      const results=await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
-      return productIds.filter(id=>results[id]?.status===Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE);
-    } catch {return [];}
+      const results = await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
+      if (!await matches(owner, version)) return {};
+      const status = Purchases.INTRO_ELIGIBILITY_STATUS;
+      const trials: TrialEligibilityByProduct = {};
+      for (const id of productIds) {
+        const answer = results[id]?.status;
+        if (answer === status.INTRO_ELIGIBILITY_STATUS_ELIGIBLE) trials[id] = "eligible";
+        else if (answer === status.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ||
+                 answer === status.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS) trials[id] = "ineligible";
+        else trials[id] = "unknown";
+      }
+      return trials;
+    } catch { return {}; }
   },
   async purchasePackage(pkg){
     if(!PRO_SALES_ENABLED || Platform.OS!=="ios")return {ok:false,isPro:false,error:"Purchases are unavailable."};

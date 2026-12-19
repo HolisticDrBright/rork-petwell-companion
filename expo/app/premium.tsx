@@ -26,20 +26,24 @@ export default function PremiumScreen() {
     } catch { setStatus("Could not connect to the store. Please try again."); }
     finally { setBusy(false); }
   };
-  return <ScrollView style={{ backgroundColor: Colors.cream }} contentContainerStyle={{ padding: Space.md }}>
-    <Stack.Screen options={{ title: "Petwell Pro", headerShown: true }} />
-    <Card style={{ gap: 16 }}>
-      <Text style={Fonts.h3}>{isPro ? "Your Pro subscription" : PRO_SALES_ENABLED ? "Petwell Pro" : "Pro plans are not available yet"}</Text>
+  const management = <Card style={{ gap: 16 }}>
+      <Text style={Fonts.h3}>{isPro ? "Your Pro subscription" : PRO_SALES_ENABLED ? "Already subscribed?" : "Pro plans are not available yet"}</Text>
       {!PRO_SALES_ENABLED && <Text style={Fonts.bodySoft}>New Pro purchases are paused. Current features and data export remain available.</Text>}
-      <Text style={Fonts.bodySoft}>Already subscribed? Restore your purchase or manage your plan through your store account.</Text>
+      <Text style={Fonts.bodySoft}>Restore your purchase or manage your plan through your store account.</Text>
       {isSupported ? <>
         <PrimaryButton label="Restore purchases" disabled={busy} variant="outline" onPress={() => run("restore")} />
         <PrimaryButton label="Manage subscription" disabled={busy} variant="outline" onPress={() => run("manage")} />
       </> : <Text style={Fonts.bodySoft}>To restore purchases or manage a subscription, use the app on the device where you subscribed, or your store account settings.</Text>}
       {status ? <Text accessibilityRole="alert" style={Fonts.small}>{status}</Text> : null}
-    </Card>
-    <CreatorCodeCard />
-    {PRO_SALES_ENABLED ? <HouseholdCheckout /> : <PlanPreview />}
+    </Card>;
+  const plansFirst = PRO_SALES_ENABLED && !isPro;
+  return <ScrollView style={{ backgroundColor: Colors.cream }} contentContainerStyle={{ padding: Space.md, gap: Space.md }}>
+    <Stack.Screen options={{ title: "Petwell Pro", headerShown: true }} />
+    {!plansFirst && management}
+    {PRO_SALES_ENABLED
+      ? <HouseholdCheckout><CreatorCodeCard /></HouseholdCheckout>
+      : <><CreatorCodeCard /><PlanPreview /></>}
+    {plansFirst && management}
     {subscriptionService.canRedeemOffer ? <Card style={{marginTop:Space.md,gap:12}}>
       <Text style={Fonts.h3}>Private App Store offer</Text>
       <Text style={Fonts.bodySoft}>Only use an offer from your invitation here. Check the price, duration and renewal terms on Apple’s screen. Public creator codes go in the separate creator field.</Text>

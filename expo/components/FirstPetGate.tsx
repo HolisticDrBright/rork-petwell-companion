@@ -1,8 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { PawPrint, Plus, Sparkles } from "lucide-react-native";
+import { PawPrint, Plus, Settings, Sparkles } from "lucide-react-native";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/components/ui";
@@ -32,7 +32,14 @@ export function FirstPetGate() {
   }, [loadDemoProfile]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + Space.xl, paddingBottom: insets.bottom + Space.lg }]}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + Space.sm, paddingBottom: insets.bottom + Space.lg }]}>
+      <PrimaryButton
+        label="Settings"
+        icon={<Settings size={18} color={Colors.teal800} />}
+        variant="ghost"
+        style={{ alignSelf: "flex-end", minHeight: 44 }}
+        onPress={() => router.push("/settings")}
+      />
       <View style={styles.hero}>
         <LinearGradient colors={[Colors.teal700, Colors.teal900]} style={styles.heroCircle}>
           <PawPrint size={52} color="#fff" />
@@ -70,13 +77,13 @@ export function FirstPetGate() {
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.cream, paddingHorizontal: Space.lg, justifyContent: "space-between" },
-  hero: { flex: 1, alignItems: "center", justifyContent: "center", gap: Space.md },
+  container: { flexGrow: 1, backgroundColor: Colors.cream, paddingHorizontal: Space.lg, gap: Space.lg },
+  hero: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: Space.md },
   heroCircle: {
     width: 116,
     height: 116,

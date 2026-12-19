@@ -267,9 +267,11 @@ const homeSources = [["app/(tabs)/index.tsx", homeScreen], ...homeParts.map(name
 
 // Layout: the pets, three shortcuts, then the feed, in that order, and nothing else.
 const used = [...new Set([...homeScreen.matchAll(/<([A-Z][A-Za-z0-9]*)/g)].map(match => match[1]))].sort();
-assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Text", "UrgentNotice", "View"],
+assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Settings", "Text", "UrgentNotice", "View"],
   "every component the home screen draws is on this list; a new one has to be added here on purpose");
 const order = ["<PetCarousel", "<HomeShortcuts", "<HomeFeed"].map(tag => homeScreen.indexOf(tag));
+assert.match(homeScreen.slice(0, order[0]), /router\.push\("\/settings"\)[^]*?>Settings<\/Text>/, "Settings is labeled above the pets");
+assert.match(read("../components/FirstPetGate.tsx"), /label="Settings"[^]*?router\.push\("\/settings"\)/, "Settings is reachable before adding the first pet");
 assert.ok(order.every(at => at > 0) && order[0] < order[1] && order[1] < order[2], "pets, then shortcuts, then the feed");
 assert.deepEqual(HOME_SHORTCUTS.map(s => [s.label, s.route]), [["Medical ID", "/medical-id"], ["Scan a symptom", "/scan"], ["Ask Petwell", "/ai-assistant"]],
   "three shortcuts, as specified");

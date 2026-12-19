@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { Bell, LayoutGrid, Plus } from "lucide-react-native";
+import { Bell, LayoutGrid, Plus, Settings } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -137,17 +137,16 @@ export default function TodayScreen() {
     <View style={styles.container}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 110, gap: Space.lg }} showsVerticalScrollIndicator={false}>
         <View style={styles.top}>
-          <Pressable
-            onPress={() => router.push("/tools")}
-            accessibilityRole="button"
-            accessibilityLabel="All tools"
-            style={({ pressed }) => [styles.topButton, styles.toolsButton, pressed && { opacity: 0.85 }]}
-            hitSlop={8}
-          >
-            <LayoutGrid size={20} color={Colors.teal800} />
-            <Text style={styles.toolsLabel}>Tools</Text>
-          </Pressable>
-          <View style={styles.topRight}>
+          <View style={styles.topGroup}>
+            <Pressable
+              onPress={() => router.push("/tools")}
+              accessibilityRole="button"
+              accessibilityLabel="All tools"
+              style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.85 }]}
+            >
+              <LayoutGrid size={18} color={Colors.teal800} />
+              <Text style={styles.topLabel}>Tools</Text>
+            </Pressable>
             {/* Logging sits here, not in a floating button: on a small phone a
                 floating button lands on top of the status line. */}
             <Pressable
@@ -158,19 +157,28 @@ export default function TodayScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Log something for ${petName}`}
               style={({ pressed }) => [styles.topButton, styles.logButton, pressed && { opacity: 0.85 }]}
-              hitSlop={8}
             >
-              <Plus size={20} color="#fff" />
+              <Plus size={18} color="#fff" />
               <Text style={styles.logLabel}>Log</Text>
             </Pressable>
+          </View>
+          <View style={[styles.topGroup, { marginLeft: "auto" }]}>
             <Pressable
               onPress={() => router.push("/reminders")}
               accessibilityRole="button"
               accessibilityLabel="Reminders"
               style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.85 }]}
-              hitSlop={8}
             >
               <Bell size={22} color={Colors.teal800} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/settings")}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.85 }]}
+            >
+              <Settings size={18} color={Colors.teal800} />
+              <Text style={styles.topLabel}>Settings</Text>
             </Pressable>
           </View>
         </View>
@@ -201,14 +209,14 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.cream },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Space.md },
+  top: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: Space.xs, paddingHorizontal: Space.md },
+  topGroup: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", maxWidth: "100%", gap: Space.xs },
   topButton: {
-    minWidth: 44, height: 44, borderRadius: 22, backgroundColor: Colors.surface,
+    minWidth: 44, minHeight: 44, borderRadius: Radius.pill, backgroundColor: Colors.surface,
+    flexDirection: "row", gap: 4, paddingHorizontal: 9, paddingVertical: Space.xs,
     alignItems: "center", justifyContent: "center", ...cardShadow,
   },
-  topRight: { flexDirection: "row", alignItems: "center", gap: Space.sm },
-  toolsButton: { flexDirection: "row", gap: Space.xs, paddingHorizontal: Space.md, borderRadius: Radius.pill },
-  toolsLabel: { ...Fonts.small, color: Colors.teal800 },
-  logButton: { flexDirection: "row", gap: Space.xs, paddingHorizontal: Space.md, borderRadius: Radius.pill, backgroundColor: Colors.coral500 },
+  topLabel: { ...Fonts.small, color: Colors.teal800 },
+  logButton: { backgroundColor: Colors.coral500 },
   logLabel: { ...Fonts.small, color: "#fff", fontWeight: "800" },
 });

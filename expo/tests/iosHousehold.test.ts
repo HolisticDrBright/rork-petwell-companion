@@ -26,6 +26,7 @@ const packages=HOUSEHOLD_PLANS.map(p=>({
 }));
 let list=packages;
 let appleCatalog=false;
+let eligibilityOffline=false, switchDuringEligibility=false;
 const fake={
   configure(){}, setLogLevel(){}, addCustomerInfoUpdateListener(){},
   getAppUserID:async()=>sdk, getCustomerInfo:async()=>state,
@@ -37,8 +38,15 @@ const fake={
   }),
   async purchasePackage(){count++; if(duringPurchase)auth="account-b";return {customerInfo:state};},
   restorePurchases:async()=>state,
-  INTRO_ELIGIBILITY_STATUS:{INTRO_ELIGIBILITY_STATUS_ELIGIBLE:2},
-  checkTrialOrIntroductoryPriceEligibility:async()=>({one:{status:2},unknown:{status:0}}),
+  INTRO_ELIGIBILITY_STATUS:{
+    INTRO_ELIGIBILITY_STATUS_UNKNOWN:0, INTRO_ELIGIBILITY_STATUS_INELIGIBLE:1,
+    INTRO_ELIGIBILITY_STATUS_ELIGIBLE:2, INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS:3,
+  },
+  checkTrialOrIntroductoryPriceEligibility:async()=>{
+    if(eligibilityOffline)throw Error("offline");
+    if(switchDuringEligibility)auth="account-b";
+    return {one:{status:2},used:{status:1},unknown:{status:0},noOffer:{status:3}};
+  },
 };
 mock.module("react-native",()=>({Platform:{OS:"ios"}}));
 mock.module("react-native-purchases",()=>({default:fake,LOG_LEVEL:{DEBUG:0,ERROR:1}}));
@@ -57,7 +65,16 @@ assert.equal((await s.purchasePackage(pkg)).ok,false);
 assert.equal(count,0);
 appleCatalog=true;
 assert.equal((await s.getOfferings())?.current?.availablePackages.length,3);
-assert.deepEqual(await s.eligibleTrials(["one","unknown","absent"]),["one"]);
+assert.deepEqual(await s.getTrialEligibility(["one","used","unknown","absent","noOffer"]),{
+  one:"eligible",used:"ineligible",unknown:"unknown",absent:"unknown",noOffer:"ineligible"
+});
+eligibilityOffline=true;
+assert.deepEqual(await s.getTrialEligibility(["one"]),{});
+eligibilityOffline=false;
+switchDuringEligibility=true;
+assert.deepEqual(await s.getTrialEligibility(["one"]),{}, "discard eligibility if the account changed");
+switchDuringEligibility=false;
+auth=initial;
 list=packages.slice(0,2);
 assert.equal((await s.purchasePackage(pkg)).ok,false);
 list=packages.map(p=>({...p,product:{...p.product,priceString:"changed"}}));

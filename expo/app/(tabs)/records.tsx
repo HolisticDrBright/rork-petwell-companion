@@ -252,7 +252,7 @@ export default function RecordsScreen() {
     >
       <View style={styles.header}>
         <PetSwitcher onAddPet={() => router.push("/add-pet")} />
-        <Pressable onPress={() => router.push("/settings")} style={styles.iconBtn} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.iconBtn} hitSlop={8}>
           <Settings size={21} color={Colors.teal800} />
         </Pressable>
       </View>
