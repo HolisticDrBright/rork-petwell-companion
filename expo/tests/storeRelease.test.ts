@@ -1,4 +1,5 @@
 import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
 import {HOUSEHOLD_PLANS, priceUSD, TRIAL_DAYS} from "../lib/purchases/plans";
@@ -10,10 +11,34 @@ const config=JSON.parse(file("../app.json")).expo;
 const picker=config.plugins.find((item: unknown)=>Array.isArray(item)&&item[0]==="expo-image-picker");
 assert.equal(picker[1].microphonePermission,false);
 assert.ok(config.android.permissions.includes("android.permission.CAMERA"));
-assert.ok(config.android.blockedPermissions.includes("com.google.android.gms.permission.AD_ID"));
-for (const permission of ["RECORD_AUDIO","READ_MEDIA_IMAGES","READ_MEDIA_VIDEO","READ_MEDIA_AUDIO"]) {
-  assert.ok(config.android.blockedPermissions.includes("android.permission."+permission));
+// Inspect the generated manifest rather than trusting app.json alone. Native
+// dependencies and Expo's default Android template can add permissions.
+const root=fileURLToPath(new URL("../",import.meta.url).href);
+const nativeConfig=JSON.parse(execFileSync("node",["node_modules/expo/bin/cli","config","--type","introspect","--json"],{
+  cwd:root, encoding:"utf8", maxBuffer:8*1024*1024,
+  env:{...process.env,EXPO_OFFLINE:"1",EXPO_NO_DOTENV:"1",EXPO_NO_TELEMETRY:"1"},
+}));
+type Permission = {$: Record<string,string>};
+const manifest=nativeConfig._internal.modResults.android.manifest.manifest;
+const permissions: Permission[]=manifest["uses-permission"];
+function permission(name:string){
+  const matches=permissions.filter(p=>p.$["android:name"]===name);
+  assert.equal(matches.length,1,"Expected one manifest entry for "+name);
+  return matches[0].$;
 }
+const denied=["RECORD_AUDIO","READ_MEDIA_IMAGES","READ_MEDIA_VIDEO","READ_MEDIA_AUDIO",
+  "ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","ACCESS_BACKGROUND_LOCATION",
+  "SYSTEM_ALERT_WINDOW","READ_EXTERNAL_STORAGE","MANAGE_EXTERNAL_STORAGE"];
+for (const name of ["com.google.android.gms.permission.AD_ID",...denied.map(p=>"android.permission."+p)]) {
+  assert.equal(permission(name)["tools:node"],"remove",name);
+}
+const legacyWrite=permission("android.permission.WRITE_EXTERNAL_STORAGE");
+assert.equal(legacyWrite["android:maxSdkVersion"],"28");
+assert.equal(legacyWrite["tools:node"],"replace");
+assert.notEqual(permission("android.permission.CAMERA")["tools:node"],"remove");
+assert.ok(!JSON.parse(file("../package.json")).dependencies["expo-location"]);
+assert.doesNotMatch(file("../lib/pickPhoto.ts"),/requestMediaLibraryPermissions|legacy:\s*true/);
+console.log("PASS Android permission limits and photo picker configuration");
 for (const screen of ["food-scan", "record-import"]) {
   const source=file("../app/"+screen+".tsx");
   assert.ok(source.includes("pickPhoto("));
