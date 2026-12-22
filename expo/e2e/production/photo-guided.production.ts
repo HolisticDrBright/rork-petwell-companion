@@ -1,7 +1,9 @@
 import { PHOTO_QUESTIONS, PHOTO_REVISION } from "../../lib/ai/photoSafety";
 import { expect, test } from "@playwright/test";
 
-test("photo settings preserve the scan and Guided Check saves multiple answers", async ({ page, baseURL }) => {
+const photoReadTest = process.env.EXPO_PUBLIC_PETWELL_PHOTO_REVIEWED === "1";
+test(photoReadTest ? "photo settings preserve the scan and Guided Check saves multiple answers"
+  : "public photo settings keep guided checks and timeline access without photo AI", async ({ page, baseURL }) => {
   test.setTimeout(100_000);
   await page.setViewportSize({width: 390, height: 844});
   const user = {
@@ -121,6 +123,15 @@ test("photo settings preserve the scan and Guided Check saves multiple answers",
   for (const { id } of PHOTO_QUESTIONS) {
     await expect(read).toHaveCount(0);
     await page.getByTestId("photo-" + id + "-no").click();
+  }
+  if (!photoReadTest) {
+    await expect(page.getByText("Photo preview",{exact:true})).toBeVisible();
+    await expect(read).toHaveCount(0);
+    await expect(page.getByText("Save to timeline",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Continue to guided check"}).click();
+    await expect(page).toHaveURL(/ask-flow/);
+    expect([preflights, uploads, photoReads]).toEqual([0, 0, 0]);
+    return;
   }
   await read.click();
   await expect(page.getByText("Turn on Enable AI features in Settings & privacy.")).toBeVisible();

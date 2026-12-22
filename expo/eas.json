@@ -17,7 +17,8 @@
       "extends": "production",
       "ios": {
         "env": {
-          "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT": "1"
+          "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT": "1",
+          "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "0"
         }
       }
     },
@@ -35,7 +36,17 @@
       "autoIncrement": true,
       "ios": {
         "image": "macos-sequoia-15.6-xcode-26.0",
-        "env": { "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "0" }
+        "env": {
+          "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT": "1",
+          "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "0"
+        }
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "env": {
+          "EXPO_PUBLIC_PETWELL_ANDROID_CHECKOUT": "1",
+          "EXPO_PUBLIC_PETWELL_PHOTO_TEST": "0"
+        }
       }
     }
   },

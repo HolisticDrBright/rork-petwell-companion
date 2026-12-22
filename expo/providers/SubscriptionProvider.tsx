@@ -9,6 +9,7 @@ import type {
   PurchasesOffering,
   PurchasesOfferings,
   PurchasesPackage,
+  TrialEligibility,
 } from "@/lib/purchases/types";
 import { supabase } from "@/lib/supabase";
 import { usePets } from "@/providers/PetProvider";
@@ -28,7 +29,7 @@ interface SubscriptionContextValue {
   offerings: PurchasesOfferings | null;
   entitlementId: string;
   refresh: () => Promise<void>;
-  purchase: (pkg: PurchasesPackage) => Promise<PurchaseOutcome>;
+  purchase: (pkg: PurchasesPackage, shownTrial?: TrialEligibility) => Promise<PurchaseOutcome>;
   restore: () => Promise<PurchaseOutcome>;
   presentPaywall: (offering?: PurchasesOffering | null) => Promise<PaywallOutcome>;
   manageSubscription: () => Promise<void>;
@@ -163,8 +164,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   }, [ready, refresh]);
 
   const purchase = useCallback(
-    async (pkg: PurchasesPackage) => {
-      const outcome = await subscriptionService.purchasePackage(pkg);
+    async (pkg: PurchasesPackage, shownTrial?: TrialEligibility) => {
+      const outcome = await subscriptionService.purchasePackage(pkg, shownTrial);
       if (outcome.ok) await refresh();
       return outcome;
     },

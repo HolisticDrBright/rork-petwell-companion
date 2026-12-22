@@ -95,6 +95,15 @@ jobs:
       - name: Creator codes (the code box, the first code stays, the statement) and the payment webhook
         run: bun tests/creatorCode.test.ts && bun ../supabase/tests/revenuecat-webhook.test.ts && bun ../supabase/tests/household-access.test.ts && bun tests/iosHousehold.test.ts
 
+      - name: Check store offers, public copy and clinical release controls
+        run: |
+          bun tests/playHousehold.test.ts
+          bun tests/storeRelease.test.ts
+          bun tests/pathways.test.ts
+          bun tests/visionWellness.test.ts
+          bun run export:legal
+          git diff --exit-code -- ../web-legal
+
   database:
     # Applies every migration to a throwaway Postgres and runs the SQL checks in
     # supabase/tests/ against it: row-level security, grants and the functions
@@ -143,6 +152,14 @@ jobs:
 
       - name: Production sign-in, recovery, save retries, Medical ID, and creator codes
         run: bunx playwright test --config playwright.production.config.ts
+
+      # This export targets the local, mocked Supabase project only. It is never published.
+      - name: Exercise the photo reading workflow with simulated review approval
+        env:
+          EXPO_PUBLIC_PETWELL_PHOTO_REVIEWED: "1"
+        run: |
+          bun run e2e:build:production
+          bunx playwright test --config playwright.production.config.ts photo-guided.production.ts
 
       - name: Upload failure traces
         if: failure()

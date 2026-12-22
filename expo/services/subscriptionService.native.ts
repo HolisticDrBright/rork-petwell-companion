@@ -3,17 +3,18 @@ import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { getAuthInfo } from "@/lib/backend";
 import { ENTITLEMENT_ID, PRO_SALES_ENABLED, REVENUECAT_API_KEY, isPurchasesConfigured } from "@/lib/purchases/config";
-import { householdOfferReady, IOS_HOUSEHOLD_OFFERING } from "@/lib/purchases/plans";
+import { householdOfferReady, IOS_HOUSEHOLD_OFFERING, PLAY_HOUSEHOLD_OFFERING } from "@/lib/purchases/plans";
 import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot, TrialEligibilityByProduct } from "@/lib/purchases/types";
 
+const play = Platform.OS === "android";
 async function storeOffers() {
   const offers = await Purchases.getOfferings();
-  if (Platform.OS !== "ios") return offers;
-  return { ...offers, current: offers.all[IOS_HOUSEHOLD_OFFERING] ?? null };
+  return { ...offers, current: offers.all[play ? PLAY_HOUSEHOLD_OFFERING : IOS_HOUSEHOLD_OFFERING] ?? null };
 }
 
 const EMPTY: SubscriptionSnapshot = { isPro:false, customerInfo:null };
 const NO_ACCOUNT = "Please confirm your Petwell account and try again.";
+class ChangedOffer extends Error {}
 const listeners = new Set<(snap: SubscriptionSnapshot) => void>();
 let configured = false;
 let identity: string | null = null;
@@ -49,20 +50,21 @@ async function transaction(run:()=>Promise<CustomerInfo>):Promise<PurchaseOutcom
   try {
     if(!await matches(owner,version)) return {ok:false,isPro:false,error:NO_ACCOUNT};
     const info=await run();
-    if(!await matches(owner,version))return {ok:false,isPro:false,error:"Account changed. Check your Apple subscriptions before trying again."};
+    if(!await matches(owner,version))return {ok:false,isPro:false,error:"Account changed. Check your store subscriptions before trying again."};
     const snap=toSnapshot(info);
     emit(snap);
     return {ok:true,isPro:snap.isPro};
   } catch(e) {
+    if(e instanceof ChangedOffer) return {ok:false,isPro:false,error:"Your store offer changed or could not be verified. No purchase started. Refresh your plan and check the price and trial again."};
     if((e as {userCancelled?:boolean})?.userCancelled) return {ok:false,isPro:false,cancelled:true};
-    return {ok:false,isPro:false,error:"Couldn’t confirm this request. Check your Apple subscriptions or use Restore purchases."};
+    return {ok:false,isPro:false,error:"Couldn’t confirm this request. Check your store subscriptions or use Restore purchases."};
   } finally {buying=false;}
 }
 
 export const subscriptionService:SubscriptionService={
   isSupported:isPurchasesConfigured,
   get canRedeemOffer(){
-    return !!identity && PRO_SALES_ENABLED && process.env.EXPO_PUBLIC_IOS_PARTNER_OFFERS==="1";
+    return Platform.OS==="ios" && !!identity && PRO_SALES_ENABLED && process.env.EXPO_PUBLIC_IOS_PARTNER_OFFERS==="1";
   },
   async redeemOffer(){
     if(!this.canRedeemOffer || !await matches(identity,revision)) throw Error(NO_ACCOUNT);
@@ -115,7 +117,7 @@ export const subscriptionService:SubscriptionService={
   },
   async getTrialEligibility(productIds) {
     const owner = identity, version = revision;
-    if (!PRO_SALES_ENABLED || !await matches(owner, version)) return {};
+    if (play || !PRO_SALES_ENABLED || !await matches(owner, version)) return {};
     try {
       const results = await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
       if (!await matches(owner, version)) return {};
@@ -131,15 +133,24 @@ export const subscriptionService:SubscriptionService={
       return trials;
     } catch { return {}; }
   },
-  async purchasePackage(pkg){
-    if(!PRO_SALES_ENABLED || Platform.OS!=="ios")return {ok:false,isPro:false,error:"Purchases are unavailable."};
+  async purchasePackage(pkg,shownTrial){
+    if(!PRO_SALES_ENABLED)return {ok:false,isPro:false,error:"Purchases are unavailable."};
     const owner=identity, version=revision;
     return transaction(async()=>{
       const packages=(await storeOffers()).current?.availablePackages??[];
       const match=packages.find(p=>p.identifier===pkg.identifier && p.product.identifier===pkg.product.identifier
         && p.product.currencyCode===pkg.product.currencyCode && p.product.price===pkg.product.price
         && p.product.priceString===pkg.product.priceString);
-      if(!match || !householdOfferReady(packages.map(p=>p.product)) || !await matches(owner,version))throw Error("Offer changed");
+      if(!match || !householdOfferReady(packages.map(p=>p.product),play) ||
+        (play && match.product.defaultOption?.id!==pkg.product.defaultOption?.id) ||
+          !await matches(owner,version))throw new ChangedOffer();
+      // The catalog can still show introductory pricing after an Apple account
+      // loses eligibility. Recheck the offer that the person actually saw.
+      if(!play && shownTrial!==undefined) {
+        const id=match.product.identifier;
+        const currentTrial=(await subscriptionService.getTrialEligibility([id]))[id] ?? "unknown";
+        if(currentTrial!==shownTrial || !await matches(owner,version))throw new ChangedOffer();
+      }
       return (await Purchases.purchasePackage(match)).customerInfo;
     });
   },

@@ -131,7 +131,7 @@ function ScanPreview() {
   };
 
   const onAnalyzeAi = useCallback(async () => {
-    if (!selectedPet || !aiArea || !photo) return;
+    if (!symptomPhotos.enabled || !selectedPet || !aiArea || !photo) return;
     if (concern || decision === "urgent") { setUrgentRouting(true); return; }
     if (decision !== "answered" || correctOpen || running.current || stopped.current) return;
     running.current = true;
@@ -368,7 +368,7 @@ function ScanPreview() {
             </View>
           ) : null}
 
-          {aiArea && photo ? (
+          {aiArea && photo && symptomPhotos.enabled ? (
             aiObs ? (
               <>
               <Card style={{ gap: 10 }}>
@@ -451,9 +451,8 @@ function ScanPreview() {
             <View style={styles.previewBanner}>
               <Text style={styles.previewTitle}>{photo ? "Photo preview" : "Scan notes"}</Text>
               <Text style={styles.previewBody}>
-                Petwell won&apos;t invent a score from a photo. Use the guided check for real, adaptive
-                symptom guidance — it routes urgent cases to a vet. You can keep the photo on the timeline
-                and share it with your vet.
+                {photo ? "Save this photo to your pet’s timeline or share it with your vet. " : ""}
+                The guided check uses your answers. It cannot rule out an emergency.
               </Text>
             </View>
           )}

@@ -13,6 +13,7 @@ import { useSubscription } from "@/providers/SubscriptionProvider";
 export default function PremiumScreen() {
   const { isPro, isSupported, restore, manageSubscription } = useSubscription();
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
   const run = async (action: "restore" | "manage") => {
     if (busy) return;
@@ -24,11 +25,11 @@ export default function PremiumScreen() {
         setStatus(result.ok ? result.isPro ? "Purchases restored." : "No previous purchases found." : result.error ?? "Could not restore purchases.");
       }
     } catch { setStatus("Could not connect to the store. Please try again."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setRevision(n=>n+1); }
   };
   const management = <Card style={{ gap: 16 }}>
       <Text style={Fonts.h3}>{isPro ? "Your Pro subscription" : PRO_SALES_ENABLED ? "Already subscribed?" : "Pro plans are not available yet"}</Text>
-      {!PRO_SALES_ENABLED && <Text style={Fonts.bodySoft}>New Pro purchases are paused. Current features and data export remain available.</Text>}
+      {!PRO_SALES_ENABLED && <Text style={Fonts.bodySoft}>This version does not offer new purchases. You can still access your records and export your data.</Text>}
       <Text style={Fonts.bodySoft}>Restore your purchase or manage your plan through your store account.</Text>
       {isSupported ? <>
         <PrimaryButton label="Restore purchases" disabled={busy} variant="outline" onPress={() => run("restore")} />
@@ -41,7 +42,7 @@ export default function PremiumScreen() {
     <Stack.Screen options={{ title: "Petwell Pro", headerShown: true }} />
     {!plansFirst && management}
     {PRO_SALES_ENABLED
-      ? <HouseholdCheckout><CreatorCodeCard /></HouseholdCheckout>
+      ? <HouseholdCheckout revision={revision}><CreatorCodeCard /></HouseholdCheckout>
       : <><CreatorCodeCard /><PlanPreview /></>}
     {plansFirst && management}
     {subscriptionService.canRedeemOffer ? <Card style={{marginTop:Space.md,gap:12}}>

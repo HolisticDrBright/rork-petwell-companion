@@ -1,7 +1,6 @@
-import { Link } from "expo-router";
+import { Link, Stack } from "expo-router";
 import { holdCopy } from "@/lib/integrative/eligibility";
 import { Text, ScrollView } from "react-native";
-import { Stack } from "expo-router";
 import { UrgentNotice } from "./UrgentNotice";
 import { Fonts, Space } from "@/constants/colors";
 

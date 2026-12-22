@@ -47,5 +47,6 @@ node_modules
 # e2e: web export + Playwright output are build artifacts
 dist-web/
 dist-production/
+dist-release-test/
 test-results/
 playwright-report/

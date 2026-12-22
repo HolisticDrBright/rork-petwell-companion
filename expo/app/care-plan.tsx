@@ -17,7 +17,7 @@ import { careSummary, combinationQuestions, labTitle, panelDetail, previousLab, 
 import { feedbackTemplate, reviewFeedback } from "@/lib/report/visitFeedback";
 import { shareReport } from "@/lib/report/export";
 import { warningSigns } from "@/lib/safetySignals";
-import { GUIDES } from "@/lib/integrative/pathways";
+import { OBSERVATION_GUIDES } from "@/lib/integrative/pathways";
 import { holdCopy } from "@/lib/integrative/eligibility";
 import type { Pet } from "@/types/pet";
 import Colors, { Fonts, Space } from "@/constants/colors";
@@ -92,7 +92,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
       <Text style={Fonts.h3}>What to follow up</Text>
       {!summary.open.length && <Text style={Fonts.bodySoft}>Choose a concern to start a care note. Track one change at a time.</Text>}
       {summary.open.slice(0,4).map(e=>{
-        const guide=GUIDES.find(g=>(g.species==="both"||g.species===pet.species) && (e.title==="Care note · "+g.title || e.title.startsWith("Triage: "+g.title+" — ")));
+        const guide=OBSERVATION_GUIDES.find(g=>(g.species==="both"||g.species===pet.species) && (e.title==="Care note · "+g.title || e.title.startsWith("Triage: "+g.title+" — ")));
         const last=logs.find(l=>l.refId===e.id && l.title.startsWith("Follow-up ·"));
         return <Card key={e.id} style={{gap:8}}>
           <Text style={Fonts.h3}>{e.title}</Text>
@@ -100,7 +100,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
           {last && <Text style={Fonts.body}>{last.date} · {last.title}</Text>}
           {last?.title==="Follow-up · Worse" && <Text accessibilityRole="alert" style={Fonts.body}>Call your veterinarian now about worsening signs.</Text>}
           {guide && <><Text style={Fonts.body}>{guide.escalate}</Text><Text style={Fonts.body}>Track · {guide.track}</Text>
-          {!care.alert && !care.unavailable && !["red","orange"].includes(e.urgency??"") && last?.title!=="Follow-up · Worse" && <Text style={Fonts.body}>{guide.action}</Text>}
+          <Text style={Fonts.body}>Ask your vet · {guide.question}</Text>
           <Text style={Fonts.small}>{guide.question}</Text></>}
           <PrimaryButton label="Review and update" variant="outline" onPress={()=>router.push({pathname:"/health-score",params:{petId:pet.id,focus:e.id}})}/>
         </Card>;

@@ -1,5 +1,5 @@
 import type { CustomerInfo } from "./types";
-import { HOUSEHOLD_PLANS, productFor } from "./plans";
+import { HOUSEHOLD_PLANS, productFor, storeProductFor } from "./plans";
 
 export function planStatus(product: string, owned: number, entitlement: CustomerInfo["entitlements"]["active"][string] | undefined, now = Date.now()) {
   const tier = HOUSEHOLD_PLANS.find(p => productFor(p.id, "monthly") === product);
@@ -10,7 +10,9 @@ export function planStatus(product: string, owned: number, entitlement: Customer
     left === 1 ? "1 pet slot left" : left + " pet slots left";
   const end = entitlement?.expirationDate ? Date.parse(entitlement.expirationDate) : NaN;
   const base = { label: tier.label, capacity };
-  if (!entitlement?.isActive || entitlement.productIdentifier !== product || !Number.isFinite(end) || end <= now) {
+  const matches = entitlement?.productIdentifier === product ||
+    (entitlement?.store === "PLAY_STORE" && entitlement.productIdentifier === storeProductFor(tier.id,true));
+  if (!entitlement?.isActive || !matches || !Number.isFinite(end) || end <= now) {
     return { ...base, details: null };
   }
   const trial = entitlement.periodType === "TRIAL";
@@ -20,5 +22,5 @@ export function planStatus(product: string, owned: number, entitlement: Customer
   const hour = 3600000;
   const lead = end - now > 48*hour ? 48 : test ? 1 : 25;
   const remindAt = trial && renews && end - now > lead*hour ? end - lead*hour : null;
-  return { ...base, details: { trial, end, renews, test, billingIssue, remindAt } };
+  return { ...base, details: { trial, end, renews, test, billingIssue, remindAt, store: entitlement.store==="PLAY_STORE" ? "Google Play" : "Apple" } };
 }

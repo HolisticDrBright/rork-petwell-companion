@@ -21,6 +21,8 @@ for(const species of ["dog","cat"] as const){
   const pet:Pet={id:"test",species,name:"Pip",ageYears:3,sex:"female",breed:"Test",photo:"",status:"stable",statusNote:"",conditions:[],allergies:[],recentChange:"",riskWatch:"",weightLb:15};
   for(const g of GUIDES){
     assert.equal(!!guideFor(g.id,species),g.species===species||g.species==="both");
+    const publicGuide=guideFor(g.id,species);
+    if(publicGuide) assert.ok(!("action" in publicGuide) && !("context" in publicGuide));
     assert.ok(g.action && g.context && g.track && g.escalate && g.question.endsWith("?"));
   }
   assert.equal(programsForSpecies(species).some(p=>p.id==="senior_cat_hydration_14"),species==="cat");

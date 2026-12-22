@@ -15,10 +15,19 @@ export function verifiedAccess(raw:unknown, now:number, entitlement="Petwell Pro
   const inactive={product:null,until:null,sandbox:false};
   if (item===undefined) return inactive;
   const active=object(item);
-  const product=active.product_identifier;
-  if (typeof product!=="string" || !products.has(product)) throw Error("Unrecognized plan");
-  const sub=object(object(subscriber.subscriptions)[product]);
-  if (sub.store!=="app_store" || typeof sub.is_sandbox!=="boolean") throw Error("Unexpected store");
+  const identifier=active.product_identifier;
+  if (typeof identifier!=="string") throw Error("Unrecognized plan");
+  // RevenueCat REST can return Google's plan separately from its subscription.
+  // Store the same three canonical IDs in the capacity check on both platforms.
+  const product=identifier.replace(/:monthly$/, "");
+  if (!products.has(product)) throw Error("Unrecognized plan");
+  const subscriptions=object(subscriber.subscriptions);
+  const sub=object(subscriptions[identifier] ?? subscriptions[product]);
+  if (typeof sub.is_sandbox!=="boolean") throw Error("Unexpected environment");
+  if (sub.store==="play_store") {
+    const plans=[active.product_plan_identifier, sub.product_plan_identifier].filter(p=>p!=null);
+    if ((!plans.length && identifier===product) || plans.some(p=>p!=="monthly")) throw Error("Unexpected base plan");
+  } else if (sub.store!=="app_store" || identifier!==product) throw Error("Unexpected store");
   if (sub.refunded_at) return inactive;
   // A cancellation stops renewal, but access lasts through the paid period.
   const end=Math.min(timestamp(active.expires_date),timestamp(sub.expires_date));

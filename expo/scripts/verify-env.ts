@@ -14,7 +14,7 @@
  */
 
 const profile = process.env.EAS_BUILD_PROFILE ?? "";
-const isProduction = profile === "production" || process.argv.includes("--production");
+const isProduction = ["production","ios-checkout-test","ios-photo-test"].includes(profile) || process.argv.includes("--production");
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -37,10 +37,24 @@ if (isProduction) {
     ["EXPO_PUBLIC_SUPABASE_URL", /^https:\/\/[a-z0-9]{16,}\.supabase\.co\/?$/],
     ["EXPO_PUBLIC_SUPABASE_ANON_KEY", /^(sb_publishable_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,}\..+)$/],
   ];
+  const platform = process.env.EAS_BUILD_PLATFORM;
+  if (process.env.EXPO_PUBLIC_PETWELL_PHOTO_REVIEWED==="1")
+    errors.push("Symptom photo analysis is awaiting veterinary review. Disable the public photo control.");
+  if (platform === "ios" || platform === "android") {
+    const ios=platform==="ios";
+    required.push([ios ? "EXPO_PUBLIC_REVENUECAT_IOS_KEY" : "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY",
+      ios ? /^appl_[a-zA-Z0-9]{10,}$/ : /^goog_[a-zA-Z0-9]{10,}$/]);
+    const checkout = ios ? "EXPO_PUBLIC_PETWELL_IOS_CHECKOUT" : "EXPO_PUBLIC_PETWELL_ANDROID_CHECKOUT";
+    if (process.env[checkout]!=="1") errors.push("The store checkout is disabled for this build.");
+    const privatePreview = profile==="ios-photo-test" && ios;
+    if (process.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST !== (privatePreview ? "1" : "0"))
+      errors.push("Photo preview flags do not match the release profile.");
+    if (!ios && profile.startsWith("ios-")) errors.push("This profile is only for iOS.");
+  }
   for (const [name, shape] of required) {
     const v = process.env[name] ?? "";
     if (!v) errors.push(`${name} is not set — a production build must point at the production Supabase project.`);
-    else if (PLACEHOLDER.test(v) || !shape.test(v)) errors.push(`${name} looks like a placeholder or has the wrong shape: "${v.slice(0, 24)}…"`);
+    else if (PLACEHOLDER.test(v) || !shape.test(v)) errors.push(`${name} looks like a placeholder or has the wrong format.`);
   }
 
   // Recommended: the app degrades gracefully without these, but a production
@@ -54,7 +68,7 @@ if (isProduction) {
     const v = process.env[name] ?? "";
     if (!v) warnings.push(`${name} is not set — ${consequence}.`);
     else if (PLACEHOLDER.test(v) || v.startsWith("test_") || (shape && !shape.test(v)))
-      errors.push(`${name} is set but looks like a placeholder/test value ("${v.slice(0, 12)}…") — set the real key or unset it.`);
+      errors.push(`${name} is set but looks like a placeholder or test value.`);
   }
 
   // Flags that must never reach a production binary.

@@ -3,8 +3,8 @@ import { photoTitle } from "@/lib/careJourney";
 import { FormScrollView } from "@/components/FormScrollView";
 import { pendingCheckIns } from "@/lib/careFollowUp";
 import { cancelCheckIn } from "@/services/notificationsService";
-import { warningSigns } from "@/lib/safetySignals";
-import { GUIDES } from "@/lib/integrative/pathways";
+import { warningSigns, currentWarnings } from "@/lib/safetySignals";
+import { OBSERVATION_GUIDES } from "@/lib/integrative/pathways";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import { TextInput, Text, View, Pressable } from "react-native";
 import { useState, useEffect } from "react";
@@ -13,7 +13,6 @@ import { Card, PrimaryButton, LoadFailed } from "@/components/ui";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { UrgentNotice } from "@/components/UrgentNotice";
 import { useSaveAction } from "@/hooks/useSaveAction";
-import { currentWarnings } from "@/lib/safetySignals";
 import { weeklyCounts, openConcerns, followUpEntry } from "@/lib/checkIn";
 import { followUpAdvice, photoArea } from "@/lib/wellnessRoadmap";
 import { RetryChecks } from "@/components/CheckSync";
@@ -68,7 +67,7 @@ export default function CheckIn() {
     {focus && !concerns.some(e=>e.id===focus) && <Text style={Fonts.body}>That concern is closed or no longer available.</Text>}
     {concerns.slice(0,limit).map(item=>{
       const due=pending.find(r=>r.item.id===item.id)?.due;
-      const guide=GUIDES.find(g=>(g.species==="both" || g.species===pet.species) && (item.title==="Care note · "+g.title || item.title.startsWith("Triage: "+g.title+" — ")));
+      const guide=OBSERVATION_GUIDES.find(g=>(g.species==="both" || g.species===pet.species) && (item.title==="Care note · "+g.title || item.title.startsWith("Triage: "+g.title+" — ")));
       const last=timeline.find(e=>e.refId===item.id && e.title.startsWith("Follow-up ·"));
       return <Card key={item.id} style={{gap:10}}>
       <Text style={Fonts.small}>{item.date}</Text><Text style={Fonts.h3}>{item.title}</Text>

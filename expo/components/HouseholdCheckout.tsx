@@ -1,17 +1,19 @@
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { AppState, Platform, Text, View } from "react-native";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Space } from "@/constants/colors";
 import { getAuthInfo, requireUserId } from "@/lib/backend";
-import { HOUSEHOLD_PLANS, TRIAL_DAYS, householdOfferReady, productFor } from "@/lib/purchases/plans";
+import { HOUSEHOLD_PLANS, TRIAL_DAYS, householdOfferReady, productFor, storeProductFor, playTrial } from "@/lib/purchases/plans";
 import type { PurchasesPackage, TrialEligibilityByProduct } from "@/lib/purchases/types";
 import { useSubscription } from "@/providers/SubscriptionProvider";
 import { checkHousehold, type Access } from "@/services/householdAccess";
 import { subscriptionService } from "@/services/subscriptionService";
 import { ActivePlan } from "./ActivePlan";
 
-export function HouseholdCheckout({ children }: React.PropsWithChildren) {
+const play = Platform.OS === "android";
+const store = play ? "Google Play" : "Apple";
+export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChildren<{revision?:number}>) {
   const router=useRouter();
   const {ready,offerings,refresh,purchase,isPro,customerInfo,entitlementId}=useSubscription();
   const currentProduct = customerInfo?.entitlements.active[entitlementId]?.productIdentifier;
@@ -22,25 +24,47 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
   const lock=useRef(false);
   const owner=getAuthInfo().userId;
   const packages=offerings?.current?.availablePackages;
-  const valid=!!packages && householdOfferReady(packages.map(p=>p.product));
+  const valid=!!packages && householdOfferReady(packages.map(p=>p.product),play);
+  const trialFor = (pkg: PurchasesPackage) => play
+    ? playTrial(pkg.product) ?? "unknown" : trials[pkg.product.identifier] ?? "unknown";
   const choosing = valid && access?.enabled && !access.product && !isPro;
-  const canTry = choosing && HOUSEHOLD_PLANS.some(tier =>
-    access.owned <= tier.pets && trials[productFor(tier.id, "monthly")] !== "ineligible"
-  );
+  const canTry = choosing && HOUSEHOLD_PLANS.some(tier => {
+    const pkg=packages?.find(p=>p.product.identifier===storeProductFor(tier.id,play));
+    return pkg && access.owned <= tier.pets && trialFor(pkg) !== "ineligible";
+  });
+  const request=useRef(0);
+  const invalidate=useCallback(()=>{ ++request.current; },[]);
   const load=useCallback(async()=>{
+    const sequence=++request.current;
     const id=requireUserId();
-    const [next,eligibility]=await Promise.all([checkHousehold(),
-      subscriptionService.getTrialEligibility(HOUSEHOLD_PLANS.map(p=>productFor(p.id,"monthly")))]);
-    if(requireUserId()!==id)return;
-    setAccess(next);
-    setTrials(eligibility);
+    try {
+      const [next,eligibility]=await Promise.all([checkHousehold(),
+        subscriptionService.getTrialEligibility(HOUSEHOLD_PLANS.map(p=>productFor(p.id,"monthly")))]);
+      if(sequence!==request.current || getAuthInfo().userId!==id)return;
+      setAccess(next);
+      setTrials(eligibility);
+      setMessage("");
+    } catch(error) {
+      if(sequence!==request.current || getAuthInfo().userId!==id)return;
+      setAccess(null);
+      setTrials({});
+      throw error;
+    }
   },[]);
   useEffect(()=>{
     setAccess(null);
     setTrials({});
     setMessage("");
-    if(ready && owner) void load().catch(()=>setMessage("Couldn’t check your plan. Please try again."));
-  },[ready,owner,isPro,currentProduct,load]);
+    if(!ready || !owner) return;
+    const check=()=>void load().catch(()=>{
+      if(getAuthInfo().userId===owner) setMessage("Couldn’t check your plan. Please try again.");
+    });
+    check();
+    const listener=AppState.addEventListener("change",state=>{
+      if(state==="active" && !lock.current) check();
+    });
+    return ()=>{ invalidate(); listener.remove(); };
+  },[ready,owner,isPro,currentProduct,load,revision,invalidate]);
   const run=async(pkg?:PurchasesPackage)=>{
     if(lock.current)return;
     lock.current=true;
@@ -49,24 +73,30 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
     let storeOpened=false;
     try {
       if(!pkg){await refresh();await load();return;}
+      ++request.current;
       const id=requireUserId();
       const latest=await checkHousehold();
+      if(requireUserId()!==id)throw Error("Account changed");
       setAccess(latest);
-      const tier=HOUSEHOLD_PLANS.find(p=>productFor(p.id,"monthly")===pkg.product.identifier);
+      const tier=HOUSEHOLD_PLANS.find(p=>storeProductFor(p.id,play)===pkg.product.identifier);
       if(!tier || !latest.enabled || latest.owned>tier.pets || latest.product || requireUserId()!==id) {
         setMessage("Your plan or pet count changed. Review your options again.");
         return;
       }
       storeOpened=true;
-      const result=await purchase(pkg);
+      const result=await purchase(pkg,trialFor(pkg));
       if(result.cancelled)return;
-      if(!result.ok){setMessage(result.error||"The App Store did not confirm this purchase.");return;}
+      if(!result.ok){setMessage(result.error||"The store did not confirm this purchase.");return;}
+      ++request.current;
       const updated=await checkHousehold();
       if(requireUserId()!==id)throw Error("Account changed");
       setAccess(updated);
-      setMessage(updated.product===pkg.product.identifier?"Your plan is active. You can return to your pet profile.":"Awaiting confirmation. Refresh your plan or restore purchases before trying again.");
+      setMessage(updated.product===productFor(tier.id,"monthly")?"Your plan is active. You can return to your pet profile.":"Awaiting confirmation. Refresh your plan or restore purchases before trying again.");
     } catch {
-      setMessage(storeOpened?"We could not confirm access yet. Check your Apple subscriptions or restore your purchase before retrying.":"Couldn’t check your plan. No purchase was started.");
+      if(getAuthInfo().userId!==owner)return;
+      setAccess(null);
+      setTrials({});
+      setMessage(storeOpened?"We could not confirm access yet. Check your store subscriptions or restore your purchase before retrying.":"Couldn’t check your plan. No purchase was started.");
     } finally {lock.current=false;setBusy(false);}
   };
   return <View style={{gap:Space.md}}>
@@ -76,8 +106,8 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
       </Text>
       <Text style={Fonts.body}>
         {canTry
-          ? "You can use one free trial across all three plans. Check Apple’s screen before confirming. If it doesn’t show a free trial, Apple charges you immediately."
-          : "No trial is available for your plan options. Apple charges you when you confirm."}
+          ? "Check the offer from "+store+" before confirming. If it doesn’t show a free trial, billing starts immediately."
+          : "No trial is available for your plan options. Billing starts when you confirm."}
       </Text>
     </Card>}
     {children}
@@ -85,7 +115,7 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
       <Text style={Fonts.h3}>Your household</Text>
       <Text style={Fonts.bodySoft}>An active plan lets you add pets and request new AI analyses. Pets shared with you don’t count toward your limit. Manual logs, existing records, emergency guidance, exports and account deletion remain available if your plan ends.</Text>
       {access && <Text style={Fonts.bodySoft}>Pets you own · {access.owned}</Text>}
-      {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier===access.product)?.product.priceString : undefined} />}
+      {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier.split(":")[0]===access.product)?.product.priceString : undefined} />}
       {(!valid || !access?.enabled) && !access?.product && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
       {isPro && !access?.product && <Text style={Fonts.bodySoft}>We’re waiting for your plan to sync. Refresh before adding a pet. Don’t purchase again.</Text>}
       {!!message && <Text accessibilityRole="alert" style={Fonts.bodySoft}>{message}</Text>}
@@ -93,11 +123,11 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
     </Card>
     {choosing && <>
       <Text accessibilityRole="header" style={Fonts.h2}>Choose a monthly plan</Text>
-      <Text style={Fonts.bodySoft}>Plans renew automatically at the monthly price shown. To avoid a charge, cancel in Apple Subscriptions at least 24 hours before your trial or billing period ends.</Text>
+      <Text style={Fonts.bodySoft}>Plans renew automatically at the monthly price shown. To avoid a charge, cancel in your {store} subscriptions at least 24 hours before your trial or billing period ends.</Text>
       {HOUSEHOLD_PLANS.map(tier=>{
-        const pkg=packages?.find(p=>p.product.identifier===productFor(tier.id,"monthly"));
+        const pkg=packages?.find(p=>p.product.identifier===storeProductFor(tier.id,play));
         if(!pkg)return null;
-        const trial=trials[pkg.product.identifier] ?? "unknown";
+        const trial=trialFor(pkg);
         const price=pkg.product.priceString;
         const small=access.owned>tier.pets;
         const terms = trial === "eligible" ? `${TRIAL_DAYS} days free, then ${price}/month`
@@ -108,7 +138,7 @@ export function HouseholdCheckout({ children }: React.PropsWithChildren) {
           {small?<Text style={Fonts.bodySoft}>{price}/month · Your household has more pets than this plan covers.</Text>:<>
             <Text style={[Fonts.h2, {color:Colors.teal800}]}>{terms}</Text>
             {trial === "unknown" && <Text style={Fonts.bodySoft}>Without a trial, billing starts when you confirm.</Text>}
-            <PrimaryButton label={"Review "+tier.label+" with Apple"} accessibilityHint={terms + ". Check the offer before confirming."} disabled={busy} onPress={()=>void run(pkg)}/>
+            <PrimaryButton label={"Review "+tier.label+" with "+store} accessibilityHint={terms + ". Check the offer before confirming."} disabled={busy} onPress={()=>void run(pkg)}/>
           </>}
         </Card>;
       })}

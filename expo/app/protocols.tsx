@@ -1,5 +1,5 @@
 import { FormScrollView } from "@/components/FormScrollView";
-import { GUIDES } from "@/lib/integrative/pathways";
+import { OBSERVATION_GUIDES } from "@/lib/integrative/pathways";
 import { eligibleSpecies } from "@/lib/integrative/eligibility";
 import { Stack, useRouter } from "expo-router";
 import { ChevronRight, Leaf } from "lucide-react-native";
@@ -21,9 +21,9 @@ export default function ProtocolsScreen() {
   const [group,setGroup]=useState("All");
   if (!selectedPet) return <NoPetSelected />;
   const match=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase());
-  const list=GUIDES.filter(g=>eligibleSpecies(g,selectedPet.species));
+  const list=OBSERVATION_GUIDES.filter(g=>eligibleSpecies(g,selectedPet.species));
   const topics=["All",...new Set(list.map(g=>g.group)),"Nutrition & support"];
-  const guides=list.filter(g=>(group==="All" || g.group===group) && match([g.title,g.context,g.group,g.track].join(" ")));
+  const guides=list.filter(g=>(group==="All" || g.group===group) && match([g.title,g.group,g.track,g.question].join(" ")));
   const ordered=PROTOCOL_ORDER.map(id=>conditionForPet(id,selectedPet.species)).filter(c=>!!c).filter(c=>(group==="All"||group==="Nutrition & support") && match(c.title+" "+c.whoFor));
 
   return (

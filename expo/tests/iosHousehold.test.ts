@@ -27,6 +27,7 @@ const packages=HOUSEHOLD_PLANS.map(p=>({
 let list=packages;
 let appleCatalog=false;
 let eligibilityOffline=false, switchDuringEligibility=false;
+let planEligibility=2;
 const fake={
   configure(){}, setLogLevel(){}, addCustomerInfoUpdateListener(){},
   getAppUserID:async()=>sdk, getCustomerInfo:async()=>state,
@@ -45,7 +46,8 @@ const fake={
   checkTrialOrIntroductoryPriceEligibility:async()=>{
     if(eligibilityOffline)throw Error("offline");
     if(switchDuringEligibility)auth="account-b";
-    return {one:{status:2},used:{status:1},unknown:{status:0},noOffer:{status:3}};
+    return {one:{status:2},used:{status:1},unknown:{status:0},noOffer:{status:3},
+      [packages[0].product.identifier]:{status:planEligibility}};
   },
 };
 mock.module("react-native",()=>({Platform:{OS:"ios"}}));
@@ -81,7 +83,16 @@ list=packages.map(p=>({...p,product:{...p.product,priceString:"changed"}}));
 assert.equal((await s.purchasePackage(pkg)).ok,false);
 assert.equal(count,0);
 list=packages;
-assert.equal((await s.purchasePackage(pkg)).isPro,true);
+planEligibility=1;
+const withdrawn=await s.purchasePackage(pkg,"eligible");
+assert.equal(withdrawn.ok,false);
+assert.match(withdrawn.error??"",/No purchase started/);
+eligibilityOffline=true;
+assert.equal((await s.purchasePackage(pkg,"eligible")).ok,false);
+assert.equal(count,0);
+eligibilityOffline=false;
+planEligibility=2;
+assert.equal((await s.purchasePackage(pkg,"eligible")).isPro,true);
 assert.equal((await s.restore()).isPro,true);
 duringPurchase=true;
 assert.equal((await s.purchasePackage(pkg)).ok,false);

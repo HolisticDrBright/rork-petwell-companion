@@ -90,8 +90,7 @@ export default function ScanScreen() {
       <View style={styles.intro}>
         <Text style={styles.title}>Scan & track</Text>
         <Text style={styles.subtitle}>
-          Snap or upload a photo. We&apos;ll note what we see, suggest follow-ups, and save it to{" "}
-          {selectedPet.name}&apos;s timeline.
+          Take a photo, record what changed and choose what to save to {selectedPet.name}&apos;s timeline.
         </Text>
       </View>
 

@@ -75,7 +75,8 @@ async function invokeAi<T>(fn: string, body: Record<string, unknown>): Promise<A
   }
 }
 
-export const symptomPhotos = photoChannel(Platform.OS, process.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST);
+export const symptomPhotos = photoChannel(Platform.OS, process.env.EXPO_PUBLIC_PETWELL_PHOTO_TEST,
+  process.env.EXPO_PUBLIC_PETWELL_PHOTO_REVIEWED);
 type PhotoProtocol = {revision: string; preview: boolean};
 
 export const aiService = {
@@ -148,6 +149,7 @@ export const aiService = {
 
   /** No image or owner notes leave the device during the review check. */
   async checkPhotoAvailability(input: { petId: string; area: SymptomObservation["area"]; screen: PhotoScreen }): Promise<AiEnvelope<PhotoProtocol>> {
+    if (!symptomPhotos.enabled) return disabled("Use the guided check or save the photo for your vet.");
     if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
     return (await gate({ needsDocs: true })) ?? invokeAi<PhotoProtocol>(symptomPhotos.endpoint, {
       action: "checkAvailability", petId: input.petId, area: input.area, screen: input.screen,
@@ -161,6 +163,7 @@ export const aiService = {
     petId?: string | null;
     notes?: string | null;
   }): Promise<AiEnvelope<SymptomObservation & PhotoProtocol>> {
+    if (!symptomPhotos.enabled) return disabled("Use the guided check or save the photo for your vet.");
     if (photoDecision(input.screen) !== "answered") return disabled("Complete the emergency questions first.");
     return (await gate({ needsDocs: true })) ?? invokeAi<SymptomObservation & PhotoProtocol>(symptomPhotos.endpoint, input);
   },

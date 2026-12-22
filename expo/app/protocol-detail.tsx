@@ -90,10 +90,10 @@ export default function ProtocolDetailScreen() {
   if (guide && !care.alert) return <FormScrollView keyboardShouldPersistTaps="handled" style={styles.container} contentContainerStyle={{padding:Space.md,gap:14,paddingBottom:60}}>
     <Stack.Screen options={{headerShown:true,title:guide.group}}/>
     <Text style={Fonts.h2}>{guide.title}</Text>
-    <Text style={Fonts.body}>{guide.context}</Text>
+    <Text style={Fonts.body}>Use this page to record changes and prepare questions for your vet.</Text>
     <Card style={{gap:8,backgroundColor:Colors.coral100}}><Text style={Fonts.h3}>When to seek care</Text><Text style={Fonts.body}>{guide.escalate}</Text></Card>
     <PrimaryButton label="Start a guided check" variant="outline" onPress={()=>concern?router.push({pathname:"/ask-flow",params:{concern}}):router.push("/ask")}/>
-    <Card style={{gap:10}}><Text style={Fonts.h3}>One practical step</Text><Text style={Fonts.body}>{guide.action}</Text>
+    <Card style={{gap:10}}>
       <Text style={Fonts.h3}>Ask your vet</Text><Text style={Fonts.body}>{guide.question}</Text></Card>
     {care.hold && <InfoNote>{holdCopy[care.hold]}</InfoNote>}
     <CareObservation key={selectedPet.id+guide.id} title={"Care note · "+guide.title} track={guide.track} allowReminder={!care.unavailable && !["cat_appetite","cat_urine","dog_urine","eyes","constipation"].includes(guide.id)}/>

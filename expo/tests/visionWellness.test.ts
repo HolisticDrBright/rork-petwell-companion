@@ -20,6 +20,8 @@ for(const platform of ["ios","android","web"]) for(const flag of ["1","0",undefi
   const preference=photoChannel(platform,flag);
   const expected=platform==="ios"&&flag==="1";
   assert.equal(preference.preview,expected);
+  assert.equal(preference.enabled,expected);
+  assert.equal(photoChannel(platform,flag,"0").enabled,expected);
   assert.equal(preference.endpoint, expected ? "ai-vision-symptom-preview" : "ai-vision-symptom");
 }
 const symptom=read("../../supabase/functions/_shared/symptomPhoto.ts");

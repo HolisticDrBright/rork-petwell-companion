@@ -246,7 +246,7 @@ export default function LogScreen() {
     await addLog(selectedPet.id, entry);
     if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.replace("/(tabs)/timeline");
-  }), [runSave, valid, kind, visitDate, addLog, selectedPet, buildEntry, router]);
+  }), [runSave, valid, kind, visitDate, todayIso, addLog, selectedPet, buildEntry, router]);
 
   if (!selectedPet) return <NoPetSelected />;
 

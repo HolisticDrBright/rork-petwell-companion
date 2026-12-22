@@ -115,7 +115,7 @@ export default function ScanFlowScreen() {
         style={{ marginTop: Space.lg }}
       />}
       {symptom && !concern && <Text style={styles.footNote}>
-        You can use the guided check without AI. Answer the safety questions before reading a symptom photo.
+        Answer the safety questions first. You can save the photo and continue to the guided check without AI.
       </Text>}
     </FormScrollView>
   );

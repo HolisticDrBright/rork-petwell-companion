@@ -2,14 +2,9 @@
 
 Store-listing copy and metadata for **Petwell** (iOS App Store + Google Play).
 
-**Matches build:** `fix/commercial-readiness-blockers` at `b56cc91`. In that build an
-account is required and new Pro purchases are paused. If either changes, this file
-changes with it.
+**December 21, 2026 · US paid release candidate.** Use these descriptions after validating the store release. Build 16 is an internal checkout test. The private photo preview must stay out of store submissions.
 
-**Three things here cannot be filled in from the repository:** the public URLs (§6),
-the support mailbox (§6) and the reviewer account (§8). Each needs a decision only the
-owner can make, and each is tracked in [`LAUNCH_REPORT_P0P1.md`](LAUNCH_REPORT_P0P1.md).
-Do not paste a section into a store console while the report row it depends on is open.
+Use https://www.getpetwell.app/ and info@getpetwell.app. Verify the four hosted pages in section 6 against the release, including the subscription terms. Confirm reviewer access and store credentials before submission.
 
 This repository is **public**. Never write a reviewer password, or any other
 credential, into this file.
@@ -36,53 +31,39 @@ honest language. It avoids diagnosis claims, purity or "safest" claims, and any
 
 ## 2. Descriptions
 
-There is **no Petwell Pro paragraph** in either description. This build sells nothing,
-and a first public version has no existing customers to reassure, so a line about
-paused purchases would raise a question the listing cannot answer. The paused-Pro
-statement lives where a reviewer needs it: in the review notes (§8) and in the app.
-If you would rather keep one line, use: *"Petwell is free to use. Paid plans are not
-on sale in this version."*
+Use plain text in both stores and verify US pricing at submission. Exclude experimental symptom interpretation from public previews and screenshots.
 
 ### 2a. App Store — full description (≤4,000 chars)
 
-> **Petwell is a calm, trustworthy companion for your pet's everyday health.** Keep daily care on track, log what you notice, build one clear health history, and walk into your vet visit prepared.
+> Petwell brings your dog’s or cat’s health history, nutrition and daily care together. When something changes, you can look back at what happened, decide what to ask and bring a clearer history to your vet.
 >
-> Petwell is built on a simple promise: we tell you what we actually know, and we're honest about what we don't. Petwell offers information and guidance to help you and your veterinarian — it does not diagnose, and it is not a substitute for professional veterinary care or an emergency service.
+> Notice a change
+> Answer guided questions about the signs you see. Review possible explanations, warning signs and questions to discuss with your veterinarian. Save a photo and notes to your pet’s timeline. The guided check uses your answers. A photo cannot rule out an emergency.
 >
-> **DAILY CARE, ORGANIZED**
-> A clean "Today" hub shows your pet's care checklist, recent changes, and what's coming up. Set reminders for meals, medications, refills, vaccines, and appointments.
+> Explore food and supplements
+> Look up foods, review ingredients and compare evidence for supplements. Check relevant cautions, record a diet change, and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
 >
-> **ADAPTIVE SYMPTOM GUIDANCE (NOT A DIAGNOSIS)**
-> Answer a few adaptive questions about a symptom and Petwell walks you through **possible causes** to discuss with your vet and sensible next steps — what to watch, what to log, and when to call. It does not confirm a diagnosis and does not give medication doses. If your answers suggest an emergency or possible poisoning, Petwell stops and routes you straight to professional help.
+> Keep a separate record for each pet
+> Log weight, medications, visits and reminders. Share a summary with your vet. Give another caregiver access to the records you choose.
 >
-> **ONE HEALTH TIMELINE**
-> Every log, photo, record, and reminder builds a history you can use. Track appetite, stool, itching, activity, and weight over time, spot patterns in your own logs, and keep vaccines, documents, and visit notes in one place.
+> Control your data
+> AI tools are optional and off by default. With your permission, Petwell sends the information you submit to OpenAI to explain results or draft a summary. Processing files requires separate permission. Review all AI output for errors. Use Settings to manage permissions, export data or delete your account.
 >
-> **FOOD INTELLIGENCE, GRADED BY EVIDENCE**
-> Look up a pet food and see how strong the evidence behind it really is, on a scale from independent product-level lab reports down to "brand claim" and "no public test found." Petwell checks the FDA's recall data, ingredient transparency, AAFCO life-stage fit, and brand transparency, and separates a brand-level signal from your exact product. Most products have no public product-level lab report, and Petwell says so plainly — "No public product-level COA found" — instead of guessing. We never call a food "cleanest," "purest," or "safest." A label scan reads ingredients; it can't detect heavy metals, pesticides, or contaminants.
+> Petwell Pro
+> Sign in with email and password. Adding pets you own and starting AI analyses require an active subscription or trial. When a plan ends you can still view existing records, log care manually, use emergency guidance, export data and delete your account.
 >
-> **NATURAL-SUPPORT LIBRARY**
-> Food-first supportive-care ideas and a graded list of supplements, each with an evidence grade, safety flags, and a plain note on what is and isn't known. It is educational, not a treatment plan — ask your vet before starting any product. Some store links may be affiliate links; rankings are never influenced by commissions.
+> US monthly prices
+> Individual covers one pet for $9.99.
+> Family covers up to four pets for $14.99.
+> Unlimited covers any number of pets for $19.99.
+> Shared pets do not count. AI usage limits apply to all plans.
 >
-> **VET-READY REPORTS**
-> Turn your pet's history into a clear, shareable summary for your veterinarian — what changed, what you've been tracking, and the questions to ask. Exporting your data is free.
+> Eligible subscribers can try Pro free for 14 days. Check the offer before confirming. Without a trial, billing starts when you confirm. Otherwise, billing starts after the trial. Plans renew monthly unless canceled. Manage or cancel in your App Store account at least 24 hours before renewal.
 >
-> **SAFETY THAT KNOWS ITS LIMITS**
-> A built-in toxin reference and one-tap hotlines mean an emergency is never "handled in the app." The toxin reference is a starting point, not a complete list. Suspected poisoning or severe signs route you to your vet, an emergency clinic, the ASPCA Animal Poison Control Center, or the Pet Poison Helpline.
+> Petwell is for adults caring for dogs and cats. It provides educational information. It cannot diagnose, prescribe or replace a veterinarian. For a possible emergency, contact an emergency veterinarian immediately.
 >
-> **PRIVACY YOU CONTROL**
-> Your pet's health data is yours. Export everything as JSON anytime, delete stored scan photos, or delete your account and data in Settings. Your records are isolated to your account. We do not sell your pet's photos or health data, we don't show ads or pay-to-rank recommendations, and we don't use your content to train AI models.
->
-> **OPTIONAL AI, OFF BY DEFAULT**
-> Petwell's AI helpers are opt-in. When you turn them on in Settings, what you submit is processed by our AI provider (OpenAI) to explain a result in plain language or help summarize a record or report — always as a draft you review, never as a source of truth for urgent safety. Document processing is a separate opt-in.
->
-> **YOUR ACCOUNT**
-> Petwell needs a free account (email and password) so your records are saved securely and are there when you sign in on another device.
->
-> Petwell is for adults caring for their pets. It provides information and guidance only — not veterinary advice — and is not for emergencies. Always consult your veterinarian for diagnosis and treatment.
-
-*(App Store descriptions are plain text: paste without the `**` markers. The character
-count is checked in `LAUNCH_REPORT_P0P1.md`.)*
+> Terms of Use https://www.getpetwell.app/terms.html
+> Privacy Policy https://www.getpetwell.app/privacy.html
 
 ### 2b. Google Play — short description (≤80 chars)
 
@@ -92,43 +73,35 @@ Alternate (≤80): `Track your pet's health honestly: care, triage, records & fo
 
 ### 2c. Google Play — full description (≤4,000 chars)
 
-> **Petwell is a calm, trustworthy companion for your pet's everyday health.** Stay on top of daily care, log what you notice, build one clear health history, and arrive at the vet prepared.
+> Petwell brings your dog’s or cat’s health history, nutrition and daily care together. When something changes, you can look back at what happened, decide what to ask and bring a clearer history to your vet.
 >
-> Petwell gives you information and guidance to share with your veterinarian. It does **not** diagnose and is **not** a substitute for veterinary care or an emergency service.
+> Notice a change
+> Answer guided questions about the signs you see. Review possible explanations, warning signs and questions to discuss with your veterinarian. Save a photo and notes to your pet’s timeline. The guided check uses your answers. A photo cannot rule out an emergency.
 >
-> **Daily care & reminders**
-> A simple "Today" hub with your pet's care checklist and what's coming up. Reminders for meals, meds, refills, vaccines, and appointments.
+> Explore food and supplements
+> Look up foods, review ingredients and compare evidence for supplements. Check relevant cautions, record a diet change, and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
 >
-> **Adaptive symptom guidance — not a diagnosis**
-> Answer a few questions about a symptom to see **possible causes** to discuss with your vet, what to watch, and when to call. Petwell does not confirm a diagnosis and does not give medication doses. Signs of an emergency or poisoning route you straight to professional help.
+> Keep a separate record for each pet
+> Log weight, medications, visits and reminders. Share a summary with your vet. Give another caregiver access to the records you choose.
 >
-> **One health timeline**
-> Logs, photos, records, and reminders build a history you can use — appetite, stool, itching, activity, weight — plus patterns that surface from your own logs, and a home for vaccines and documents.
+> Control your data
+> AI tools are optional and off by default. With your permission, Petwell sends the information you submit to OpenAI to explain results or draft a summary. Processing files requires separate permission. Review all AI output for errors. Use Settings to manage permissions, export data or delete your account.
 >
-> **Food intelligence, graded by evidence**
-> See how strong the evidence behind a pet food really is, on a scale from independent product-level lab reports down to "brand claim" and "no public test found." Petwell checks FDA recall data, ingredient transparency, AAFCO life-stage fit, and brand transparency, and separates a brand-level signal from your exact product. Most products have no public product-level lab report, and we say so plainly. We never call a food "cleanest," "purest," or "safest."
+> Petwell Pro
+> Sign in with email and password. Adding pets you own and starting AI analyses require an active subscription or trial. When a plan ends you can still view existing records, log care manually, use emergency guidance, export data and delete your account.
 >
-> **Natural-support library**
-> Food-first supportive-care ideas and a graded list of supplements, each with an evidence grade, safety flags, and a plain note on what is and isn't known. Educational, not a treatment plan — ask your vet before starting any product. Some store links may be affiliate links; rankings are never influenced by commissions.
+> US monthly prices
+> Individual covers one pet for $9.99.
+> Family covers up to four pets for $14.99.
+> Unlimited covers any number of pets for $19.99.
+> Shared pets do not count. AI usage limits apply to all plans.
 >
-> **Vet-ready reports**
-> Turn your pet's history into a clear summary to share with your vet. Exporting your data is free.
+> Eligible subscribers can try Pro free for 14 days. Check the offer before confirming. Without a trial, billing starts when you confirm. Otherwise, billing starts after the trial. Plans renew monthly unless canceled. Manage or cancel in your Google Play account at least 24 hours before renewal.
 >
-> **Safety that knows its limits**
-> A toxin reference and one-tap hotlines mean emergencies are never "handled in the app." The toxin reference is a starting point, not a complete list. Suspected poisoning or severe signs route you to your vet, an emergency clinic, the ASPCA Animal Poison Control Center, or the Pet Poison Helpline.
+> Petwell is for adults caring for dogs and cats. It provides educational information. It cannot diagnose, prescribe or replace a veterinarian. For a possible emergency, contact an emergency veterinarian immediately.
 >
-> **Privacy you control**
-> Your pet's data is yours. Export it all as JSON anytime, delete stored scan photos, or delete your account and data in Settings. Your records are isolated to your account. We don't sell your pet's photos or health data, we don't show ads or pay-to-rank recommendations, and we don't use your content to train AI models.
->
-> **Optional AI, off by default**
-> Petwell's AI helpers are opt-in. When enabled in Settings, what you submit is processed by our AI provider (OpenAI) to explain a result or help summarize a record or report — always a draft you review, never a source of truth for urgent safety. Document processing is a separate opt-in.
->
-> **Your account**
-> Petwell needs a free account (email and password) so your records are saved securely and are there when you sign in on another device.
->
-> Petwell is for adults caring for their pets. It is informational guidance only, not veterinary advice, and not for emergencies. Always consult your veterinarian.
-
----
+> Terms of Use https://www.getpetwell.app/terms.html
+> Privacy Policy https://www.getpetwell.app/privacy.html
 
 ## 3. Keywords & tags
 
@@ -204,7 +177,7 @@ what it shows.*
 | Medical or treatment information | **Frequent** | Core purpose of the app (see above) |
 | Health or wellness topics | Yes | Care checklists, diet and supplement information |
 | Gambling, contests, loot boxes | None | |
-| In-app purchases | None in this build | Do not attach in-app purchase products to this version's submission while sales are paused |
+| In-app purchases | Yes | Include all three US monthly subscriptions with the first Apple version. |
 
 - **Target audience (Play):** adults. State that the app is **not directed at children
   under 13** (matches the privacy policy) and do **not** opt into "Designed for
@@ -238,7 +211,7 @@ no third-party analytics.
 | Identifiers → **User ID** | Yes | Yes | App Functionality | The account ID the backend assigns to each user. Apple's definition of this type covers an account ID that a developer assigns |
 | User Content → **Photos or Videos** | Yes | Yes | App Functionality | Pet profile photo, scan and label photos, record images |
 | User Content → **Other User Content** | Yes | Yes | App Functionality | Pet profiles, logs, records and documents, triage answers, notes, reminders, and what the user submits to AI when AI is on |
-| Purchases → **Purchase History** | Yes *(if configured)* | Yes | App Functionality | Whether a Petwell Pro purchase is active. Still collected while sales are paused, because Restore and Manage remain |
+| Purchases → **Purchase History** | Yes | Yes | App Functionality | Payments, renewals, refunds, creator commissions and restoration. |
 | Diagnostics → **Crash Data** | Yes *(if configured)* | **No** | App Functionality | Sentry, with `sendDefaultPii: false` and user, request and content fields stripped before sending |
 | Diagnostics → **Performance Data** | Yes *(if configured)* | **No** | App Functionality | Sentry traces at a 10% sample (`tracesSampleRate: 0.1`) |
 | Diagnostics → **Other Diagnostic Data** | Yes *(if configured)* | **No** | App Functionality | Sentry error events that are not crashes |
@@ -369,7 +342,7 @@ below in both forms, in the same release.
 
 | Apple data category | Collect | Linked | Purposes | What it is |
 | --- | --- | --- | --- | --- |
-| Purchases → **Purchase History** | Yes *(if configured)* | Yes | App Functionality, **Other Purposes** | As before, plus the date, amount, plan, store and transaction number of each payment and refund, kept to work out what a creator is owed |
+| Purchases → **Purchase History** | Yes | Yes | App Functionality | Payments, renewals, refunds, creator commissions and restoration. |
 | Other Data → **Other Data Types** | Yes | Yes | **Other Purposes** | Which creator code the account entered, and when. Optional |
 
 The payment records are filed under a one-way hash of the account ID, not the ID. A hash
@@ -484,7 +457,7 @@ not an issue. This repository is public.
 
 The account must be confirmed in advance (a reviewer cannot receive its confirmation
 email) and should hold one sample pet with a few logs, so no screen is empty. It must
-not be anyone's real account. Creating it needs the owner's go-ahead: report row P0-3.
+not be anyone's real account. Confirm sign-in and sample data again before submitting.
 
 Reviewers routinely test account deletion, which destroys the review account. Check
 that it still exists before every resubmission.
@@ -493,13 +466,15 @@ that it still exists before every resubmission.
 
 > **What Petwell is:** An informational pet-health companion: daily care, reminders, adaptive symptom guidance, a health timeline, food evidence lookup, and vet-ready reports. It provides guidance only. It does not diagnose, is not a medical device, and is not for emergencies. Emergencies and suspected poisoning route out to a veterinarian, an emergency clinic, the ASPCA Animal Poison Control Center (888-426-4435) and the Pet Poison Helpline (855-764-7661) by one-tap calling.
 >
-> **Sign-in (required):** Petwell requires an account (email and password). A review account is in the Sign-In Information fields. It is already confirmed and holds a sample pet with logs, so every screen has data. To see sign-up instead, create an account with any email address: we send a confirmation link from the sender "Petwell"; open it on the device, then sign in.
+> **Sign-in (required):** Petwell requires an account (email and password). A review account is in the Sign-In Information fields. It is confirmed and contains fictional examples. To see sign-up instead, create an account with any email address: we send a confirmation link from the sender "Petwell"; open it on the device, then sign in.
 >
 > **Account deletion (5.1.1(v)):** Records tab → gear icon at the top right → Settings → scroll to the bottom → "Delete account & data" → "Delete everything". Deletion is immediate and permanent: the account, pets, logs, photos, documents and reports are removed and the same sign-in stops working. If you delete the review account and need another, reply to this submission and we will supply one.
 >
-> **Purchases:** New Petwell Pro purchases are paused. This build offers no in-app purchase and locks nothing behind payment; current features and data export are free. Settings → Petwell Pro offers nothing to buy; it only lets someone who already holds a purchase restore or manage it. No in-app purchase products are submitted with this version.
+> **Purchases** — Open Settings → Petwell Pro. Individual covers one owned pet, Family covers four, and Unlimited has no pet limit. Each monthly plan offers eligible users a 14-day trial. Use the store test environment to check access, restore and manage subscriptions. Without a plan you can view records, log care, use emergency guidance, export data and delete the account. Adding pets or requesting new AI analyses needs a plan or trial. Optional creator codes have no effect on the price or access.
 >
-> **AI (optional, off by default):** AI helpers are off until the user turns them on in Settings → AI; document processing is a separate toggle. The notice beside the toggle states that submitted text or files are sent to our AI provider (OpenAI) through our backend. With AI off, AI buttons show "Turn on AI features in Settings → AI to use this." and make no network call. AI never diagnoses or prescribes, and the emergency and poison routing is deterministic and shows regardless of model output. No model API key ships in the app.
+> **Symptom photos** — Save photos to the timeline and use the guided check. The public version excludes experimental symptom photo interpretation. Food label reading is separate.
+>
+> **AI (optional, off by default):** AI helpers are off until the user turns them on in Settings → AI; document processing is a separate toggle. The notice beside the toggle states that submitted text or files are sent to our AI provider (OpenAI) through our backend. With AI off, the app directs you to settings before starting analysis. AI never diagnoses or prescribes, and the emergency and poison routing is deterministic and shows regardless of model output. No model API key ships in the app.
 >
 > **Permissions:** Camera — to photograph a pet-food label (Scan tab → Food Intelligence → Photo). Photos — to choose a pet photo, a label image or a record image. Notifications — local reminders the user creates (Settings → Reminders). There is no push-notification server.
 >
@@ -524,8 +499,7 @@ generator fails on superlatives, diagnosis claims and demo scaffolding, so a
 screenshot can't make a claim the app itself refuses to make.
 
 **Regenerate them from the fixed build before uploading.** The sign-in gate, the Pro
-screen and the health score all changed. Do not include a screenshot of the Pro screen
-or of anything labelled "coming soon."
+screen and the health score all changed. Capture a genuine checkout screenshot for each subscription review. Omit private previews and unavailable features from public screenshots.
 
 You only need the phone sets: the build has `ios.supportsTablet: false`, so Apple won't
 ask for iPad screenshots and shouldn't be given them.
@@ -552,7 +526,7 @@ upscaled on large phones, so it can look soft. It won't fail review.
 - [ ] Public pages are live and `./scripts/check-public-urls.sh` passes against them (§6).
 - [ ] Someone has received a test message at the support mailbox (§6).
 - [ ] The review account exists, is confirmed, holds a sample pet, and its password is only in the console (§8a).
-- [ ] No in-app purchase product is attached to this version while sales are paused.
+- [ ] Attach all three monthly plans to the first Apple submission with review screenshots and check US availability.
 - [ ] Subtitle ≤30, promo text ≤170, App Store keywords ≤100, Play short description ≤80, full descriptions ≤4,000.
 - [ ] App Privacy (Apple) and Data safety (Play) match §5 **and** the production build's configuration; Tracking is No.
 - [ ] The iOS privacy manifest in `expo/app.json` matches §5a.

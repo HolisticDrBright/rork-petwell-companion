@@ -1,4 +1,5 @@
 -- Execute after the migration in one rolled-back transaction using synthetic data.
+begin;
 insert into public.creator_partners(name,code) values ('Beta A','QADEFER019'),('Beta B','QAOTHER019');
 insert into auth.users(id,email,created_at,email_confirmed_at) values
 ('a8caa987-67d0-4ebb-9e71-7b095fadd410','beta-a@example.invalid',now(),null),
@@ -54,4 +55,5 @@ begin
  perform set_config('request.jwt.claim.sub','a8caa987-67d0-4ebb-9e71-7b095fadd410',true);
  if public.my_beta_referral('apply','QAOTHER019') is not null or public.my_creator_code()->>'code' is distinct from 'QADEFER019' then raise exception 'first code changed';end if;
 end$$;
+rollback;
 select 'referral checks passed' as result;

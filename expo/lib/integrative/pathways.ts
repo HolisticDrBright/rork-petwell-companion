@@ -76,8 +76,13 @@ export const GUIDES = [
   guide("diabetes", "Diabetes care follow-up", "both", "Ongoing care",
     "Meals, drinking and medication timing help the care team review an established plan.", "Food eaten, thirst, urine and prescribed monitoring results", "Keep the written clinic plan and emergency contacts together. Never adjust insulin from app information.", "Call immediately for missed meals or uncertain doses. Tremors, sudden weakness or seizures need emergency care.", "Can I have written instructions for a missed meal or dose and emergency signs?"),
 ];
+// The complete drafts are kept for review. Until an individual guide is
+// signed off, the app may use observation prompts and safety referrals only.
+// Project the fields explicitly so deep links and follow-ups use the same scope.
+export const OBSERVATION_GUIDES = GUIDES.map(({id,title,species,group,track,escalate,question}) =>
+  ({id,title,species,group,track,escalate,question}));
 export function guideFor(id:string|undefined,species:Species) {
-  return GUIDES.find(g=>g.id===id && eligibleSpecies(g,species));
+  return OBSERVATION_GUIDES.find(g=>g.id===id && eligibleSpecies(g,species));
 }
 function concernMap(species:Species) {
   const byConcern: Record<string,string> = {
@@ -93,7 +98,7 @@ export function forConcern(concern:string,species:Species) {
 export function concernForGuide(id:string,species:Species) {
   return Object.entries(concernMap(species)).find(([,guide])=>guide===id)?.[0];
 }
-export function observationTemplate(g:Guide, system:string):ConditionTemplate {
-  return {id:g.id, title:g.title, system, pattern:g.context, redFlags:[],foodFirst:[],lifestyle:[g.action],
-    considerItems:[], whatToTrack:[g.track], whenToAskVet:[g.escalate,g.question], notes:[g.context]};
+export function observationTemplate(g:typeof OBSERVATION_GUIDES[number], system:string):ConditionTemplate {
+  return {id:g.id, title:g.title, system, pattern:"Observations to share with your vet", redFlags:[],foodFirst:[],lifestyle:[],
+    considerItems:[], whatToTrack:[g.track], whenToAskVet:[g.escalate,g.question], notes:[]};
 }

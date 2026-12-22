@@ -9,7 +9,9 @@
 -- migration that forgets to revoke is wide open there. The shim reproduces
 -- that, so a missing revoke fails here the same way.
 
-create extension if not exists pgcrypto;
+-- The beta referral migration uses Supabase's schema-qualified functions.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 do $$
 begin
@@ -20,11 +22,12 @@ end $$;
 
 create schema if not exists auth;
 create schema if not exists storage;
-create schema if not exists extensions;
 
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
+  email_confirmed_at timestamptz,
+  deleted_at timestamptz,
   encrypted_password text,
   raw_user_meta_data jsonb not null default '{}',
   raw_app_meta_data jsonb not null default '{}',
@@ -36,7 +39,8 @@ create table if not exists auth.users (
 -- PostgREST sets request.jwt.claims for each request; the checks set it by
 -- hand to act as a particular user.
 create or replace function auth.uid() returns uuid language sql stable as $$
-  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid;
+  select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', ''))::uuid;
 $$;
 create or replace function auth.role() returns text language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', 'anon');

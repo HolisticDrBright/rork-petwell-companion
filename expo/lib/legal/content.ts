@@ -125,9 +125,17 @@ export const PRIVACY_POLICY: LegalDoc = {
   footer: COPYRIGHT_LINE,
 };
 
+// Keep the purchase summary identical in the app, Terms and public Support page.
+export const PURCHASE_TERMS = [
+  "Where offered in the US, Petwell Pro renews monthly. Individual covers one pet for $9.99, Family covers up to four pets for $14.99, and Unlimited covers any number of pets for $19.99. Pets shared with you do not count toward your limit. Unlimited refers to pets. AI usage limits still apply.",
+  "An active subscription or trial is required to add pets you own and request new AI analyses when paid access applies. AI also requires your permission. You can still view existing records, log care manually, use emergency guidance, export your data and delete your account after your plan ends.",
+  "Eligible subscribers can get a 14-day free trial. Check the offer and price on your store’s confirmation screen. If there is no trial, billing starts when you confirm. Otherwise, the first charge is at the end of the trial. Your plan renews automatically each month at the displayed price unless you cancel.",
+  "Manage or cancel through the store where you subscribed. To avoid the next charge, cancel at least 24 hours before the trial or billing period ends. Deleting your Petwell account does not cancel store billing. To recover a purchase, sign in to the same Petwell and store accounts and choose Restore purchases in Settings.",
+];
+
 export const TERMS_OF_USE: LegalDoc = {
   title: "Terms of Use",
-  lastUpdated: "December 16, 2026",
+  lastUpdated: "December 21, 2026",
   callout:
     "Petwell is not a veterinarian and does not diagnose, cure, or treat disease. Its guidance is informational and supportive only. For an emergency, or before changing diet, supplements, or medication, contact a licensed veterinarian.",
   intro: [],
@@ -170,8 +178,7 @@ export const TERMS_OF_USE: LegalDoc = {
     {
       title: "Purchases & subscriptions",
       paragraphs: [
-        "Where available, Petwell Pro is a monthly subscription for adding pets you own and requesting new AI analyses, subject to usage limits and your AI settings. Individual covers one pet, Family covers up to four and Unlimited has no pet limit. Pets shared with you do not count. Manual logging, existing records, emergency guidance, data export and account deletion remain available after cancellation or expiry.",
-        "Check the store confirmation for your local price, eligibility and any free trial. After an eligible trial the subscription renews at the monthly price unless cancelled. Your store account is charged for purchase and renewal. To avoid renewal, cancel in your store subscription settings at least 24 hours before the end of the current period or trial. You can restore previous purchases in Settings. Deleting your Petwell account does not cancel store billing.",
+        ...PURCHASE_TERMS,
         "Creator codes: if you enter the code of a creator or a rescue, Petwell pays them a share of what it receives from your Petwell Pro payments. Petwell pays this from its own revenue. It does not change the price you pay, and it gives you no discount. A creator code cannot be changed once it has been entered.",
       ],
     },

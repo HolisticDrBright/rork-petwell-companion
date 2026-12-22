@@ -55,7 +55,7 @@ export interface SubscriptionService {
   getSnapshot(): Promise<SubscriptionSnapshot>;
   getOfferings(): Promise<PurchasesOfferings | null>;
   getTrialEligibility(productIds: string[]): Promise<TrialEligibilityByProduct>;
-  purchasePackage(pkg: PurchasesPackage): Promise<PurchaseOutcome>;
+  purchasePackage(pkg: PurchasesPackage, shownTrial?: TrialEligibility): Promise<PurchaseOutcome>;
   restore(): Promise<PurchaseOutcome>;
   /** Present the RevenueCat Paywall UI (optionally for a specific offering). */
   presentPaywall(offering?: PurchasesOffering | null): Promise<PaywallOutcome>;

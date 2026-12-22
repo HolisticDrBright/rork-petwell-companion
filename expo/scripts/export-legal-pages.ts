@@ -17,7 +17,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { COPYRIGHT_LINE, PRIVACY_POLICY, TERMS_OF_USE, type LegalDoc } from "../lib/legal/content";
+import { COPYRIGHT_LINE, PRIVACY_POLICY, TERMS_OF_USE, PURCHASE_TERMS, type LegalDoc } from "../lib/legal/content";
 import { PETWELL_SUPPORT_EMAIL as SUPPORT_EMAIL, PETWELL_WEBSITE } from "../lib/publicContact";
 
 const esc = (s: string) =>
@@ -89,7 +89,9 @@ const supportBody = `
 <h2>Your data</h2>
 <p>You can export all of your data as JSON (always free), delete stored scan photos, or delete your account and data — all in the app under Settings. See the <a href="./privacy.html">Privacy Policy</a> and <a href="./delete-account.html">account deletion</a> pages.</p>
 <h2>Petwell Pro</h2>
-<p>New Petwell Pro purchases are paused, and the current app features do not require a subscription. If you already have a Petwell Pro subscription, manage or cancel it in your App Store or Google Play account settings.</p>
+${PURCHASE_TERMS.map(text => '<p>' + esc(text) + '</p>').join("\n")}
+<p>To check a recent purchase, open Settings → Petwell Pro → Refresh plan. If access is missing, use Restore purchases before trying to buy again. For help, email us with the plan name, store and approximate date. Please leave out passwords, verification codes and card details.</p>
+<p><a href="https://apps.apple.com/account/subscriptions">Manage Apple subscriptions</a> · <a href="https://play.google.com/store/account/subscriptions">Manage Google Play subscriptions</a> · <a href="./terms.html">Terms of Use</a></p>
 `;
 
 const deleteBody = `
