@@ -73,7 +73,7 @@ function event(over: Record<string, unknown> = {}) {
     event: {
       id: `evt-${serial}`, type: "INITIAL_PURCHASE", environment: "PRODUCTION", store: "APP_STORE",
       app_user_id: ALICE, original_app_user_id: ALICE, aliases: [ALICE],
-      product_id: "monthly", period_type: "NORMAL",
+      product_id: "petwell_individual_monthly", period_type: "NORMAL",
       price: 9.99, price_in_purchased_currency: 9.99, currency: "USD",
       commission_percentage: 0.3, tax_percentage: 0, takehome_percentage: 0.7,
       purchased_at_ms: at("2026-12-01T10:00:00Z"), event_timestamp_ms: at("2026-12-01T10:00:05Z"),
@@ -153,7 +153,7 @@ console.log("PASS payments, renewals, lifetime purchases and refunds are money, 
   assert.deepEqual(await answer.json(), { recorded: true });
   assert.deepEqual(ledger, [{
     event_id: first.event.id, kind: "payment", subscriber_key: `hash(${ALICE})`, partner_id: SAMPLE,
-    store: "APP_STORE", product_id: "monthly", transaction_id: "tx-first", original_transaction_id: "otx-alice",
+    store: "APP_STORE", product_id: "petwell_individual_monthly", transaction_id: "tx-first", original_transaction_id: "otx-alice",
     gross_usd: 9.99, proceeds_usd: 6.99, occurred_at: "2026-12-01T10:00:00.000Z",
     ...PILOT_TERMS,
   }]);
@@ -348,13 +348,29 @@ console.log("PASS a payment is recorded once, without the account's id, and its 
 }
 console.log("PASS a creator is credited only for payments made while the subscriber held their code, and a failed write asks for a retry");
 
+{
+  const { handler, ledger } = server();
+  for(const input of [
+    {store:"TEST_STORE"}, {store:"PLAY_STORE"}, {store:"STRIPE"},
+    {product_id:"other_brand_monthly"}, {product_id:"petwell_family_monthly:monthly"},
+    {store:"PLAY_STORE",product_id:"petwell_family_monthly:annual"},
+    {type:"NON_RENEWING_PURCHASE"}, {period_type:"TRIAL",price:9.99},
+  ]) {
+    const res=await handler(post(event(input)));
+    assert.equal(res.status,200);
+    assert.equal((await res.json()).recorded,false);
+  }
+  assert.equal((await handler(post(event({transaction_id:null})))).status,400);
+  assert.equal(ledger.length,0);
+}
 // Simulated 15% store commission and no tax. Actual rates come from each event.
+for (const store of ["APP_STORE","PLAY_STORE"]) {
 for (const [tier, price, expected] of [
   ["individual", 9.99, 8.49], ["family", 14.99, 12.74], ["unlimited", 19.99, 16.99],
 ] as const) {
   const { handler, ledger } = server();
   const base = {
-    store: "APP_STORE", product_id: "petwell_" + tier + "_monthly",
+    store, product_id: "petwell_" + tier + "_monthly" + (store==="PLAY_STORE" ? ":monthly" : ""),
     original_transaction_id: "trial-" + tier, commission_percentage: 0.15,
     tax_percentage: 0, price, price_in_purchased_currency: price,
   };
@@ -367,9 +383,10 @@ for (const [tier, price, expected] of [
   await issue({ environment: "SANDBOX" });
   await issue({ period_type: "TRIAL", price: 0, price_in_purchased_currency: 0 });
   assert.equal(ledger.length, 0);
-  const paid = await issue({ type: "RENEWAL", is_trial_conversion: true,
+  const paid = await issue({ type: "RENEWAL", is_trial_conversion: true, period_type: "TRIAL",
     purchased_at_ms: at("2026-12-15T10:00:00Z"), event_timestamp_ms: at("2026-12-15T10:00:01Z") });
   assert.equal((await handler(post(paid))).status, 200);
+  await issue({ type: "RENEWAL", period_type: "TRIAL", price: 0, is_trial_conversion: false });
   const renewal = await issue({ type: "RENEWAL",
     purchased_at_ms: at("2027-01-15T10:00:00Z"), event_timestamp_ms: at("2027-01-15T10:00:01Z") });
   await issue({ type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE",
@@ -377,13 +394,18 @@ for (const [tier, price, expected] of [
   await issue({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -price,
     price_in_purchased_currency: -price, transaction_id: renewal.event.transaction_id,
     event_timestamp_ms: at("2027-01-17T10:00:01Z") });
+  await issue({ type: "REFUND_REVERSED", transaction_id: renewal.event.transaction_id,
+    event_timestamp_ms: at("2027-01-18T10:00:01Z") });
+  assert.ok(ledger.every(row=>row.store===store));
   assert.deepEqual(ledger.map(r => [r.kind, r.partner_id, r.product_id, r.proceeds_usd]), [
     ["payment", SAMPLE, base.product_id, expected],
     ["payment", SAMPLE, base.product_id, expected],
     ["refund", SAMPLE, base.product_id, -expected],
+    ["refund_reversal", SAMPLE, base.product_id, expected],
   ]);
   assert.equal(ledger[0].share_percent, 25);
   assert.equal(ledger[0].term_months, 12);
   assert.equal(ledger[0].hold_days, 30);
 }
-console.log("PASS all three monthly plans exclude sandbox and trial events and credit conversions and renewals once, net of refunds");
+}
+console.log("PASS all six store plans exclude unrelated products, test and trial events and credit conversions, renewals, refunds and reversals");

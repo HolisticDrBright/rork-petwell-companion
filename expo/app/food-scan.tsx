@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
+import { pickPhoto } from "@/lib/pickPhoto";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Barcode, Camera, ChevronRight, ImagePlus, ScanText, Search } from "lucide-react-native";
 import React, { useCallback, useState } from "react";
@@ -38,6 +38,11 @@ interface Suggestion {
 }
 
 export default function FoodScanScreen() {
+  const { selectedPet } = usePets();
+  return <PetFoodScan key={selectedPet?.id} />;
+}
+
+function PetFoodScan() {
   const router = useRouter();
   const { mode: initialMode } = useLocalSearchParams<{ mode?: string }>();
   const { selectedPet } = usePets();
@@ -59,10 +64,11 @@ export default function FoodScanScreen() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
 
   const reset = useCallback((m: Mode) => {
+    if (ocrBusy || aiBusy || busy) return;
     setMode(m);
     setStatus(null);
     setSuggestions([]);
-  }, []);
+  }, [ocrBusy, aiBusy, busy]);
 
   const openResult = useCallback(
     (productId: string, raw?: string | null, source?: string) => {
@@ -130,29 +136,21 @@ export default function FoodScanScreen() {
 
   /** Capture a label photo (camera or library) and attempt OCR. */
   const capture = useCallback(async (from: "camera" | "library") => {
+    if (aiBusy || ocrBusy || busy) return;
+    const asset = await pickPhoto(from, "label");
+    if (!asset) return;
     setStatus(null);
     setSuggestions([]);
+    setNameHint("");
+    setLabelText("");
+    setOcrUnavailable(false);
+    setOcrNote(null);
+    setAiNote(null);
+    setAiNeedsSettings(false);
+    setPhotoUri(asset.uri);
+    setOcrBusy(true);
     try {
-      const perm =
-        from === "camera"
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        setStatus("Petwell needs camera/photo access to scan a food label. You can also paste the label text.");
-        return;
-      }
-      const res =
-        from === "camera"
-          ? await ImagePicker.launchCameraAsync({ quality: 0.7, allowsEditing: true })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7, allowsEditing: true });
-      if (res.canceled || !res.assets?.[0]) return;
-      const uri = res.assets[0].uri;
-      setPhotoUri(uri);
-      setOcrBusy(true);
-      const { text, available } = await extractLabelText(uri);
-      setOcrBusy(false);
-      setAiNote(null);
-      setAiNeedsSettings(false);
+      const { text, available } = await extractLabelText(asset.uri);
       if (available && text.trim()) {
         setLabelText(text);
         setOcrUnavailable(false);
@@ -160,14 +158,16 @@ export default function FoodScanScreen() {
       } else {
         setOcrUnavailable(true);
         setOcrNote(
-          "On-device OCR isn't enabled in this build. Use AI to read the label, or type the ingredients and guaranteed analysis below, then Analyze. (A photo reads the label only — it can't detect contaminants.)",
+          "Type the ingredients and guaranteed analysis below, or choose AI to read the photo. Check the text against the label before analyzing it.",
         );
       }
     } catch {
+      setOcrUnavailable(true);
+      setOcrNote("Couldn’t read this photo. Try another photo or enter the ingredients below.");
+    } finally {
       setOcrBusy(false);
-      setStatus("Couldn't open the camera. Try “Choose from library”, or paste the label text.");
     }
-  }, []);
+  }, [aiBusy, ocrBusy, busy]);
 
   // AI OCR fallback: upload the captured photo and have the vision model
   // transcribe the label into editable text. Never auto-saved or verified — the
@@ -191,7 +191,8 @@ export default function FoodScanScreen() {
       const d = res.data;
       const ga = d.guaranteedAnalysis.map((g) => `${g.name}: ${g.value}`).join(", ");
       const composed = [d.ingredientsText, ga].filter((s) => s && s.trim()).join("\n");
-      if (composed.trim()) setLabelText(composed);
+      if (!composed.trim()) return setAiNote("No label text was readable. Try another photo or enter the ingredients below.");
+      setLabelText(composed);
       const hint = [d.brand, d.productName].filter(Boolean).join(" ");
       if (hint) setNameHint(hint);
       setAiNote("AI transcribed the label below — review and fix any errors, then Analyze. A photo can't detect contaminants.");
@@ -281,8 +282,7 @@ export default function FoodScanScreen() {
         <Card style={{ gap: 12 }}>
           <Text style={styles.cardLabel}>Take a photo of the label</Text>
           <Text style={styles.hint}>
-            Photograph the ingredient list / guaranteed analysis panel. OCR reads the label to identify the product —
-            it never detects purity or contaminants.
+            Photograph the ingredients and guaranteed analysis. A photo cannot detect contaminants.
           </Text>
 
           {Platform.OS === "web" ? (
@@ -291,18 +291,19 @@ export default function FoodScanScreen() {
             </Text>
           ) : null}
 
+          {!!(labelText || nameHint) && <Text style={styles.hint}>Choosing a new image replaces the current label text and product name.</Text>}
           <View style={styles.captureRow}>
-            <Pressable style={styles.captureBtn} onPress={() => capture("camera")} accessibilityRole="button" accessibilityLabel="Take a photo of the label">
+            {Platform.OS !== "web" && <Pressable disabled={busy || ocrBusy || aiBusy} style={styles.captureBtn} onPress={() => capture("camera")} accessibilityRole="button" accessibilityLabel="Take a photo of the label">
               <Camera size={18} color={Colors.teal700} />
               <Text style={styles.captureText}>Take photo</Text>
-            </Pressable>
-            <Pressable style={styles.captureBtn} onPress={() => capture("library")} accessibilityRole="button" accessibilityLabel="Choose a label photo from your library">
+            </Pressable>}
+            <Pressable disabled={busy || ocrBusy || aiBusy} style={styles.captureBtn} onPress={() => capture("library")} accessibilityRole="button" accessibilityLabel="Choose a label photo from your library">
               <ImagePlus size={18} color={Colors.teal700} />
               <Text style={styles.captureText}>Choose image</Text>
             </Pressable>
           </View>
 
-          {photoUri ? <Image source={{ uri: photoUri }} style={styles.preview} contentFit="cover" /> : null}
+          {photoUri ? <Image source={{ uri: photoUri }} style={styles.preview} contentFit="contain" /> : null}
           {ocrBusy ? (
             <View style={styles.busy}>
               <ActivityIndicator color={Colors.teal700} />
@@ -318,7 +319,7 @@ export default function FoodScanScreen() {
             </View>
           ) : null}
 
-          {photoUri || labelText ? (
+          {!ocrBusy && !aiBusy && (photoUri || labelText) ? (
             <>
               <TextInput
                 value={nameHint}

@@ -2,7 +2,7 @@
 
 Store-listing copy and metadata for **Petwell** (iOS App Store + Google Play).
 
-**December 21, 2026 · US paid release candidate.** Use these descriptions after validating the store release. Build 16 is an internal checkout test. The private photo preview must stay out of store submissions.
+**December 22, 2026 · US paid release candidate.** Use these descriptions after validating the store release. Build 16 is an internal checkout test. The private photo preview must stay out of store submissions.
 
 Use https://www.getpetwell.app/ and info@getpetwell.app. Verify the four hosted pages in section 6 against the release, including the subscription terms. Confirm reviewer access and store credentials before submission.
 
@@ -67,7 +67,7 @@ Use plain text in both stores and verify US pricing at submission. Exclude exper
 
 ### 2b. Google Play — short description (≤80 chars)
 
-> `Daily pet care, symptom guidance, health records & vet-ready reports.` (69)
+> `Holistic dog and cat care with symptom guidance, food checks and vet records.` (77)
 
 Alternate (≤80): `Track your pet's health honestly: care, triage, records & food checks.` (70)
 
@@ -182,8 +182,7 @@ what it shows.*
 - **Target audience (Play):** adults. State that the app is **not directed at children
   under 13** (matches the privacy policy) and do **not** opt into "Designed for
   Families."
-- **Play content rating:** answer the IARC questionnaire as worded on the day; it is a
-  different questionnaire from Apple's and has not been checked for this report.
+- **Google Play:** IARC returned ESRB Teen for North America on December 22. The intended Play audience is 18 and over. The optional Google block on minors is off. Petwell discloses online content, invited user interaction, purchases, and written safety references in the toxin guide.
 
 ---
 
@@ -231,165 +230,44 @@ The iOS privacy manifest in `expo/app.json` includes User ID, Crash Data,
 Performance Data, Other Diagnostic Data and the contact fields used by Medical ID.
 Verify the combined privacy report from the archived iOS build before submission.
 
-### 5b. Google Play — Data safety form, answer by answer
+### 5b. Google Play Data safety
 
-| Play question | Answer |
-| --- | --- |
-| Does your app collect or share any of the required user data types? | **Yes** |
-| Is all of the user data collected by your app encrypted in transit? | **Yes** |
-| Do you provide a way for users to request that their data be deleted? | **Yes** — in the app, and at the deletion URL in §6. The URL is required because the app creates accounts |
+Saved to the US Play draft on December 22, 2026. The form lists email/password sign-in, encryption in transit and [account deletion](https://www.getpetwell.app/delete-account.html). The categories below are collected, with no independent third-party use declared. They are treated as retained beyond the immediate request. Review the actual Android release against [Google's definitions](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en) and [RevenueCat’s guidance](https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety) before submission.
 
-None of it is shared with third parties for their own use, and none is used for
-advertising. Service providers that process data on Petwell's behalf do not count as
-sharing under Play's definition.
+| Data type | Collection | Purpose |
+| --- | --- | --- |
+| Email address, user IDs | Required | App functionality and account management |
+| Purchase history | Required | App functionality, account management and analytics |
+| Approximate location | Required | Analytics. Conservative selection for country inferred from IP. No GPS sharing. |
+| Crash logs, diagnostics, app interactions | Required | Analytics. Verify actual Sentry events and any installation identifiers. |
+| Photos, files and docs | Optional | App functionality, including attachments and opted-in AI |
+| Other in-app messages | Optional | App functionality for AI chat |
+| Contacts | Optional | App functionality for manually entered Medical ID contacts |
+| Other user-generated content | Optional | App functionality and personalization for pet records |
+| Other actions | Optional | Account management for creator codes |
 
-| Data type | Collected | Shared | Required or optional | Purpose |
-| --- | --- | --- | --- | --- |
-| Personal info → **Email address** | Yes | No | Required | Account management |
-| Personal info → **User IDs** | Yes | No | Required | Account management |
-| Photos and videos → **Photos** | Yes | No | Optional | App functionality |
-| App activity → **Other user-generated content** | Yes | No | Optional | App functionality — the pet's records |
-| Financial info → **Purchase history** | Yes *(if configured)* | No | Optional — only someone who already holds a purchase | App functionality |
-| App info and performance → **Crash logs** | Yes *(if configured)* | No | Required | Analytics |
-| App info and performance → **Diagnostics** | Yes *(if configured)* | No | Required | Analytics |
+Pet health records are user-generated content. The app does not ask for a person's health or fitness history. Account deletion, data export, scan photo deletion and AI history controls are in Settings. Verify the Android package, actual data transfers, consent screens and SDK versions. In particular, confirm IP-derived country, device identifiers, search history, performance tracing and the optional document workflow. Correct the draft and update the policy if any behavior differs. Do not use a test phone with real records.
 
-**Health and fitness → Health info:** Play defines it as information about *a user's*
-health. Pet records are declared above as other user-generated content. If the form's
-wording on the day reads as covering them, declare it as well — over-declaring is safe
-and under-declaring is a policy violation.
+### 5c. Medical ID
 
-Key declarations:
-- **Data is not used to track users, is not sold, and is not used for advertising.**
-- **AI inputs go to the AI provider (OpenAI) only when the user opts in**, through
-  Petwell's backend, to return the result. The notice beside the toggle says so.
-- **User controls in Settings:** export all data as JSON, turn cloud storage of scan
-  photos on or off, delete stored scan photos, delete AI history, delete account and
-  data.
+The release includes [Medical ID](PETCUBE_COUNTER_PACK.md). The published policy describes optional veterinary clinic details, emergency contacts, invited caregivers and share links. Names and numbers are entered manually. The app does not request the device address book. Google’s Contacts entry covers the people and clinics entered by the owner. Recheck any user-initiated transfer exemption before submission.
 
-### 5c. When a build includes the pet Medical ID
+Apple’s privacy manifest includes Name, Phone Number and Physical Address, linked to the account for app functionality. Include these optional fields when reconciling the App Store Connect form. They may belong to another person or a clinic. Include the pet's microchip number, blood type and notes under Other User Content.
 
-**Not in the build named at the top of this file.** The Medical ID
-([`PETCUBE_COUNTER_PACK.md`](PETCUBE_COUNTER_PACK.md)) lets an owner type in people to
-call and their vets, which are data types the tables above do not have. Before a build
-that contains it is submitted, add the rows below to both forms and the entries to the
-privacy manifest, in the same release, so the three keep agreeing.
+### 5d. Creator codes and purchase history
 
-**Apple — add to the table in 5a**
+The release includes [creator codes](CREATOR_CODES.md). The app stores the optional code with the account, and RevenueCat processes it on Petwell's behalf. A payment or refund is recorded under a pseudonymous subscriber identifier. Creators receive totals. Account deletion removes the account association while the transaction ledger remains for accounting. Reassess sharing if an individual subscriber's details ever reach a creator.
 
-| Apple data category | Collect | Linked | Purposes | What it is |
-| --- | --- | --- | --- | --- |
-| Contact Info → **Name** | Yes | Yes | App Functionality | Names of up to four people to call, and of the vet and emergency vet. Optional, typed by the owner, and may be about someone other than the user |
-| Contact Info → **Phone Number** | Yes | Yes | App Functionality | Phone numbers for the same people and clinics |
-| Contact Info → **Physical Address** | Yes | Yes | App Functionality | A clinic's address, if the owner adds one. It is not the user's own address; declaring it is the cautious reading |
-
-**Contacts stays No.** The app never reads the phone's address book; every name and
-number is typed by hand. Blood type, microchip number and the note are Other User
-Content, which is already declared.
-
-**Privacy manifest — add to `ios.privacyManifests.NSPrivacyCollectedDataTypes` in
-`expo/app.json`**, with the three entries still open from report row P1-6:
-
-```json
-{
-  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeName",
-  "NSPrivacyCollectedDataTypeLinked": true,
-  "NSPrivacyCollectedDataTypeTracking": false,
-  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
-},
-{
-  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhoneNumber",
-  "NSPrivacyCollectedDataTypeLinked": true,
-  "NSPrivacyCollectedDataTypeTracking": false,
-  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
-},
-{
-  "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhysicalAddress",
-  "NSPrivacyCollectedDataTypeLinked": true,
-  "NSPrivacyCollectedDataTypeTracking": false,
-  "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
-}
-```
-
-**Google Play — add to the table in 5b**
-
-| Data type | Collected | Shared | Required or optional | Purpose |
-| --- | --- | --- | --- | --- |
-| Personal info → **Name** | Yes | No | Optional | App functionality |
-| Personal info → **Phone number** | Yes | No | Optional | App functionality |
-| Personal info → **Address** | Yes | No | Optional | App functionality — a clinic's address |
-
-**Shared stays No, with one thing to check on the day.** The card reaches another
-person only when the owner turns on a share link or invites someone to the Care Circle.
-Play's Data safety guidance has treated a transfer the user starts themselves as not
-being "sharing". That is written here from memory of the guidance, not from a page
-read while writing this, so read the form's wording when filing. If it does not say
-that, declare the three rows as shared.
-
-**The policy already says it.** The in-app Privacy Policy and the staged
-`web-legal/privacy.html` describe the Medical ID, who in a Care Circle sees it, and what
-a share link exposes. That text needs the same owner approval as the rest of the policy
-before the page is published.
-
-### 5d. When a build includes creator codes
-
-**Not in the build named at the top of this file.** Creator codes
-([`CREATOR_CODES.md`](CREATOR_CODES.md)) add two things the tables above do not cover:
-the code an account entered, and a record on Petwell's server of each Petwell Pro
-payment and refund. Before a build that contains them is submitted, make the changes
-below in both forms, in the same release.
-
-**Apple — change in the table in 5a**
-
-| Apple data category | Collect | Linked | Purposes | What it is |
-| --- | --- | --- | --- | --- |
-| Purchases → **Purchase History** | Yes | Yes | App Functionality | Payments, renewals, refunds, creator commissions and restoration. |
-| Other Data → **Other Data Types** | Yes | Yes | **Other Purposes** | Which creator code the account entered, and when. Optional |
-
-The payment records are filed under a one-way hash of the account ID, not the ID. A hash
-of an identifier still counts as linked, so **Linked stays Yes**. **Tracking stays No:**
-nothing is combined with another company's data and nothing goes to an advertiser. The
-creator is told totals, never who subscribed.
-
-"Other Purposes" is my reading of Apple's list, where paying a referral share fits none
-of the named purposes. It is written from memory of that list, not from the form read
-while writing this. Read the definitions when filing. If a named purpose fits better on
-the day, use it.
-
-**Privacy manifest.** Add an entry for `NSPrivacyCollectedDataTypeOtherDataTypes`
-(linked, not tracking, purpose `NSPrivacyCollectedDataTypePurposeOther`) and add
-`NSPrivacyCollectedDataTypePurposeOther` to the purposes of the existing
-`NSPrivacyCollectedDataTypePurchaseHistory` entry, in
-`ios.privacyManifests.NSPrivacyCollectedDataTypes` in `expo/app.json`. Check both
-constant names against Apple's current list before committing them; they are from
-memory.
-
-**Google Play — change in the table in 5b**
-
-| Data type | Collected | Shared | Required or optional | Purpose |
-| --- | --- | --- | --- | --- |
-| Financial info → **Purchase history** | Yes *(if configured)* | No | Optional | App functionality, **Account management** |
-| App activity → **Other actions** | Yes | No | Optional | **Account management** — the creator code the account entered |
-
-The category for the code is my best fit, from memory of the form. Read its options
-when filing.
-
-**Shared stays No.** RevenueCat, where the code is also attached to the purchase
-record, processes it on Petwell's behalf. The creator receives totals only. If a
-creator is ever sent anything about an individual subscriber, that changes this answer.
-
-**The policy says it, pending approval.** The in-app Privacy Policy and Terms and the
-staged `web-legal/` pages describe the code, the payment records, that those records
-are kept after an account is deleted, and what a creator is told. That text needs owner
-approval before a build carrying it ships or the pages are published.
+On Apple, the manifest lists linked Purchase History for App Functionality and Other Purposes, and linked Other Data Types for the optional code under Other Purposes. Neither entry is used for tracking. Check both against the current App Store Connect form. The Google form includes both rows in section 5b. Confirm each field before any submission.
 
 ---
 
 ## 6. URLs & contact
 
-The owner confirmed the Petwell website and support address on December 3, 2026.
-Generate the companion pages with `bun run export:legal` from `expo/`. Upload
-`privacy.html`, `terms.html`, `support.html`, and `delete-account.html` alongside
-the live site's existing `index.html` in its `petwell` directory.
+The four pages were published and verified on December 22, 2026. For future updates,
+generate them with `bun run export:legal` from `expo/`. Upload only `privacy.html`,
+`terms.html`, `support.html` and `delete-account.html` to the getpetwell.app
+document root. Preserve the existing homepage, affiliates and redirects.
 
 | Console field | Value |
 | --- | --- |
@@ -399,7 +277,7 @@ the live site's existing `index.html` in its `petwell` directory.
 | Terms of Use | https://www.getpetwell.app/terms.html |
 | Marketing URL | https://www.getpetwell.app/ |
 | Support email | info@getpetwell.app |
-| Copyright | Use the seller's legal name from the developer account |
+| Copyright | 2026 The Holistic Approach LLC |
 
 The homepage returned HTTP 200 on December 3. The four companion pages returned
 404 before upload. Verify each link before saving the store fields.
@@ -462,6 +340,8 @@ not be anyone's real account. Confirm sign-in and sample data again before submi
 Reviewers routinely test account deletion, which destroys the review account. Check
 that it still exists before every resubmission.
 
+Google has a separate, non-admin reviewer with two fictional pets and six timeline entries. Its access follows the account ID even if plan enforcement changes. It can use subscriber features without a trial. The private clinical photo preview is excluded. Use the private credentials already entered in Play Console. The Apple reviewer is separate. Neither password belongs in this repository.
+
 ### 8b. Notes to paste (≤4,000 chars)
 
 > **What Petwell is:** An informational pet-health companion: daily care, reminders, adaptive symptom guidance, a health timeline, food evidence lookup, and vet-ready reports. It provides guidance only. It does not diagnose, is not a medical device, and is not for emergencies. Emergencies and suspected poisoning route out to a veterinarian, an emergency clinic, the ASPCA Animal Poison Control Center (888-426-4435) and the Pet Poison Helpline (855-764-7661) by one-tap calling.
@@ -504,9 +384,9 @@ screen and the health score all changed. Capture a genuine checkout screenshot f
 You only need the phone sets: the build has `ios.supportsTablet: false`, so Apple won't
 ask for iPad screenshots and shouldn't be given them.
 
-Curate before uploading — the floating "Log / Scan / Ask" button overlaps the care
-checklist on the Today shot, and Apple shows the first three in search results, so
-lead with the strongest.
+The Google draft has six phone previews captured from the web version with
+fictional data. Compare them with the actual Android build before submission.
+Replace any that misrepresent the app or omit important controls.
 
 ### 9b. Icon & splash
 
@@ -531,7 +411,8 @@ upscaled on large phones, so it can look soft. It won't fail review.
 - [ ] App Privacy (Apple) and Data safety (Play) match §5 **and** the production build's configuration; Tracking is No.
 - [ ] The iOS privacy manifest in `expo/app.json` matches §5a.
 - [ ] Category set per §4a, and the regulated-medical-device question answered "No".
-- [ ] Age rating answered per §4b; the rating the console computed is recorded here: `____`.
+- [x] Google Play age questionnaire completed. North America received ESRB Teen. Audience is 18 and over.
+- [ ] Verify the Apple age questionnaire and record the resulting rating.
 - [ ] Screenshots regenerated from the fixed build (§9a).
 - [ ] Copyright carries the seller's legal name.
 - [ ] Review notes (§8b) pasted, with the telehealth paragraph included or omitted to match the build.

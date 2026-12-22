@@ -16,13 +16,14 @@ export function choosePhotoSource(title: string, onChoose: (source: PhotoSource)
 
 let pickerOpen = false;
 
-export async function pickPhoto(source: PhotoSource, profile = false): Promise<ImagePicker.ImagePickerAsset | null> {
+export async function pickPhoto(source: PhotoSource, purpose: boolean | "document" | "label" = false): Promise<ImagePicker.ImagePickerAsset | null> {
   if (pickerOpen) return null;
   pickerOpen = true;
   try {
+    const profile = purpose === true;
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ["images"],
-      quality: profile ? 0.7 : 0.85,
+      quality: purpose === "document" ? 1 : profile ? 0.7 : 0.85,
       allowsEditing: profile,
       ...(profile ? { aspect: [1, 1] as [number, number] } : {}),
     };

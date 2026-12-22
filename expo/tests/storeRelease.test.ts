@@ -6,6 +6,20 @@ import {PURCHASE_TERMS} from "../lib/legal/content";
 import {PETWELL_SUPPORT_EMAIL} from "../lib/publicContact";
 const file=(path:string)=>readFileSync(fileURLToPath(new URL(path,import.meta.url).href),"utf8");
 const profiles=JSON.parse(file("../eas.json")).build;
+const config=JSON.parse(file("../app.json")).expo;
+const picker=config.plugins.find((item: unknown)=>Array.isArray(item)&&item[0]==="expo-image-picker");
+assert.equal(picker[1].microphonePermission,false);
+assert.ok(config.android.permissions.includes("android.permission.CAMERA"));
+assert.ok(config.android.blockedPermissions.includes("com.google.android.gms.permission.AD_ID"));
+for (const permission of ["RECORD_AUDIO","READ_MEDIA_IMAGES","READ_MEDIA_VIDEO","READ_MEDIA_AUDIO"]) {
+  assert.ok(config.android.blockedPermissions.includes("android.permission."+permission));
+}
+for (const screen of ["food-scan", "record-import"]) {
+  const source=file("../app/"+screen+".tsx");
+  assert.ok(source.includes("pickPhoto("));
+  assert.doesNotMatch(source,/requestMediaLibraryPermissions/);
+  assert.ok(source.includes("key={selectedPet?.id}"));
+}
 for (const os of ["ios","android"]) {
   const env=profiles.production[os].env;
   assert.equal(env.EXPO_PUBLIC_PETWELL_PHOTO_TEST,"0");

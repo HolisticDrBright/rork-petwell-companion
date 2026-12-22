@@ -116,7 +116,8 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
       <Text style={Fonts.bodySoft}>An active plan lets you add pets and request new AI analyses. Pets shared with you don’t count toward your limit. Manual logs, existing records, emergency guidance, exports and account deletion remain available if your plan ends.</Text>
       {access && <Text style={Fonts.bodySoft}>Pets you own · {access.owned}</Text>}
       {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier.split(":")[0]===access.product)?.product.priceString : undefined} />}
-      {(!valid || !access?.enabled) && !access?.product && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
+      {access?.reviewAccess === true && <Text style={Fonts.bodySoft}>Store review access is active. You can add pets and use all included features without a purchase or trial.</Text>}
+      {(!valid || !access?.enabled) && !access?.product && access?.reviewAccess !== true && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
       {isPro && !access?.product && <Text style={Fonts.bodySoft}>We’re waiting for your plan to sync. Refresh before adding a pet. Don’t purchase again.</Text>}
       {!!message && <Text accessibilityRole="alert" style={Fonts.bodySoft}>{message}</Text>}
       <PrimaryButton label="Refresh plan" disabled={busy} variant="outline" onPress={()=>void run()}/>

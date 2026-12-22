@@ -69,6 +69,11 @@ type Event = Record<string, unknown>;
 export interface Money { kind: LedgerRow["kind"]; gross: number; proceeds: number | null }
 
 const PAYMENT_TYPES = new Set(["INITIAL_PURCHASE", "RENEWAL", "NON_RENEWING_PURCHASE"]);
+// The customer API returns a separate Google base plan. Webhooks instead
+// include it in product_id. Only these six store products fund commissions.
+const monthly = ["petwell_individual_monthly", "petwell_family_monthly", "petwell_unlimited_monthly"];
+const applePlans = new Set(monthly);
+const playPlans = new Set(monthly.map(id => id + ":monthly"));
 const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const text = (value: unknown, max = 200): string | null =>
@@ -187,6 +192,16 @@ export function webhookHandler(deps: WebhookDeps) {
     const money = moneyFromEvent(event);
     if (!money) return ignored("not a payment or a refund");
     if (event.environment !== "PRODUCTION") return ignored("not a production purchase");
+    const store = text(event.store);
+    const product = text(event.product_id);
+    const plans = store === "APP_STORE" ? applePlans : store === "PLAY_STORE" ? playPlans : null;
+    if (!plans || !product || !plans.has(product)) return ignored("outside the Petwell subscription catalog");
+    // A paid RENEWAL can still say TRIAL when it ends the free period.
+    // Zero-dollar events are already excluded by moneyFromEvent.
+    if (event.type === "NON_RENEWING_PURCHASE" || (event.type === "INITIAL_PURCHASE" && event.period_type === "TRIAL"))
+      return ignored("not a paid subscription period");
+    const transactionId = text(event.transaction_id);
+    if (!transactionId?.trim()) return answer({ error: "Missing store transaction." }, 400);
 
     // A payment is dated when it was made. A refund is dated when it happened,
     // which is when the event was raised: its purchase time is the payment's.
@@ -201,8 +216,6 @@ export function webhookHandler(deps: WebhookDeps) {
       // when they sign in on a new phone, and it outlives the account in the store's records.
       const accounts = [...new Set(names.filter(name => ACCOUNT_ID.test(name)).map(name => name.toLowerCase()))];
       const subscriber = accounts[0] ?? text(event.original_app_user_id) ?? names[0];
-      const transactionId = text(event.transaction_id);
-      const store = text(event.store);
 
       let partnerId: string | null = null;
       let terms: CreatorTerms | undefined;
@@ -237,7 +250,7 @@ export function webhookHandler(deps: WebhookDeps) {
         subscriber_key: await deps.hash(subscriber),
         partner_id: partnerId,
         store,
-        product_id: text(event.product_id),
+        product_id: product,
         transaction_id: transactionId,
         original_transaction_id: text(event.original_transaction_id),
         gross_usd: money.gross,

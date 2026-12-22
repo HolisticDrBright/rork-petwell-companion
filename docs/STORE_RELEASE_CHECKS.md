@@ -1,14 +1,20 @@
 # Petwell US store release
 
-December 21, 2026, Pacific time. Supersedes the purchase and review-account notes in earlier launch snapshots. This document records testing and open gates. It does not authorize a release.
+December 22, 2026, Pacific time. Supersedes the purchase and review-account notes in earlier launch snapshots. This document records testing and open gates. It does not authorize a release.
 
 ## What is ready
 
 - The public release profile checks the correct store key, monthly offering, price and trial. It disables the two-person symptom photo preview. Checkout requires an eligible account on the server. Public enforcement remains off during testing.
-- The dedicated store reviewer signed in and could read Maple, a fictional dog with three example entries. The account can use store test transactions. No paid plan was granted. Keep the login in the store's private review fields. Recheck it after deletion testing.
+- The Apple reviewer signed in and could read Maple, a fictional dog with three example entries. This account can use store test transactions. No paid plan was granted.
+- A separate Google reviewer signed in, read Clover and Fig and six fictional timeline entries, and refreshed access using the app's live service. The account has no administrator role, no paid plan, no requirement to purchase, and no private preview grant. Google confirmed the private review form was saved. The grant in private.store_review_access is bound to one account ID. It is removed on deletion. Recheck both reviewer logins before submission and after any deletion test.
 - Both photo endpoints route an uncertain exposure to emergency help without a plan, image or AI call. The public interface provides manual photo records and guided checks. The 33 draft guides show observation prompts, referral warnings and vet questions. Keep proposed actions out of user flows until reviewed.
 - Build 16 demonstrated the Individual trial, conversion and a subsequent paid-period test renewal. Petwell also refreshed the active test period. This account has no affiliate code. Its transactions must never accrue commission.
-- RevenueCat has a separate Android offering with all three monthly products attached to Petwell Pro. Both store configuration checks passed. This verifies the app settings only. The Google Play app, live catalog and credentials still need to be completed.
+- RevenueCat has a separate Android offering with all three monthly products attached to Petwell Pro. Both store configuration checks passed. Google Play still needs its own catalog, credentials and device tests.
+- Google cleared all 11 initial setup tasks and lists the default English listing as ready to send for review. The listing includes the app icon, feature graphic, Lifestyle category, website, support email and privacy URL. The six approved phone captures show the web rendering at 1080 × 1920 with fictional records. Google ordered them Home, Tools, toxin search, Timeline, Patterns and food scan. Compare each with Android before sending the listing. Replace any inaccurate screen.
+- The owner confirmed the developer policy and export declarations. The government app, financial services and ads answers are No. Health is Other with pet wellness described. IARC returned ESRB Teen for North America. The intended audience is 18 and over. The optional minor restriction was left off. Data safety has 13 entries. Check them against the Android release as described in STORE_LISTING.md.
+- The Google closed test targets the United States only. Its feedback contact is info@getpetwell.app. No tester list was selected, no Android build was uploaded, and no app review was requested. Zero testers were opted in at the last check.
+- Published privacy.html, terms.html, support.html and delete-account.html from web-legal to www.getpetwell.app. All four returned HTTP 200 and matched the prepared content after accounting for the hosting script. The homepage and affiliate page remained available.
+- The Petwell RevenueCat production webhook now includes Apple and Google. The deployed handler accepts only the three monthly products per store. A real RevenueCat test event returned HTTP 200 with no payment recorded. No payouts were created. Keep the store and product checks if adding other apps to this project.
 
 ## What the tests establish
 
@@ -18,9 +24,9 @@ When reviewing a subscription, confirm that a changed price or withdrawn trial s
 
 ## Finish before release
 
-1. Publish only privacy.html, terms.html, support.html and delete-account.html from web-legal to the getpetwell.app document root. Preserve the existing homepage, affiliate pages and redirects. Check all four URLs after publishing. The last public check returned HTTP 200 for each page, but all four differed from the prepared files. Support still stated that purchases were paused.
+1. Recheck the four public pages after any changes to prices, features or data collection. Preserve the homepage, affiliate pages and redirects.
 2. Use the descriptions and review notes in STORE_LISTING.md. Verify privacy, age rating, app access, contact details, store URLs and permitted US territories in each console. Use actual device screenshots from the candidate, including subscription review screenshots. Attach all three first subscriptions to the Apple version.
-3. For Google Play use package com.holisticdrbright.petwell. Use the existing RevenueCat Android app in the Petwell project. Complete Google's policy and export declarations only after the owner has reviewed them. Configure the Google service account and developer notifications. Confirm the payment webhook includes Android purchases and refunds before promotion.
+3. Use the existing Google Play draft for com.holisticdrbright.petwell and existing RevenueCat Android app. The account holder needs to finish Google Payments before subscriptions are available. Configure the Google service account and developer notifications. Validate premium reviewer access on-device without a purchase or trial, check the actual Android disclosures and screenshots, then upload a signed Android App Bundle for testing. For this account Google requires at least 12 testers to stay opted in to a closed test continuously for 14 days before applying for production access. See [Google's testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en).
 
 | Google Play subscription ID | Monthly base plan | Trial offer ID | USD per month | Owned pets |
 |---|---|---|---|---|

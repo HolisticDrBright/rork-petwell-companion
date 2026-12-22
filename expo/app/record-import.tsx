@@ -11,10 +11,10 @@ import { aiService } from "@/services/aiService";
 import { recordIngestionKey, recordIngestionService, type RecordField } from "@/services/recordIngestionService";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
+import { pickPhoto } from "@/lib/pickPhoto";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
 function DocumentPhoto({ path }: { path: string }) {
   const { data, isError } = useQuery({
@@ -62,6 +62,11 @@ function Review({ id, photo, extraction, onReviewed }: {
 }
 
 export default function RecordImportScreen() {
+  const { selectedPet } = usePets();
+  return <PetRecordImport key={selectedPet?.id} />;
+}
+
+function PetRecordImport() {
   const { selectedPet, mode } = usePets();
   const router = useRouter();
   const petId = selectedPet?.id ?? "";
@@ -81,15 +86,11 @@ export default function RecordImportScreen() {
     if (busy) return;
     setError(null);
     setAiNeedsSettings(false);
-    try {
-      if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-        setError("Allow camera access or choose a photo from your library.");
-        return;
-      }
-      const options = { mediaTypes: ["images" as const], allowsEditing: false, quality: 1 };
-      const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-      if (result.assets?.[0]) setUri(result.assets[0].uri);
-    } catch { setError("Couldn’t open the photo picker. Try again."); }
+    const result = await pickPhoto(camera ? "camera" : "library", "document");
+    if (result && !pending.current) {
+      upload.current = null;
+      setUri(result.uri);
+    }
   }
 
   async function extract() {
@@ -132,7 +133,7 @@ export default function RecordImportScreen() {
         <Card style={styles.card}>
           <Text style={Fonts.body}>Take a photo of a lab report, vaccine certificate, invoice, or discharge note. Petwell reads the photo and saves a draft for you to review.</Text>
           <Text style={Fonts.small}>When you tap Read document, the photo is sent to the AI provider. The record is added only after you confirm the fields.</Text>
-          <PrimaryButton label="Take document photo" disabled={busy} onPress={() => choose(true)} />
+          {Platform.OS !== "web" && <PrimaryButton label="Take document photo" disabled={busy} onPress={() => choose(true)} />}
           <PrimaryButton label="Choose photo" variant="outline" disabled={busy} onPress={() => choose(false)} />
           {uri ? <>
             <Image source={{ uri }} accessibilityLabel="Selected document photograph" style={styles.photo} contentFit="contain" />

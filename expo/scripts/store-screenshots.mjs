@@ -117,6 +117,15 @@ async function main() {
 
     for (const screen of SCREENS) {
       await page.goto(`${BASE}${screen.path}`, { waitUntil: "networkidle" });
+      // A stale export can serve the sign-in screen for every route.
+      // Require the fictional household before saving any public-facing images.
+      if (screen.path === "/") {
+        await page.getByTestId("home-status-line").filter({ hasText: "Buddy’s" })
+          .waitFor({ state: "visible", timeout: 15000 });
+      }
+      if (new URL(page.url()).pathname !== screen.path) {
+        throw new Error(`Unexpected redirect on ${screen.path}. Check the demo export before capturing.`);
+      }
       // Let fonts, charts and the router settle before capturing.
       await page.waitForTimeout(1500);
 
