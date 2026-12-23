@@ -5,9 +5,24 @@ import type { PurchasesPackage } from "@/lib/purchases/types";
 import { HOUSEHOLD_PLANS, productFor } from "../lib/purchases/plans";
 
 import appConfig from "../app.json";
+import { PRIVACY_POLICY } from "../lib/legal/content";
 
 // An optional creator code is linked to an account for commission accounting.
 const manifest=appConfig.expo.ios.privacyManifests;
+const declarations=manifest.NSPrivacyCollectedDataTypes;
+for (const type of ["PurchaseHistory", "CoarseLocation"]) {
+  const entries=declarations.filter(row=>row.NSPrivacyCollectedDataType==="NSPrivacyCollectedDataType"+type);
+  assert.equal(entries.length,1,type+" must have one declaration");
+  assert.equal(entries[0].NSPrivacyCollectedDataTypeLinked,true);
+  assert.equal(entries[0].NSPrivacyCollectedDataTypeTracking,false);
+  assert.ok(entries[0].NSPrivacyCollectedDataTypePurposes.includes("NSPrivacyCollectedDataTypePurposeAnalytics"),
+    type+" must disclose subscription analytics");
+}
+assert.equal(manifest.NSPrivacyTracking,false);
+assert.ok(!declarations.some(row=>row.NSPrivacyCollectedDataType==="NSPrivacyCollectedDataTypePreciseLocation"));
+const policy=PRIVACY_POLICY.sections.flatMap(section=>section.paragraphs).join(" ");
+assert.match(policy,/RevenueCat[^.]*purchase history/i);
+assert.match(policy,/country from your IP address/i);
 for (const type of ["PurchaseHistory","OtherDataTypes"]) {
   const item=manifest.NSPrivacyCollectedDataTypes.find(row=>row.NSPrivacyCollectedDataType==="NSPrivacyCollectedDataType"+type);
   assert.ok(item?.NSPrivacyCollectedDataTypeLinked);

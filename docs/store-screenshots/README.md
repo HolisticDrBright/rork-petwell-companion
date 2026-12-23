@@ -1,7 +1,7 @@
 # Store screenshots
 
-Generated from the running app, not from a mockup tool, so they can never show
-a screen the app doesn't actually have.
+These draft previews come from the running web app with fictional data. Verify
+appearance and feature availability on the native release before submission.
 
 ## Regenerate
 
@@ -23,17 +23,18 @@ any UI change, and they're three minutes of work to rebuild.
 
 ## What it produces
 
-Eight device sizes, six screens each (Today, Timeline, Health Score, Food
-Intelligence, Is it toxic?, Patterns):
+The script renders Home, Timeline, Tools, Food Intelligence, toxin search and
+Patterns at eight sizes. The Apple draft uses the medium Dynamic Island size
+in [Apple's screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 
 | Folder | Delivered size | Where it's used |
 | --- | --- | --- |
-| `ios-6.9-1320x2868` | 1320×2868 | App Store 6.9" (required) |
+| `ios-6.9-1320x2868` | 1320×2868 | iPhone 6.9" |
 | `ios-6.7-1290x2796` | 1290×2796 | App Store 6.7" |
-| `ios-6.5-1242x2688` | 1242×2688 | App Store 6.5" (required) |
-| `ios-6.1-1179x2556` | 1179×2556 | App Store 6.1" |
-| `ios-5.5-1242x2208` | 1242×2208 | App Store 5.5" (required) |
-| `ipad-12.9-2048x2732` | 2048×2732 | App Store iPad 12.9" (required if iPad is enabled) |
+| `ios-6.5-1242x2688` | 1242×2688 | iPhone 6.5" |
+| `ios-6.1-1179x2556` | 1179×2556 | Apple draft, medium Dynamic Island |
+| `ios-5.5-1242x2208` | 1242×2208 | iPhone 5.5" |
+| `ipad-12.9-2048x2732` | 2048×2732 | iPad preview, iPad support disabled |
 | `android-phone-1080x1920` | 1080×1920 | Play Console phone |
 | `android-tablet-1600x2560` | 1600×2560 | Play Console tablet |
 
@@ -46,13 +47,8 @@ and "AI never diagnoses" pass — the rule looks at whether the claim is negated
 or deferred to a vet, not at the keyword. A screenshot is a public claim about
 the product, so it's held to the same standard as the in-app evidence copy.
 
-## Before uploading — human review
+## Before submission
 
-These are generated with **development demo data** (Buddy, Luna, Milo), which is
-also what keeps them free of any real pet's health information. Check that:
-
-- The floating "Log / Scan / Ask" button doesn't cover something important; it
-  overlaps the care checklist on the Today shot. Scroll or pick another frame.
-- No screen shows a DEMO pill you don't want in a store listing.
-- The chosen order tells the story you want. Apple shows the first 3 in search
-  results.
+- Check that controls, text, safe areas and navigation match the phone.
+- Replace any inaccurate screen. Use only fictional records and exclude developer labels and private features.
+- Capture the actual subscription screen for each plan separately for App Review. Keep personal details out of these images.

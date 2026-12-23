@@ -27,9 +27,8 @@ const OUT = process.env.SCREENSHOT_OUTPUT_DIR || join(process.cwd(), "..", "docs
 const EXECUTABLE = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 
 /**
- * Apple requires 6.9"/6.5"/5.5" iPhone and 12.9" iPad sets; the others are
- * accepted sizes that scale cleanly. Android takes any 16:9-ish phone shot plus
- * a tablet. viewport × scale = the delivered pixel size.
+ * The Apple draft uses ios-6.1-1179x2556. Check current store specifications
+ * before submission. Viewport × scale = the delivered pixel size.
  */
 const DEVICES = [
   { id: "ios-6.9-1320x2868", viewport: { width: 440, height: 956 }, scale: 3 },

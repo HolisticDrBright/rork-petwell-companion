@@ -201,8 +201,10 @@ not record. **Confirm both before filing** (report rows P1-6 and Q5):
 
 ### 5a. Apple — App Privacy questionnaire, answer by answer
 
-**"Tracking" is No for every row.** There is no ad SDK, no advertising identifier and
-no third-party analytics.
+**"Tracking" is No for every row.** Petwell does not use an ad SDK or advertising identifier.
+RevenueCat provides subscription analytics. Its [Apple privacy guidance](https://www.revenuecat.com/docs/platform-resources/apple-platform-resources/apple-app-privacy)
+and [country reporting](https://www.revenuecat.com/docs/dashboard-and-metrics/customer-profile)
+cover purchase history and the country inferred from the IP address.
 
 | Apple data category | Collect | Linked | Purposes | What it is in this build |
 | --- | --- | --- | --- | --- |
@@ -210,12 +212,13 @@ no third-party analytics.
 | Identifiers → **User ID** | Yes | Yes | App Functionality | The account ID the backend assigns to each user. Apple's definition of this type covers an account ID that a developer assigns |
 | User Content → **Photos or Videos** | Yes | Yes | App Functionality | Pet profile photo, scan and label photos, record images |
 | User Content → **Other User Content** | Yes | Yes | App Functionality | Pet profiles, logs, records and documents, triage answers, notes, reminders, and what the user submits to AI when AI is on |
-| Purchases → **Purchase History** | Yes | Yes | App Functionality | Payments, renewals, refunds, creator commissions and restoration. |
+| Purchases → **Purchase History** | Yes | Yes | App Functionality, Analytics, Other Purposes | Subscription access, restoration, renewals, refunds, reporting and commission accounting |
+| Location → **Coarse Location** | Yes | Yes | Analytics | Country inferred from IP for subscription reporting. No GPS permission is needed. |
 | Diagnostics → **Crash Data** | Yes *(if configured)* | **No** | App Functionality | Sentry, with `sendDefaultPii: false` and user, request and content fields stripped before sending |
 | Diagnostics → **Performance Data** | Yes *(if configured)* | **No** | App Functionality | Sentry traces at a 10% sample (`tracesSampleRate: 0.1`) |
 | Diagnostics → **Other Diagnostic Data** | Yes *(if configured)* | **No** | App Functionality | Sentry error events that are not crashes |
 
-**Not collected — answer No:** Location (precise or coarse), Contacts, Browsing
+**Not collected — answer No:** Precise Location, Contacts, Browsing
 History, Search History, Device ID or advertising identifier, Financial Info, Sensitive
 Info, Audio Data, Usage Data, Gameplay Content.
 
@@ -226,8 +229,9 @@ declared above as Other User Content. Adding Health as well (linked, App Functio
 is permitted over-declaration; it would tell users the app collects *their* health
 data, which it does not. Decide once and keep the answer.
 
-The iOS privacy manifest in `expo/app.json` includes User ID, Crash Data,
-Performance Data, Other Diagnostic Data and the contact fields used by Medical ID.
+The Apple draft has 13 data types as of December 22, 2026. The iOS privacy manifest
+in `expo/app.json` covers subscription analytics, account identifiers, diagnostics
+and the contact fields used by Medical ID, among other data types.
 Verify the combined privacy report from the archived iOS build before submission.
 
 ### 5b. Google Play Data safety
@@ -258,7 +262,7 @@ Apple’s privacy manifest includes Name, Phone Number and Physical Address, lin
 
 The release includes [creator codes](CREATOR_CODES.md). The app stores the optional code with the account, and RevenueCat processes it on Petwell's behalf. A payment or refund is recorded under a pseudonymous subscriber identifier. Creators receive totals. Account deletion removes the account association while the transaction ledger remains for accounting. Reassess sharing if an individual subscriber's details ever reach a creator.
 
-On Apple, the manifest lists linked Purchase History for App Functionality and Other Purposes, and linked Other Data Types for the optional code under Other Purposes. Neither entry is used for tracking. Check both against the current App Store Connect form. The Google form includes both rows in section 5b. Confirm each field before any submission.
+On Apple, linked Purchase History covers App Functionality, Analytics and Other Purposes. The optional creator code falls under linked Other Data Types for Other Purposes. Neither entry is used for tracking. Check both against the current App Store Connect form. The Google form includes both rows in section 5b. Confirm each field before any submission.
 
 ---
 
@@ -373,16 +377,14 @@ Google has a separate, non-admin reviewer with two fictional pets and six timeli
 
 ### 9a. Screenshots
 
-Generated from the running app — `cd expo && bun run screenshots`. See
-`docs/store-screenshots/README.md` for the full command and what it checks. The
-generator fails on superlatives, diagnosis claims and demo scaffolding, so a
-screenshot can't make a claim the app itself refuses to make.
+The English (US) Apple draft has six 1179 × 2556 previews for iPhone with
+Dynamic Island (medium display). These use the web version with fictional records.
+See [the screenshot guide](store-screenshots/README.md) for reproducible capture
+steps. The iOS configuration has `supportsTablet` set to false.
 
-**Regenerate them from the fixed build before uploading.** The sign-in gate, the Pro
-screen and the health score all changed. Capture a genuine checkout screenshot for each subscription review. Omit private previews and unavailable features from public screenshots.
-
-You only need the phone sets: the build has `ios.supportsTablet: false`, so Apple won't
-ask for iPad screenshots and shouldn't be given them.
+Compare the previews with the tested iPhone release. Replace any mismatched
+screens and exclude private previews. Separately, capture the actual purchase
+screen for each [subscription review](https://developer.apple.com/help/app-store-connect/reference/in-app-purchase-information/).
 
 The Google draft has six phone previews captured from the web version with
 fictional data. Compare them with the actual Android build before submission.
