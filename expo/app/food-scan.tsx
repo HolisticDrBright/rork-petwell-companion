@@ -111,20 +111,20 @@ function PetFoodScan() {
     setStatus(null);
     setSuggestions([]);
     try {
-      const res = await foodService.lookupByBarcode(barcode.trim());
+      const res = await foodService.lookupByBarcode(barcode.trim(), selectedPet?.species);
       await handleLookup(res);
     } catch {
       setStatus("Lookup failed — check your connection or try Search.");
     } finally {
       setBusy(false);
     }
-  }, [barcode, handleLookup]);
+  }, [barcode, handleLookup, selectedPet?.species]);
 
   const onSearch = useCallback(async () => {
     setBusy(true);
     setStatus(null);
     try {
-      const rows: FoodProductSummary[] = await foodService.searchProducts(query.trim() || undefined);
+      const rows: FoodProductSummary[] = await foodService.searchProducts(query.trim() || undefined, selectedPet?.species);
       setSuggestions(rows.map((r) => ({ id: r.id, name: r.name, brand: r.brand })));
       if (rows.length === 0) setStatus("No products found. Try a different name.");
     } catch {
@@ -132,7 +132,7 @@ function PetFoodScan() {
     } finally {
       setBusy(false);
     }
-  }, [query]);
+  }, [query, selectedPet?.species]);
 
   /** Capture a label photo (camera or library) and attempt OCR. */
   const capture = useCallback(async (from: "camera" | "library") => {
@@ -213,7 +213,7 @@ function PetFoodScan() {
     setStatus(null);
     setSuggestions([]);
     try {
-      const result = await runLabelPipeline(labelText.trim(), nameHint.trim() || undefined);
+      const result = await runLabelPipeline(labelText.trim(), nameHint.trim() || undefined, selectedPet?.species);
       if (result.match.productId) {
         openResult(result.match.productId, labelText.trim(), mode);
         return;
@@ -229,7 +229,7 @@ function PetFoodScan() {
     } finally {
       setBusy(false);
     }
-  }, [labelText, nameHint, mode, openResult]);
+  }, [labelText, nameHint, mode, openResult, selectedPet?.species]);
 
   if (!selectedPet) return <NoPetSelected />;
 

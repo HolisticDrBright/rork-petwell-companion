@@ -1,3 +1,4 @@
+import { EmergencyHelp } from "@/components/EmergencyHelp";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import {
@@ -24,7 +25,7 @@ const GOALS = [
   { id: "itch", label: "Reduce itching", icon: Sparkles },
   { id: "digest", label: "Track digestion", icon: HeartPulse },
   { id: "senior", label: "Manage senior care", icon: Stethoscope },
-  { id: "weight", label: "Lose weight", icon: Weight },
+  { id: "weight", label: "Manage weight", icon: Weight },
   { id: "vet", label: "Prepare for vet visits", icon: FileHeart },
 ];
 
@@ -42,7 +43,7 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const { completeOnboarding, onboarded, isLoading } = usePets();
   const [step, setStep] = useState<number>(0);
-  const [goals, setGoals] = useState<string[]>(["itch", "digest"]);
+  const [goals, setGoals] = useState<string[]>([]);
 
   // Never strand someone who has already finished. If this screen is ever
   // reached (or bounced back to) once onboarding is done, send them into the
@@ -56,9 +57,9 @@ export default function OnboardingScreen() {
   // to /add-pet). Demo pets are only ever created by the explicit "Try a demo
   // profile" action, never automatically.
   const finish = useCallback(async () => {
-    await completeOnboarding();
+    await completeOnboarding(goals);
     router.replace("/(tabs)");
-  }, [completeOnboarding, router]);
+  }, [completeOnboarding, goals, router]);
 
   const next = useCallback(() => {
     if (step >= LAST_STEP) {
@@ -97,13 +98,14 @@ export default function OnboardingScreen() {
       {step === 1 ? (
         <ScrollView contentContainerStyle={styles.stepBody} showsVerticalScrollIndicator={false}>
           <Text style={styles.stepTitle}>What matters most right now?</Text>
-          <Text style={styles.stepSub}>Pick any that apply — we&apos;ll tailor your dashboard.</Text>
+          <Text style={styles.stepSub}>Pick goals for your first pet. We’ll tailor the weekly summary on this device. You can change them on Home.</Text>
           <View style={{ gap: 10, marginTop: Space.md }}>
             {GOALS.map((g) => {
               const active = goals.includes(g.id);
               return (
                 <Pressable
                   key={g.id}
+                  accessibilityRole="checkbox" aria-checked={active} accessibilityState={{checked:active}}
                   onPress={() => toggleGoal(g.id)}
                   style={[styles.goalRow, active && styles.goalRowActive]}
                 >
@@ -156,6 +158,7 @@ export default function OnboardingScreen() {
           icon={<ArrowRight size={18} color="#fff" />}
           onPress={next}
         />
+        <EmergencyHelp />
         {step === 0 ? (
           <Pressable onPress={finish} style={styles.skip}>
             <Text style={styles.skipText}>Skip for now</Text>

@@ -189,7 +189,7 @@ ck(
   "8 onboarding sends an already-onboarded user into the app",
   /if \(!isLoading && onboarded\) router\.replace\("\/\(tabs\)"\)/.test(onboardingSrc),
 );
-ck("8 the finish button still persists before it navigates", /await completeOnboarding\(\);\s*\n\s*router\.replace\("\/\(tabs\)"\)/.test(onboardingSrc));
+ck("8 the finish button still persists before it navigates", /await completeOnboarding\(goals\);\s*\n\s*router\.replace\("\/\(tabs\)"\)/.test(onboardingSrc));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

@@ -1,3 +1,4 @@
+import { EmergencyHelp } from "@/components/EmergencyHelp";
 import { Tabs } from "expo-router";
 import { Activity, FileText, Home, MessageCircleQuestion, ScanLine } from "lucide-react-native";
 import React from "react";
@@ -23,6 +24,7 @@ export default function TabLayout() {
           subtitle="You're offline or Petwell can't be reached. Your data is safe — try again in a moment."
           onRetry={retryPets}
         />
+      <EmergencyHelp />
       </View>
     );
   }
@@ -36,6 +38,7 @@ export default function TabLayout() {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: Colors.cream }}>
         <ActivityIndicator color={Colors.teal700} />
+        <EmergencyHelp />
       </View>
     );
   }

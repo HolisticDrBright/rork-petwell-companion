@@ -293,7 +293,7 @@ export default function VetReportScreen() {
           <View style={{ flex: 1 }}>
             <Text style={Fonts.h2}>{data.pet.name}</Text>
             <Text style={Fonts.small}>
-              {data.pet.ageYears} yr · {data.pet.breed} · {data.pet.sex} · {data.pet.weightLb} lb
+              {data.pet.ageYears > 0 ? data.pet.ageYears + " yr" : "Age unknown"} · {data.pet.breed} · {data.pet.sex} · {data.pet.weightLb > 0 ? data.pet.weightLb + " lb" : "Weight unknown"}
             </Text>
             {data.conditions.length > 0 ? (
               <Text style={[Fonts.small, { marginTop: 4, color: Colors.teal700 }]}>{data.conditions.join(" · ")}</Text>

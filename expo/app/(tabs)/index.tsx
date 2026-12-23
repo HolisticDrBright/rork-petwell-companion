@@ -1,3 +1,4 @@
+import { WeeklyFocus } from "@/components/home/WeeklyFocus";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -50,7 +51,7 @@ export default function TodayScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
-    selectedPet, pets, careItems, toggleCareItem, trends, timeline, upcoming, onboarded, isLoading, todayIso,
+    routineScope, selectedPet, pets, careItems, toggleCareItem, trends, timeline, upcoming, onboarded, isLoading, todayIso,
     timelineFailed, timelineLoading, retryTimeline, mode,
   } = usePets();
   const now = useMinute();
@@ -187,6 +188,7 @@ export default function TodayScreen() {
 
         <View style={{paddingHorizontal:Space.md}}><UrgentNotice label={currentWarnings(timeline,todayIso)[0]?.label ?? (sessionRed || checks.data?.some(c=>c.urgency==="red") ? "Recent emergency check for " + petName : undefined)} /></View>
         <HomeShortcuts onOpen={route => router.push(route)} />
+        <WeeklyFocus key={routineScope} />
 
         <HomeFeed
           items={feed}

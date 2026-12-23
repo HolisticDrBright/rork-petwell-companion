@@ -1,5 +1,5 @@
 import { lookupOpenPetFoodFacts } from "@/lib/food/barcode";
-import { buildReview, pickAlternatives, type AlternativeItem } from "@/lib/food/engine";
+import { buildReview, reviewBlocks, pickAlternatives, type AlternativeItem } from "@/lib/food/engine";
 import { matchByText, type CatalogItem } from "@/lib/food/match";
 import { buildAliasMap } from "@/lib/food/normalize";
 import { parseLabelText } from "@/lib/food/ocr";
@@ -62,7 +62,7 @@ const CATALOG_INGREDIENT_CAP = 20000;
 
 export const foodService = {
   /** Manual fallback product search by name (used when no barcode/label match). */
-  async searchProducts(query?: string): Promise<FoodProductSummary[]> {
+  async searchProducts(query?: string, species?: "dog" | "cat"): Promise<FoodProductSummary[]> {
     let q = excludeDemoProducts(
       supabase
         .from("food_products")
@@ -70,6 +70,7 @@ export const foodService = {
         .order("name", { ascending: true })
         .limit(50),
     );
+    if (species) q = q.in("species", [species, "both"]);
     if (query && query.trim()) q = q.ilike("name", `%${query.trim()}%`);
     const { data, error } = await q;
     if (error) throw error;
@@ -268,10 +269,16 @@ export const foodService = {
           : emptyRows(),
       ]);
 
+    const failed = (result: { data: unknown; error?: unknown }) =>
+      !!result.error || !Array.isArray(result.data);
+    const incompleteIngredients = new Set<string>();
     const ingByProduct = new Map<string, IngredientInfo[]>();
     for (const row of (ingRes.data ?? []) as Record<string, unknown>[]) {
       const ing = one(row.food_ingredients as { name: string; category: string | null; is_common_allergen: boolean; ingredient_flags: { flag_type: string; severity: string; message: string }[] } | null);
-      if (!ing) continue;
+      if (!ing?.name?.trim()) {
+        incompleteIngredients.add(row.product_id as string);
+        continue;
+      }
       const arr = ingByProduct.get(row.product_id as string) ?? [];
       arr.push({
         name: ing.name,
@@ -392,6 +399,11 @@ export const foodService = {
       const mqp = brandRow ? one(brandRow.manufacturer_quality_profiles) : null;
       const nut = one(p.nutrition_profiles as { protein_pct: number | null; fat_pct: number | null; fiber_pct: number | null; moisture_pct: number | null; kcal_per_100g: number | null } | null);
       const brandId = p.brand_id as string | null;
+      const incompleteChecks: string[] = [];
+      if (failed(ingRes) || incompleteIngredients.has(p.id)) incompleteChecks.push("ingredient list");
+      if (failed(recallProdRes)) incompleteChecks.push("product recalls");
+      if (brandId && failed(recallBrandRes)) incompleteChecks.push("brand recalls");
+      if (failed(labRes) || failed(labTestProdRes) || (brandId && failed(labTestBrandRes))) incompleteChecks.push("lab results");
       return {
         id: p.id,
         name: p.name,
@@ -414,6 +426,7 @@ export const foodService = {
               retailerFallbackUrl: brandRow.retailer_fallback_url ?? null,
             }
           : null,
+        incompleteChecks,
         ingredients: ingByProduct.get(p.id) ?? [],
         nutrition: nut
           ? {
@@ -450,7 +463,7 @@ export const foodService = {
    * Barcode lookup: local catalog first (instant, offline-safe), then Open Pet
    * Food Facts, whose printed ingredients are matched back to the catalog.
    */
-  async lookupByBarcode(barcode: string): Promise<BarcodeLookupResult> {
+  async lookupByBarcode(barcode: string, species?: "cat" | "dog"): Promise<BarcodeLookupResult> {
     const code = barcode.trim();
     const empty: BarcodeLookupResult = {
       productId: null,
@@ -462,9 +475,11 @@ export const foodService = {
     };
     if (!code) return empty;
 
-    const { data: hit } = await excludeDemoProducts(
+    const { data: hit, error: lookupError } = await excludeDemoProducts(
       supabase.from("food_products").select("id, name, food_brands(name)").eq("barcode", code),
     ).maybeSingle();
+    // An exact match of the wrong species must show the mismatch, never a fuzzy replacement.
+    if (lookupError) throw lookupError;
     if (hit) {
       return {
         productId: hit.id,
@@ -486,7 +501,7 @@ export const foodService = {
     if (opff.ingredientsText) {
       const [idx, items] = await Promise.all([
         foodService.getIngredientIndex(),
-        foodService.getMatchCandidates({ nameHint: opff.name }),
+        foodService.getMatchCandidates({ nameHint: opff.name, species }),
       ]);
       const parsed = parseLabelText(`Ingredients: ${opff.ingredientsText}`);
       const m = matchByText(parsed, items, {
@@ -505,10 +520,10 @@ export const foodService = {
   },
 
   /** Match a pasted/scanned label to the catalog. */
-  async matchLabel(rawText: string, nameHint?: string): Promise<BarcodeLookupResult> {
+  async matchLabel(rawText: string, nameHint?: string, species?: "cat" | "dog"): Promise<BarcodeLookupResult> {
     const [idx, items] = await Promise.all([
       foodService.getIngredientIndex(),
-      foodService.getMatchCandidates({ nameHint: nameHint ?? "" }),
+      foodService.getMatchCandidates({ nameHint: nameHint ?? "", species }),
     ]);
     const parsed = parseLabelText(rawText);
     const m = matchByText(parsed, items, { nameHint: nameHint ?? "", canonicalNames: idx.canonicalNames, aliasMap: idx.aliasMap });
@@ -530,7 +545,7 @@ export const foodService = {
     // Only 3 alternatives are ever shown; cap the candidate pool so we don't
     // download + score the entire species catalog on every food-result load.
     const bundles = await foodService.getBundles({ species: opts.species, productType: opts.productType, limit: 60 });
-    const candidates = bundles.map((b) => ({ bundle: b, review: buildReview({ bundle: b, pet, nowIso: opts.nowIso }) }));
+    const candidates = bundles.filter(b => !reviewBlocks(b, pet).length).map((b) => ({ bundle: b, review: buildReview({ bundle: b, pet, nowIso: opts.nowIso }) }));
     return pickAlternatives(opts.currentId, candidates, pet);
   },
 

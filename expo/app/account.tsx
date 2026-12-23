@@ -1,3 +1,4 @@
+import { EmergencyHelp } from "@/components/EmergencyHelp";
 import * as Linking from "expo-linking";
 import { requestPasswordReset } from "@/lib/authRecovery";
 import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -141,6 +142,7 @@ export default function AccountScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Stack.Screen options={{ title: "Account" }} />
+      <EmergencyHelp />
       {hasDeviceData ? <Card style={{ gap: 8, marginBottom: Space.md }}>
         <Text style={Fonts.h3}>Device-only records found</Text>
         <Text style={styles.body}>These records are still on this device and have not been uploaded to your account. Export a copy before clearing device data.</Text>

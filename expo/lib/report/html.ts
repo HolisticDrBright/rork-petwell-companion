@@ -38,10 +38,10 @@ function list(items: string[]): string {
 export function buildReportHtml(data: ReportData): string {
   const p = data.pet;
   const profile = [
-    `${p.ageYears} yr`,
+    p.ageYears > 0 ? `${p.ageYears} yr` : "Age unknown",
     p.breed,
     p.sex,
-    `${p.weightLb} lb`,
+    p.weightLb > 0 ? `${p.weightLb} lb` : "Weight unknown",
     p.species,
   ]
     .filter(Boolean)
@@ -169,7 +169,7 @@ export function buildReportText(data: ReportData): string {
   const lines: string[] = [];
   lines.push(`PETWELL — ${data.pet.name} vet report`);
   lines.push(`Generated ${fmtDate(data.generatedAt)}`);
-  lines.push(`${data.pet.ageYears} yr · ${data.pet.breed} · ${data.pet.sex} · ${data.pet.weightLb} lb`);
+  lines.push(`${data.pet.ageYears > 0 ? data.pet.ageYears + " yr" : "Age unknown"} · ${data.pet.breed} · ${data.pet.sex} · ${data.pet.weightLb > 0 ? data.pet.weightLb + " lb" : "Weight unknown"}`);
   if (data.concernSummary) lines.push(`\nConcern: ${data.concernSummary}`);
   if (data.loggingSummary) lines.push(`Logging: ${data.loggingSummary}`);
   if (data.triage) {

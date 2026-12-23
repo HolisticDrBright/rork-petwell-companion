@@ -91,7 +91,7 @@ export default function LogScreen() {
   const [portion, setPortion] = useState<string>("");
   const [stool, setStool] = useState<number>(4);
   const [itch, setItch] = useState<number>(4);
-  const [weight, setWeight] = useState<string>(selectedPet ? String(selectedPet.weightLb) : "");
+  const [weight, setWeight] = useState<string>(selectedPet?.weightLb ? String(selectedPet.weightLb) : "");
   const [minutes, setMinutes] = useState<string>("");
   const [actType, setActType] = useState<string>("Walk");
   const [med, setMed] = useState<string>("");

@@ -101,6 +101,7 @@ jobs:
           bun tests/storeRelease.test.ts
           bun tests/pathways.test.ts
           bun tests/visionWellness.test.ts
+          bun tests/launchReadiness.test.ts
           bun run export:legal
           git diff --exit-code -- ../web-legal
 

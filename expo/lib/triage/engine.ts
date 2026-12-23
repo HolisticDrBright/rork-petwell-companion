@@ -109,9 +109,9 @@ export function computeUrgency(
   }
 
   // Pet-aware compound rule: very young pet with GI signs has less reserve.
-  if (isYoung(ctx.pet) && GI_MODULES.has(module.id)) {
+  if ((isYoung(ctx.pet) || !(ctx.pet.ageYears > 0)) && GI_MODULES.has(module.id)) {
     urgency = maxUrgency(urgency, RED_FLAGS.youngWithGI.urgency);
-    const label = `Puppy/kitten with ${module.label.toLowerCase()} — escalate sooner`;
+    const label = !(ctx.pet.ageYears > 0) ? "Age unconfirmed — using the more cautious urgency level" : `Puppy/kitten with ${module.label.toLowerCase()} — escalate sooner`;
     if (!seen.has(label)) {
       seen.add(label);
       flags.push(label);
@@ -210,7 +210,7 @@ function buildSummary(
     .filter(Boolean) as string[];
 
   return [
-    `${p.name} (${p.ageYears} yr ${p.breed}, ${p.sex}) — concern: ${module.label}.`,
+    `${p.name} (${p.ageYears > 0 ? p.ageYears + " yr" : "age unknown"} ${p.breed}, ${p.sex}) — concern: ${module.label}.`,
     `Triage urgency: ${Urgency[urgency].label}.`,
     `Red flags: ${flags}.`,
     `Unranked topics for veterinary assessment — ${top}.`,

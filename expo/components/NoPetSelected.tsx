@@ -1,3 +1,4 @@
+import { EmergencyHelp } from "@/components/EmergencyHelp";
 import { useRouter } from "expo-router";
 import { PawPrint, Plus } from "lucide-react-native";
 import React from "react";
@@ -28,6 +29,7 @@ export function NoPetSelected({ message }: { message?: string }) {
         onPress={() => router.push("/add-pet")}
         style={{ marginTop: Space.md }}
       />
+    <EmergencyHelp />
     </View>
   );
 }

@@ -100,6 +100,8 @@ export interface ProductBundle {
   nutrition: NutritionInfo | null;
   labTests: LabTest[];
   recalls: RecallInfo[];
+  /** Failed safety reads are different from successful empty responses. */
+  incompleteChecks?: string[];
   sources: EvidenceSource[];
 }
 

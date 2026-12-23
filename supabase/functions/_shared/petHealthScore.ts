@@ -202,6 +202,7 @@ function scoreWeight(tl: ScoreEntry[], ref: string, pet: ScorePet): SystemSubSco
     return needsData("weight", "Weight & metabolic", "Add a weight every 1–2 weeks to track the trend.");
   }
   const latest = series[0] ?? pet.weightLb;
+  if (!(latest > 0)) return needsData("weight", "Weight & metabolic", "Add a measured weight to track changes.");
   const prev = series[series.length - 1] ?? latest;
   const pctChange = prev ? ((latest - prev) / prev) * 100 : 0;
   let score = 82;
@@ -347,6 +348,8 @@ function scoreStress(tl: ScoreEntry[], ref: string): SystemSubScore {
 function scoreSenior(pet: ScorePet): SystemSubScore {
   const stage = lifeStage(pet.species, pet.ageYears);
   const chronicCount = pet.conditions.length;
+  if (stage === "unknown" && chronicCount === 0)
+    return needsData("senior", "Senior & chronic risk", "Confirm age in Health history to check age-related factors.");
   if (stage !== "senior" && chronicCount === 0) {
     return {
       key: "senior",

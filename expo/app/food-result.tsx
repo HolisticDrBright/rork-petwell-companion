@@ -32,7 +32,8 @@ import { PHOTO_LIMITATION } from "@/lib/food/evidence";
 import { AiExplainCard } from "@/components/ai/AiExplainCard";
 import { NoPetSelected } from "@/components/NoPetSelected";
 import { EVIDENCE_COPY, evidenceBasis } from "@/lib/food/provenance";
-import { buildReview, type AlternativeItem } from "@/lib/food/engine";
+import { findAllergyConflicts } from "@/lib/food/recommend";
+import { buildReview, reviewBlocks, type AlternativeItem } from "@/lib/food/engine";
 import type { FoodReview, PetContext, ProductBundle, Severity } from "@/lib/food/types";
 import { tcmForIngredients, thermalSummary } from "@/lib/integrative/engine";
 import { BREED_FIT_GUIDANCE_LABEL, type BreedFitRow } from "@/lib/food/breedFit";
@@ -65,10 +66,11 @@ function ProvChip({ label, tone }: { label: string; tone: ProvTone }) {
 
 /** Match-confidence label from how the product was found. */
 function matchLabel(source: string | undefined): string {
-  if (source === "barcode") return "Exact barcode match";
+  if (source === "barcode" || source === "catalog") return "Catalog barcode · confirm package";
+  if (source === "openpetfoodfacts") return "Possible match · verify label";
   if (source === "photo" || source === "paste") return "Label match — confirm";
   if (source === "search") return "You picked this";
-  return "Matched";
+  return "Catalog entry · confirm label";
 }
 
 /** Lab-evidence badge from the review's purity summary (never overclaims). */
@@ -108,6 +110,33 @@ function nowLabel(): string {
   return `${h}:${m.toString().padStart(2, "0")}${ap}`;
 }
 
+function SubmitLabel({raw, productId, source}: {raw: string; productId: string; source?: string}) {
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const pending = React.useRef(false);
+  const submit = async () => {
+    if (pending.current || status === "sent") return;
+    pending.current = true;
+    setStatus("sending");
+    try {
+      const saved = await labelSubmissionService.submit({ rawText: raw, matchedProductId: productId, matchConfidence: source ?? "manual" });
+      setStatus(saved.id ? "sent" : "failed");
+    } catch {
+      setStatus("failed");
+    } finally {
+      pending.current = false;
+    }
+  };
+  const label = status === "sent" ? "Submitted for review — thank you" :
+    status === "sending" ? "Submitting label…" : status === "failed" ? "Retry label submission" : "Submit this label to improve our data";
+  return <>
+    {status === "failed" && <Text accessibilityRole="alert" style={Fonts.body}>Couldn’t confirm submission. Your label is still here.</Text>}
+    <Pressable style={styles.correctRow} disabled={status === "sending" || status === "sent"} onPress={submit}
+      accessibilityRole="button" accessibilityLabel={status === "idle" ? "Submit this label for review" : label}>
+      <Upload size={15} color={Colors.teal700} /><Text accessibilityLiveRegion="polite" style={styles.correctText}>{label}</Text>
+    </Pressable>
+  </>;
+}
+
 interface Loaded {
   petId:string;
   productId:string;
@@ -137,7 +166,8 @@ export default function FoodResultScreen() {
   const data=loaded && loaded.petId===selectedPet?.id && loaded.productId===productId && loaded.held===held ? loaded : null;
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean>(false);
-  const [reviewSubmitted, setReviewSubmitted] = useState<boolean>(false);
+  const [retry, setRetry] = useState(0);
+  const [paused, setPaused] = useState<{ petId: string; bundle: ProductBundle } | null>(null);
   const [breedFit, setBreedFit] = useState<BreedFitRow | null>(null);
 
   useEffect(() => {
@@ -154,20 +184,6 @@ export default function FoodResultScreen() {
     };
   }, [selectedPet?.breed, selectedPet?.species]);
 
-  const onSubmitForReview = useCallback(async () => {
-    if (!raw || reviewSubmitted) return;
-    setReviewSubmitted(true);
-    try {
-      await labelSubmissionService.submit({
-        rawText: raw,
-        matchedProductId: productId ?? null,
-        matchConfidence: source ?? "manual",
-      });
-    } catch {
-      // best-effort; the optimistic confirmation stays
-    }
-  }, [raw, productId, source, reviewSubmitted]);
-
   useEffect(() => {
     if (!selectedPet || blocked) return;
     const petContext: PetContext = {
@@ -182,6 +198,7 @@ export default function FoodResultScreen() {
     // Clear the previous product's review while the new one loads (tapping an
     // alternative re-runs this effect with a new productId).
     setData(null);
+    setPaused(null);
     setError(null);
     setSaved(false);
     (async () => {
@@ -189,6 +206,10 @@ export default function FoodResultScreen() {
         const bundle = await foodService.getProductBundle(productId);
         if (!bundle) {
           if (active) setError("We couldn't load that product. Try searching for it by name.");
+          return;
+        }
+        if (reviewBlocks(bundle, petContext).length) {
+          if (active) setPaused({ petId: selectedPet.id, bundle });
           return;
         }
         const review = buildReview({ bundle, pet: petContext, nowIso: todayIso });
@@ -233,7 +254,7 @@ export default function FoodResultScreen() {
     // Re-run when the product changes (tapping an alternative) or the active pet
     // changes, so the review + persisted scan always belong to the current pet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId, selectedPet,blocked,held]);
+  }, [productId, selectedPet,blocked,held,retry]);
 
   const recUrgency = useCallback((rec: FoodReview["recommendation"]) => {
     return rec === "good_fit" ? ("green" as const) : rec === "use_caution" ? ("amber" as const) : ("red" as const);
@@ -286,11 +307,31 @@ export default function FoodResultScreen() {
     return (
       <View style={[styles.container, styles.center, { paddingTop: insets.top }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <Text style={Fonts.h2}>Hmm.</Text>
+        <Text style={Fonts.h2}>Review unavailable</Text>
+        <PrimaryButton label="Retry" onPress={() => setRetry(n => n + 1)} />
         <Text style={[Fonts.bodySoft, { textAlign: "center", marginTop: 6 }]}>{error}</Text>
         <PrimaryButton label="Back to search" variant="primary" onPress={() => router.replace("/food-scan")} style={{ marginTop: Space.lg }} />
       </View>
     );
+  }
+
+  if (paused && paused.petId === selectedPet.id && paused.bundle.id === productId) {
+    const item = paused.bundle;
+    const conflicts = findAllergyConflicts(item, petContext);
+    return <ScrollView style={styles.container} contentContainerStyle={{ padding: Space.md, gap: Space.md }}>
+      <Stack.Screen options={{headerShown:true,title:"Label review"}}/>
+      <Text style={Fonts.h2}>{item.name}</Text>
+      <Text style={Fonts.h3} accessibilityRole="alert">Food suggestions paused</Text>
+      {reviewBlocks(item, petContext).map(reason => <Text key={reason} style={Fonts.body}>{reason}</Text>)}
+      {care.hold && <Text style={Fonts.body}>{holdCopy[care.hold]}</Text>}
+      {item.recalls.map((r,i) => <Text key={i} accessibilityRole="alert" style={Fonts.h3}>Recall on file · {r.reason}. Verify the product and lot.</Text>)}
+      {conflicts.map((a,i) => <Text key={i} style={Fonts.h3}>Possible allergy conflict · {a.allergen} · {a.ingredient}</Text>)}
+      <Text style={Fonts.body}>Ingredients on record · {item.ingredients.map(i => i.name).join(", ") || "Unavailable"}</Text>
+      <Text style={Fonts.small}>An incomplete check cannot establish safety. Check the full package with your vet.</Text>
+      <PrimaryButton label="Retry" onPress={() => setRetry(n => n + 1)} />
+      <PrimaryButton label="Review health history" variant="outline" onPress={() => router.push("/health-history")} />
+      <PrimaryButton label="Back to search" variant="outline" onPress={() => router.replace("/food-scan")} />
+    </ScrollView>;
   }
 
   if (!data) {
@@ -328,7 +369,7 @@ export default function FoodResultScreen() {
       ? { label: "Recall history found", tone: "warn" as const }
       : review.recallStatus.status === "watch"
         ? { label: "Recall watch", tone: "warn" as const }
-        : { label: "No recalls found", tone: "good" as const };
+        : { label: "No recalls on file", tone: "info" as const };
   const tcm = tcmForIngredients(bundle.ingredients.map((i) => i.name), petContext.species);
   const tcmSummary = thermalSummary(tcm);
   const thermalTone = (n: string) =>
@@ -407,11 +448,15 @@ export default function FoodResultScreen() {
         <View style={styles.whyMatters}>
           <Info size={14} color={Colors.teal700} />
           <Text style={styles.whyMattersText}>
-            Personalized to {selectedPet.name}&apos;s profile, allergies, and conditions — weighing
-            ingredients, nutrition fit, recalls, lab evidence, and brand transparency. Guidance, not a
-            diagnosis.
+            This score uses {selectedPet.name}’s profile and catalog records. Check the actual package and lot. A label match cannot prove purity or rule out a recall.
           </Text>
         </View>
+
+        <Card style={{gap:6}}>
+          <Text style={Fonts.h3}>Why this result</Text>
+          {review.whyFactors.slice(0,4).map(r=><Text key={r.text} style={Fonts.small}>{r.severity==="good" ? "On file" : "Check"} · {r.text}</Text>)}
+          <Text style={Fonts.small}>An ingredient match, a recall or uncertain label information can limit the rating even when other factors score highly.</Text>
+        </Card>
 
         {/* Allergy conflicts — safety first */}
         {review.allergyConflicts.length ? (
@@ -433,10 +478,11 @@ export default function FoodResultScreen() {
 
         {/* The six sub-scores */}
         <Text style={styles.sectionTitle}>Score breakdown</Text>
-        <Text style={styles.sectionHint}>Each factor is 0–100 — higher is better. Together they set the grade above.</Text>
+        <Text style={styles.sectionHint}>Each available factor is scored from 0–100. A grade describes available evidence and cannot guarantee safety.</Text>
         <Card style={{ gap: 14, marginTop: 8 }}>
           {review.subScores.map((s) => (
             <View key={s.key}>
+              {s.key==="personal_outcome" && !!s.note ? <Text style={Fonts.body}>Personal outcome · unassessed</Text> : <>
               <View style={styles.scoreHead}>
                 <Text style={styles.scoreLabel}>{s.label}</Text>
                 <Text style={[styles.scoreVal, { color: bandColor(s.score) }]}>{s.score}</Text>
@@ -444,6 +490,7 @@ export default function FoodResultScreen() {
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${s.score}%`, backgroundColor: bandColor(s.score) }]} />
               </View>
+              </>}
               {s.note ? <Text style={styles.scoreNote}>{s.note}</Text> : null}
             </View>
           ))}
@@ -708,22 +755,7 @@ export default function FoodResultScreen() {
         </Pressable>
 
         {/* Crowdsource a label for admin review — marked crowdsourced_unverified until reviewed */}
-        {raw ? (
-          <Pressable
-            style={styles.correctRow}
-            onPress={onSubmitForReview}
-            disabled={reviewSubmitted}
-            accessibilityRole="button"
-            accessibilityLabel="Submit this label for review"
-          >
-            <Upload size={15} color={reviewSubmitted ? Colors.inkFaint : Colors.teal700} />
-            <Text style={[styles.correctText, reviewSubmitted ? { color: Colors.inkFaint } : null]}>
-              {reviewSubmitted
-                ? "Submitted for review — thank you"
-                : "Submit this label to improve our data"}
-            </Text>
-          </Pressable>
-        ) : null}
+        {raw ? <SubmitLabel key={productId + raw} raw={raw} productId={productId} source={source}/> : null}
 
         {/* Actions */}
         <View style={styles.actions}>

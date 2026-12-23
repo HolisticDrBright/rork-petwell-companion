@@ -174,7 +174,7 @@ export default function TriageResultScreen() {
         {!emergency && <>
         {outcome.causes.length ? <>
         <Text style={styles.sectionTitle}>What to discuss with your vet</Text>
-        <Text style={styles.sectionHint}>These are unranked possibilities based on selected observations. Only an exam can distinguish them.</Text>
+        <Text style={styles.sectionHint}>These are unranked possibilities based on your observations and pet history. The clues below explain why each came up. They cannot confirm a diagnosis.</Text>
         <Card style={{ gap: 0, marginTop: 8 }}>
           {outcome.causes.map((c, i) => (
             <View key={c.name}>
@@ -182,7 +182,8 @@ export default function TriageResultScreen() {
               <View style={styles.causeRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={Fonts.h3}>{c.name}</Text>
-                  <Text style={[Fonts.small, { marginTop: 2, lineHeight: 18 }]}>{c.note}</Text>
+                  {!!c.basis && <Text style={[Fonts.small, { marginTop: 2, lineHeight: 18 }]}>Based on · {c.basis}</Text>}
+                  {(!c.basis || !c.note.includes(c.basis)) && <Text style={Fonts.small}>{c.note}</Text>}
                 </View>
               </View>
             </View>

@@ -1,3 +1,10 @@
+import { PetPlanNotice } from "@/components/PetPlanNotice";
+import { petAccessMessage } from "@/lib/purchases/preview";
+import { getUserId } from "@/lib/backend";
+import { FocusPicker } from "@/components/home/WeeklyFocus";
+import { validGoals } from "@/lib/wellnessFocus";
+import { EmergencyHelp } from "@/components/EmergencyHelp";
+import { METRIC_ERROR, METRIC_HINT, profileMetrics } from "@/lib/petValidation";
 import { Image } from "expo-image";
 import { choosePhotoSource, pickPhoto as selectPhoto } from "@/lib/pickPhoto";
 import { Stack, useRouter } from "expo-router";
@@ -52,8 +59,14 @@ function Field({
 }
 
 export default function AddPetScreen() {
+  const { mode } = usePets();
+  return <PetDraft key={getUserId() ?? mode} />;
+}
+
+function PetDraft() {
   const router = useRouter();
-  const { addPet, mode } = usePets();
+  const { addPet, mode, hasPets, pendingGoals } = usePets();
+  const [goals,setGoals] = useState(() => validGoals(hasPets ? [] : pendingGoals));
   const [species, setSpecies] = useState<"dog" | "cat">("dog");
   const [name, setName] = useState<string>("");
   const [breed, setBreed] = useState<string>("");
@@ -67,6 +80,9 @@ export default function AddPetScreen() {
   const [touched, setTouched] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [needsPlan, setNeedsPlan] = useState(false);
+  const clearPlanError = useCallback(() => {
+    if (needsPlan) { setNeedsPlan(false); setSaveError(null); }
+  },[needsPlan]);
   const [saving, setSaving] = useState<boolean>(false);
   const savingRef = useRef(false);
   const uploadedPhoto = useRef<{ uri: string; path: string; ownerId: string } | null>(null);
@@ -90,7 +106,7 @@ export default function AddPetScreen() {
   }, [breed, species]);
 
   const nameError = touched && name.trim().length === 0;
-  const validMetrics = (!weight.trim() || (Number.isFinite(+weight) && +weight>0)) && (!age.trim() || (Number.isFinite(+age) && +age>=0));
+  const { valid: validMetrics, ageYears, weightLb } = profileMetrics(age, weight);
   const canSave = name.trim().length > 0 && !saving && validMetrics;
 
   const pickPhoto = useCallback(() => {
@@ -115,7 +131,11 @@ export default function AddPetScreen() {
           setSaveError("Couldn’t verify your plan. Your pet details are still here. Please try again.");
           return;
         }
-        if (!access.canAdd) throw new Error("PETWELL_PLAN_REQUIRED");
+        if (!access.canAdd) {
+          setNeedsPlan(true);
+          setSaveError(petAccessMessage(access) + " Your pet details are still here.");
+          return;
+        }
       }
       let savedPhoto = photo || undefined;
       if (mode === "remote" && photo) {
@@ -135,19 +155,19 @@ export default function AddPetScreen() {
         name: name.trim(),
         species,
         breed: breed.trim(),
-        ageYears: Number(age) || 0,
-        weightLb: Number(weight) || 0,
+        ageYears,
+        weightLb,
         photo: savedPhoto,
         sex,
         allergies: allergies.split(/[,\n]/).map(s=>s.trim()).filter(Boolean),
         medications: medications.split(/\n/).map(s=>s.trim()).filter(Boolean),
         conditions: conditions.split(/[,\n]/).map((item) => item.trim()).filter(Boolean),
-      });
+      }, goals);
       router.replace("/");
     } catch (error) {
       if ((error as {message?:string})?.message === "PETWELL_PLAN_REQUIRED") {
         setNeedsPlan(true);
-        setSaveError("Your plan doesn’t have an available pet slot. Your details are still here. Review your plan, then return and save again.");
+        setSaveError("Check your plan before adding this pet. Your details are still here.");
         return;
       }
       setSaveError("Couldn’t save your pet. Your details are still here — please try again.");
@@ -155,7 +175,7 @@ export default function AddPetScreen() {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [canSave, addPet, mode, name, species, breed, age, weight, photo, conditions, sex, allergies, medications, router]);
+  }, [canSave, addPet, mode, name, species, breed, age, weight, photo, conditions, sex, allergies, medications, goals, ageYears, weightLb, router]);
 
   return (
     <FormScrollView
@@ -165,6 +185,8 @@ export default function AddPetScreen() {
     >
       <Stack.Screen options={{ title: "Add a pet" }} />
 
+      <EmergencyHelp />
+      {mode === "remote" && PRO_SALES_ENABLED && <PetPlanNotice onChecked={clearPlanError}/>}
       <Pressable
         style={styles.photoPick}
         onPress={pickPhoto}
@@ -238,6 +260,8 @@ export default function AddPetScreen() {
         </View>
       </View>
 
+      <Text style={styles.sectionHint}>{METRIC_HINT}</Text>
+      {!validMetrics && <Text accessibilityRole="alert">{METRIC_ERROR}</Text>}
       <Text style={styles.sectionTitle}>Health background</Text>
       <Text style={styles.sectionHint}>Sex</Text>
       <View style={{flexDirection:"row", gap:8, flexWrap:"wrap"}}>{([undefined,"female","male"] as const).map(value => <Pressable key={value ?? "unknown"} accessibilityRole="radio" accessibilityState={{checked:sex===value}} onPress={()=>setSex(value)} style={{backgroundColor:sex===value?Colors.teal800:Colors.cream2,borderRadius:14,padding:14}}><Text style={{color:sex===value?"white":Colors.ink}}>{value === "male" ? "Male" : value === "female" ? "Female" : "Unknown"}</Text></Pressable>)}</View>
@@ -246,7 +270,6 @@ export default function AddPetScreen() {
       <Text style={styles.sectionHint}>Current medications, one per line</Text>
       <TextInput style={styles.input} multiline accessibilityLabel="Current medications" value={medications} onChangeText={setMedications} />
       <Text style={styles.sectionHint}>Known conditions, separated by commas</Text>
-      {!validMetrics ? <Text accessibilityRole="alert">Check age and weight. Leave unknown values blank.</Text> : null}
       <TextInput
         value={conditions}
         onChangeText={setConditions}
@@ -256,8 +279,10 @@ export default function AddPetScreen() {
         style={[styles.input, styles.multiline]}
       />
 
+      <Text style={styles.sectionTitle}>Weekly goals · optional</Text>
+      <FocusPicker selected={goals} onChange={setGoals} />
       {saveError ? <Text accessibilityRole="alert" style={styles.errorText}>{saveError}</Text> : null}
-      {needsPlan && <PrimaryButton label="Review my plan" variant="outline" onPress={() => router.push("/premium")} />}
+      {needsPlan && <PrimaryButton label="Review my plan" variant="outline" onPress={() => router.push({pathname:"/premium",params:{from:"add-pet"}})} />}
       <PrimaryButton
         testID="add-pet-save"
         label={saving ? "Saving…" : "Save pet"}

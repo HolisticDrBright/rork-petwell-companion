@@ -30,10 +30,10 @@ export async function extractLabelText(imageUri: string): Promise<{ text: string
 }
 
 /** Normalize + parse + match a label's text against the catalog. */
-export async function runLabelPipeline(text: string, productNameHint?: string): Promise<LabelPipelineResult> {
+export async function runLabelPipeline(text: string, productNameHint?: string, species?: "cat" | "dog"): Promise<LabelPipelineResult> {
   const cleanedText = normalizeOcrText(text);
   const parsed = parseLabelText(cleanedText);
-  const match = await foodService.matchLabel(cleanedText, productNameHint?.trim() || undefined);
+  const match = await foodService.matchLabel(cleanedText, productNameHint?.trim() || undefined, species);
 
   const warnings: string[] = [];
   if (parsed.ingredients.length < 3) {

@@ -174,6 +174,10 @@ export function checkItemSafety(item: CatalogItem, pet: PetLite): SafetyVerdict 
     askVetFirst = true;
     reasons.push("Cats metabolize herbs and supplements differently.");
   }
+  if (stage === "unknown" && isHerbalOrSupp) {
+    askVetFirst = true;
+    reasons.push("Age is unconfirmed. Check age suitability with your vet.");
+  }
   if (stage === "puppy_kitten" && isHerbalOrSupp) {
     askVetFirst = true;
     reasons.push("Extra caution for puppies/kittens.");

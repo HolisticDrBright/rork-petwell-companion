@@ -71,7 +71,23 @@ export interface ReviewInput {
   nowIso: string;
 }
 
+export function reviewBlocks(bundle: ProductBundle, pet: PetContext): string[] {
+  const reasons: string[] = [];
+  if ((bundle.species !== "both" && bundle.species !== pet.species) ||
+      (bundle.lifeStage === "kitten" && pet.species !== "cat") ||
+      (bundle.lifeStage === "puppy" && pet.species !== "dog")) {
+    reasons.push("This product does not match the selected pet’s species. Check the package or switch pets.");
+  }
+  if (bundle.incompleteChecks?.length) reasons.push("Couldn’t check " + bundle.incompleteChecks.join(", ") + ". Please retry.");
+  if (!bundle.ingredients.length && !bundle.incompleteChecks?.includes("ingredient list"))
+    reasons.push("No ingredient list on file. Verify the full label before use.");
+  if (!(pet.ageYears > 0)) reasons.push("Confirm age in Health history for personalized food guidance.");
+  return reasons;
+}
+
 export function buildReview({ bundle, pet, history, nowIso }: ReviewInput): FoodReview {
+  const blocks = reviewBlocks(bundle, pet);
+  if (blocks.length) throw new Error(blocks.join(" "));
   const nutrition = scoreNutritionFit(bundle, pet);
   const ingredient = scoreIngredientQuality(bundle);
   const contaminant = scoreContaminantConfidence(bundle);
@@ -80,13 +96,15 @@ export function buildReview({ bundle, pet, history, nowIso }: ReviewInput): Food
   const personal = scorePersonalOutcome(history, pet);
   const subScores: SubScore[] = [nutrition, ingredient, contaminant, brand, recall, personal];
 
-  const weighted =
+  const hasHistory = !!history && history.priorFeedings > 0;
+  const weighted = (
     nutrition.score * WEIGHTS.nutrition_fit +
     ingredient.score * WEIGHTS.ingredient_quality +
     contaminant.score * WEIGHTS.contaminant_confidence +
     brand.score * WEIGHTS.brand_transparency +
     recall.score * WEIGHTS.recall_risk +
-    personal.score * WEIGHTS.personal_outcome;
+    (hasHistory ? personal.score * WEIGHTS.personal_outcome : 0)) /
+      (hasHistory ? 1 : 1 - WEIGHTS.personal_outcome);
 
   const allergyConflicts = findAllergyConflicts(bundle, pet);
   const lf = lifeStageFit(bundle.lifeStage, pet);
@@ -113,14 +131,18 @@ export function buildReview({ bundle, pet, history, nowIso }: ReviewInput): Food
     reason = "Under a recent safety recall — not recommended right now.";
   } else {
     let band: Recommendation = overall >= 75 ? "good_fit" : overall >= 55 ? "use_caution" : "avoid";
-    if (band === "good_fit" && (medAllergy || lf.fit === "bad")) band = "use_caution";
-    if (overall > 70 && (medAllergy || lf.fit === "bad")) overall = 70;
+    const uncertain = medAllergy || bundle.recalls.length > 0 ||
+      (bundle.productType === "food" && (lf.fit !== "good" || aafco.fit !== "good"));
+    if (uncertain) {
+      if (band === "good_fit") band = "use_caution";
+      overall = Math.min(overall, 70);
+    }
     recommendation = band;
     reason =
       band === "good_fit"
         ? `A good fit for ${pet.name} based on the nutrition and label data available. Check the full label.`
         : band === "use_caution"
-          ? `Reasonable, but feed carefully and watch ${pet.name}'s response.`
+          ? `Check the concerns below and review the package with your vet before feeding.`
           : `Several concerns outweigh the benefits for ${pet.name}.`;
   }
 
@@ -151,7 +173,7 @@ export function buildReview({ bundle, pet, history, nowIso }: ReviewInput): Food
         ? "Active or recent recall affecting this brand — review the details."
         : bundle.recalls.length
           ? "A past recall is on record for this brand — review the details."
-          : "No recalls found for this product or brand.",
+          : "No recalls in the records checked. Check current notices for the exact lot.",
       recalls: bundle.recalls,
     },
     purity: puritySummary(bundle),
@@ -185,7 +207,7 @@ export function pickAlternatives(
 ): AlternativeItem[] {
   return candidates
     .filter((c) => c.bundle.id !== currentId)
-    .filter((c) => c.review.recommendation !== "avoid")
+    .filter((c) => !reviewBlocks(c.bundle, pet).length && c.review.recommendation === "good_fit")
     .filter((c) => c.review.allergyConflicts.every((a) => a.severity !== "high"))
     .sort((a, b) => b.review.overallScore - a.review.overallScore)
     .slice(0, 3)

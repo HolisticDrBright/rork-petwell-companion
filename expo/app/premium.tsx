@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import React, { useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { FormScrollView } from "@/components/FormScrollView";
+import { Text } from "react-native";
 import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
 import { HouseholdCheckout } from "@/components/HouseholdCheckout";
 import { subscriptionService } from "@/services/subscriptionService";
@@ -38,7 +39,7 @@ export default function PremiumScreen() {
       {status ? <Text accessibilityRole="alert" style={Fonts.small}>{status}</Text> : null}
     </Card>;
   const plansFirst = PRO_SALES_ENABLED && !isPro;
-  return <ScrollView style={{ backgroundColor: Colors.cream }} contentContainerStyle={{ padding: Space.md, gap: Space.md }}>
+  return <FormScrollView style={{ backgroundColor: Colors.cream }} contentContainerStyle={{ padding: Space.md, gap: Space.md }}>
     <Stack.Screen options={{ title: "Petwell Pro", headerShown: true }} />
     {!plansFirst && management}
     {PRO_SALES_ENABLED
@@ -55,5 +56,5 @@ export default function PremiumScreen() {
           .finally(()=>setBusy(false));
       }}/>
     </Card>:null}
-  </ScrollView>;
+  </FormScrollView>;
 }

@@ -25,7 +25,7 @@ function isSenior(pet: PetContext): boolean {
   return pet.species === "cat" ? pet.ageYears >= 11 : pet.ageYears >= 8;
 }
 function isYoung(pet: PetContext): boolean {
-  return pet.ageYears < 1;
+  return pet.ageYears > 0 && pet.ageYears < 1;
 }
 
 export function yearsBetween(dateIso: string | null, nowIso: string): number {
@@ -42,7 +42,12 @@ export function lifeStageFit(
 ): { fit: Severity; text: string } {
   const young = isYoung(pet);
   const senior = isSenior(pet);
-  if (!stage || stage === "all") return { fit: "good", text: "Labeled for all life stages." };
+  if (!stage || !["adult", "senior", "puppy", "kitten", "all"].includes(stage))
+    return { fit: "watch", text: "Life stage unknown. Check the package." };
+  if (!(pet.ageYears > 0)) return { fit: "watch", text: "Add an age to check life-stage fit." };
+  if ((stage === "puppy" && pet.species !== "dog") || (stage === "kitten" && pet.species !== "cat"))
+    return { fit: "bad", text: "This growth formula is for a different species." };
+  if (stage === "all") return { fit: "good", text: "Labeled for all life stages." };
   if (young && !(stage === "puppy" || stage === "kitten")) {
     if (stage === "senior")
       return { fit: "bad", text: "A senior formula for a young pet — not built for growth." };
@@ -59,14 +64,21 @@ export function lifeStageFit(
 
 export function aafcoFit(bundle: ProductBundle): { fit: Severity; text: string } {
   const a = bundle.aafcoStatement ?? "";
-  if (/meet the aafco/i.test(a))
+  // Recognize a complete, positive catalog statement only. Never award credit
+  // for substring matches such as "does not meet the AAFCO ...".
+  const profile = a.trim().match(/^formulated to meet the (?:nutritional levels established by the )?aafco (dog|cat) food nutrient profiles for (adult maintenance|maintenance|growth(?: and reproduction)?|all life stages)\.?$/i);
+  const stage = profile?.[2].toLowerCase();
+  const consistent = stage === "all life stages" ||
+    (stage?.startsWith("growth") && (bundle.lifeStage === "puppy" || bundle.lifeStage === "kitten")) ||
+    (stage?.endsWith("maintenance") && (bundle.lifeStage === "adult" || bundle.lifeStage === "senior"));
+  if (bundle.productType === "food" && consistent && profile && profile[1].toLowerCase() === bundle.species)
     return { fit: "good", text: a };
   if (bundle.productType !== "food")
     return {
       fit: "watch",
       text: a || "Treat/supplement — intended for intermittent or supplemental feeding, not a complete diet.",
     };
-  return { fit: "bad", text: "No AAFCO “complete and balanced” statement found on the label." };
+  return { fit: "watch", text: a ? "Unable to confirm nutritional adequacy. Label text: " + a : "Nutritional adequacy statement unavailable. Check the package." };
 }
 
 export function scoreNutritionFit(bundle: ProductBundle, pet: PetContext): SubScore {
@@ -77,7 +89,7 @@ export function scoreNutritionFit(bundle: ProductBundle, pet: PetContext): SubSc
   if (aafco.fit === "good") {
     s += 12;
     reasons.push({ text: "Meets an AAFCO nutrient profile (complete & balanced).", severity: "good" });
-  } else if (aafco.fit === "bad") {
+  } else if (bundle.productType === "food") {
     s -= 12;
     reasons.push({ text: aafco.text, severity: "watch" });
   } else {
@@ -228,7 +240,7 @@ export function scoreBrandTransparency(bundle: ProductBundle): SubScore {
   const s = b.transparencyScore ?? 50;
   const reasons: Reason[] = [];
   if (b.ownsFacilities) reasons.push({ text: "Manufacturer owns its facilities.", severity: "good" });
-  else reasons.push({ text: "Co-manufactured / contract-made.", severity: "watch" });
+  else reasons.push({ text: b.ownsFacilities === false ? "Co-manufactured / contract-made." : "Facility ownership unknown.", severity: "watch" });
   if (b.recallCount > 1)
     reasons.push({ text: `${b.recallCount} recalls on record for this brand.`, severity: "watch" });
   if (b.notes) reasons.push({ text: b.notes, severity: s >= 75 ? "good" : "watch" });
@@ -241,7 +253,7 @@ export function scoreRecallRisk(bundle: ProductBundle, nowIso: string): SubScore
   const recalls = bundle.recalls;
 
   if (recalls.length === 0) {
-    reasons.push({ text: "No recalls found for this product or brand.", severity: "good" });
+    reasons.push({ text: "No recalls in the records checked. Check current notices for the exact lot.", severity: "good" });
   }
   for (const r of recalls) {
     const recent = yearsBetween(r.recallDate, nowIso) <= 2;
@@ -266,8 +278,8 @@ export function scorePersonalOutcome(history: PetFoodHistory | undefined, pet: P
       key: "personal_outcome",
       label: "Personal outcome",
       score: 60,
-      reasons: [{ text: `No feeding history for ${pet.name} with this product yet.`, severity: "watch" }],
-      note: "Personalize this by logging feeds and any symptoms that follow.",
+      reasons: [{ text: `Personal feeding outcomes were unavailable for this review.`, severity: "watch" }],
+      note: "Feeding history was excluded from this grade. Track food changes and symptoms in the weekly report.",
     };
   }
   let s = 70;

@@ -262,17 +262,17 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
 const homeScreen = code(read("../app/(tabs)/index.tsx"));
 const homeParts = readdirSync(new URL("../components/home/", import.meta.url)).filter(name => /\.tsx?$/.test(name)).sort();
-assert.deepEqual(homeParts, ["HomeFeed.tsx", "HomeShortcuts.tsx", "PetCarousel.tsx"], "the home screen is made of these three parts");
+assert.deepEqual(homeParts, ["HomeFeed.tsx", "HomeShortcuts.tsx", "PetCarousel.tsx", "WeeklyFocus.tsx"], "only approved care components belong on Home");
 const homeSources = [["app/(tabs)/index.tsx", homeScreen], ...homeParts.map(name => [`components/home/${name}`, code(read(`../components/home/${name}`))])] as const;
 
 // Layout: the pets, three shortcuts, then the feed, in that order, and nothing else.
 const used = [...new Set([...homeScreen.matchAll(/<([A-Z][A-Za-z0-9]*)/g)].map(match => match[1]))].sort();
-assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Settings", "Text", "UrgentNotice", "View"],
+assert.deepEqual(used, ["Bell", "HomeFeed", "HomeShortcuts", "LayoutGrid", "NoPetSelected", "PetCarousel", "Plus", "Pressable", "ScrollView", "Settings", "Text", "UrgentNotice", "View", "WeeklyFocus"],
   "every component the home screen draws is on this list; a new one has to be added here on purpose");
-const order = ["<PetCarousel", "<HomeShortcuts", "<HomeFeed"].map(tag => homeScreen.indexOf(tag));
+const order = ["<PetCarousel", "<HomeShortcuts", "<WeeklyFocus", "<HomeFeed"].map(tag => homeScreen.indexOf(tag));
 assert.match(homeScreen.slice(0, order[0]), /router\.push\("\/settings"\)[^]*?>Settings<\/Text>/, "Settings is labeled above the pets");
 assert.match(read("../components/FirstPetGate.tsx"), /label="Settings"[^]*?router\.push\("\/settings"\)/, "Settings is reachable before adding the first pet");
-assert.ok(order.every(at => at > 0) && order[0] < order[1] && order[1] < order[2], "pets, then shortcuts, then the feed");
+assert.ok(order.every(at => at > 0) && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], "pets, shortcuts, weekly goals and the feed");
 assert.deepEqual(HOME_SHORTCUTS.map(s => [s.label, s.route]), [["Medical ID", "/medical-id"], ["Scan a symptom", "/scan"], ["Ask Petwell", "/ai-assistant"]],
   "three shortcuts, as specified");
 

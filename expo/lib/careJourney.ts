@@ -1,3 +1,4 @@
+import { weeklyFocus } from "./wellnessFocus";
 import type { Pet, TimelineEntry } from "../types/pet";
 import { openConcerns, weeklyCounts } from "./checkIn";
 import { currentWarnings } from "./safetySignals";
@@ -71,17 +72,19 @@ export function previousLab(logs:TimelineEntry[],date:string,lab:string,row:Anal
   }
 }
 
-export function careSummary(pet:Pet, timeline:TimelineEntry[], today:string) {
+export function careSummary(pet:Pet, timeline:TimelineEntry[], today:string, goals:readonly string[] = []) {
   const logs=timeline.filter(e=>e.petId===pet.id && realDate(e.date,today)).sort((a,b)=>b.date.localeCompare(a.date));
   const recent=logs.filter(e=>Date.parse(today)-Date.parse(e.date)<7*86400000);
   const weights=logs.filter(e=>e.category==="weight" && (e.value??0)>0);
   const prior=weights.find(e=>e.date!==weights[0].date);
   const weight=weights[0] ? [prior,weights[0]].filter(Boolean).map(e=>e!.date+" · "+e!.value+" lb").join(" → ") : "No weight logged";
   const open=openConcerns(logs);
+  const focus=weeklyFocus(pet.id,logs,today,goals);
   const questions=[
+    ...focus.questions,
     pet.species==="cat" ? "Any changes in jumping, grooming or litter box habits?" : "Any change in walks, stairs or getting up after rest?",
     "How are appetite, sleep, breath and chewing compared with usual?",
-    "At "+pet.ageYears+" years, what body condition, muscle checks and screening schedule fit "+pet.name+"?",
+    (pet.ageYears > 0 ? "At "+pet.ageYears+" years, what " : "What ")+"body condition, muscle checks and screening schedule fit "+pet.name+"?",
   ];
   if(pet.conditions.length) questions.push("What should we watch for with "+pet.conditions.join(", ")+"?");
   const counts=weeklyCounts(logs,today);
@@ -94,6 +97,7 @@ export function careSummary(pet:Pet, timeline:TimelineEntry[], today:string) {
     "Days logged in this week and the previous week",
     ...counts.map(r=>r.label+" · "+r.recent+" vs "+r.prior),
     ...(!recent.length?["No records this week."]:[]),
+    ...focus.report,
     "Weight history · "+weight,
     "Open notes across available history · "+open.length,
     ...open.slice(0,3).map(e=>e.date+" · "+e.title),

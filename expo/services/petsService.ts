@@ -106,7 +106,7 @@ export const petsService = {
         sex: patch.sex,
         photo_url: patch.photo,
       })
-      .eq("id", id);
+      .eq("id", id).select("id").single();
     if (error) throw error;
   },
 

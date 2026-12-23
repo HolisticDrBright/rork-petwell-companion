@@ -61,7 +61,7 @@ function Tracker({pet}:{pet:Pet}){
   return <FormScrollView keyboardShouldPersistTaps="handled" style={{backgroundColor:Colors.cream}} contentContainerStyle={{gap:14,padding:Space.md,paddingBottom:80}}>
     <Stack.Screen options={{headerShown:true,title:"Daily wellness"}}/>
     <Text style={Fonts.h2}>{pet.name}’s routine</Text>
-    <Text style={Fonts.bodySoft}>{pet.breed} · {pet.ageYears} years · {today}</Text>
+    <Text style={Fonts.bodySoft}>{pet.breed} · {pet.ageYears > 0 ? pet.ageYears + " years" : "Age unknown"} · {today}</Text>
     <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{tabs.map(t=>choice(t,t===tab,()=>{setTab(t);setStatus("");}))}</View>
     {tab==="Goal" && <Card style={{gap:12}}>
       <Text style={Fonts.h3}>One thing to watch for 30 days</Text>

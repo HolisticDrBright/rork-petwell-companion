@@ -20,16 +20,16 @@ type ScheduleTemplate = {
 
 export function scheduleTemplates(species: "dog" | "cat", breed: string, ageYears: number): ScheduleTemplate[] {
   const templates: ScheduleTemplate[] = [SCHEDULE_TEMPLATES[species]];
-  if (ageYears < 1) {
+  if (ageYears > 0 && ageYears < 1) {
     templates.push({
       kind: "meal",
       title: species === "cat" ? "Kitten meal reminder" : "Puppy meal reminder",
-      instructions: "Set the times and portions from your pet’s feeding plan.",
+      instructions: "Set the times and portions from your pet's feeding plan.",
       rrule: "FREQ=HOURLY;INTERVAL=8",
     });
   }
   if (/poodle|bichon|shih tzu|persian|maine coon|ragdoll/i.test(breed)) {
-    templates.push({ kind: "grooming", title: "Coat check and brushing", instructions: "Adjust the frequency for your pet’s coat." });
+    templates.push({ kind: "grooming", title: "Coat check and brushing", instructions: "Adjust the frequency for your pet's coat." });
   }
   return templates;
 }

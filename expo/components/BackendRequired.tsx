@@ -3,6 +3,7 @@
  * config. Production must never silently fall back to demo/local data, so we show
  * this instead of the app. (In development this never renders — local mode is fine.)
  */
+import { EmergencyHelp } from "./EmergencyHelp";
 import { CloudOff } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -14,13 +15,8 @@ export function BackendRequired() {
     <View style={styles.container}>
       <CloudOff size={40} color={Colors.coral600} />
       <Text style={styles.title}>Setup required</Text>
-      <Text style={styles.body}>
-        Petwell can&apos;t reach its backend. This build is missing its Supabase configuration, so it won&apos;t load
-        demo or placeholder data in its place.
-      </Text>
-      <Text style={styles.hint}>
-        Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (EAS secrets) and rebuild.
-      </Text>
+      <Text style={styles.body}>Petwell can’t connect to your account. Contact info@getpetwell.app if this continues.</Text>
+      <EmergencyHelp />
     </View>
   );
 }

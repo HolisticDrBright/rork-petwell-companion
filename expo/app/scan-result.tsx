@@ -378,6 +378,7 @@ function ScanPreview() {
                 </View>
                 {aiArea === "teeth" && <Text style={{...Fonts.body, color: Colors.red600}}>Lighting can hide pale or blue gums. If you’ve noticed unusual paleness or a blue tint, contact an emergency vet now, even if you only see tooth details below.</Text>}
                 <Text style={styles.aiSummary}>{aiObs.summary}</Text>
+                <Text style={Fonts.small}>AI suggestions from one image. Lighting and angle can hide details. Check each observation against your photo before saving. A photo cannot rule out an emergency.</Text>
                 {aiObs.quality!=="clear" && <Text style={Fonts.body}>{retakeTips[aiArea]}</Text>}
                 {aiObs.observations.length > 0 ? (
                   <View style={{ gap: 8 }}>

@@ -50,7 +50,7 @@ export function isSenior(pet: Pet): boolean {
 }
 
 export function isYoung(pet: Pet): boolean {
-  return pet.ageYears < 1;
+  return pet.ageYears > 0 && pet.ageYears < 1;
 }
 
 /**

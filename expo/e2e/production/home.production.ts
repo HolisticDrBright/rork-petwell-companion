@@ -141,6 +141,91 @@ async function signIn(page: Page, name: string) {
   await expect(page.getByTestId("home-status-line")).toBeVisible();
 }
 
+test("emergency phone numbers open offline without an account", async ({page,context})=>{
+  await page.goto("/account");
+  const open=page.getByRole("button",{name:"Emergency help",exact:true});
+  await expect(open).toBeVisible();
+  await context.setOffline(true);
+  await open.click();
+  await expect(page.getByText("(888) 426-4435",{exact:true})).toBeVisible();
+  await expect(page.getByText("(855) 764-7661",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Close emergency help"}).click();
+});
+
+test("weekly goals persist with the selected pet and guide the seven-day report",async({page,context})=>{
+  const {state,serve,event}=standIn("cat");
+  state.pets.cat.events.push(event("cat","food",TODAY,"Changed food for Miso",null,{detail:"Food changed"}));
+  state.pets.cat.events.push(event("cat","stool",TODAY,"Stool logged · 2/5",2));
+  state.pets.dog.events.push(event("dog","food",TODAY,"Other pet entry",null,{detail:"Food changed"}));
+  await serve(context);
+  await signIn(page,"Miso");
+  await page.getByText("Choose weekly goals for Miso").click();
+  await page.getByRole("checkbox",{name:/Track digestion/}).click();
+  await page.getByText("Save goals",{exact:true}).click();
+  await expect(page.getByText("Focus entries on 1 of 7 days")).toBeVisible();
+  await page.reload();
+  await page.getByText("Open weekly report").click();
+  const report=page.getByText(/Care goals · Track digestion/);
+  await expect(report).toContainText("Changed food for Miso");
+  await expect(report).toContainText("Which appetite");
+  await expect(report).not.toContainText("Other pet entry");
+});
+
+test("food checks preserve warnings, recover and require a label receipt",async({page,context})=>{
+  const {serve}=standIn("dog");
+  await serve(context);
+  let broken="product";
+  let recalled=true;
+  let failedSubmission=true;
+  let productSpecies="dog";
+  let writes=0;
+  const id="b0000000-0000-4000-8000-000000000001";
+  await context.route(API+"/rest/v1/**",route=>{
+    const url=new URL(route.request().url());
+    const table=url.pathname.split("/").pop();
+    const ok=(json:unknown)=>route.fulfill({json});
+    const fail=()=>route.fulfill({status:500,json:{message:"Simulated failure"}});
+    if(table==="food_products") return ok([{id,brand_id:"b",name:"Test meal",species:productSpecies,
+      food_brands:{id:"b",name:"Test kitchen"},product_type:"food",life_stage:"adult",
+      aafco_statement:"Formulated to meet the AAFCO Dog Food Nutrient Profiles for adult maintenance."}]);
+    if(table==="food_product_ingredients") return broken==="ingredients" ? fail() :
+      ok([{product_id:id,position:1,food_ingredients:{name:"Chicken",category:"protein",ingredient_flags:[]}}]);
+    if(table==="recall_events") {
+      const byBrand=url.searchParams.has("brand_id");
+      if(broken===(byBrand?"brand":"product"))return fail();
+      return ok(recalled && !byBrand ? [{product_id:id,severity:"bad",reason:"Exact test lot",recall_date:TODAY}]:[]);
+    }
+    if(table==="food_scans" || table==="food_scores"){writes++;return ok({id});}
+    if(table==="ocr_label_submissions") return failedSubmission ? fail() : ok({id});
+    return route.fallback();
+  });
+  await signIn(page,"Scout");
+  const result="/food-result?productId="+id+"&raw=Test%20label";
+  await page.goto(result);
+  for (const [target,next] of [["product recalls","brand"],["brand recalls","ingredients"],["ingredient list",""]]){
+    await expect(page.getByText("Food suggestions paused")).toBeVisible();
+    await expect(page.getByText("Couldn’t check "+target,{exact:false})).toBeVisible();
+    if(target!=="product recalls")await expect(page.getByText(/Recall on file · Exact test lot/)).toBeVisible();
+    await expect(page.getByText("Score breakdown")).toHaveCount(0);
+    await expect(page.getByText("Save to food log")).toHaveCount(0);
+    expect(writes).toEqual(0);
+    broken=next;
+    await page.getByRole("button",{name:"Retry",exact:true}).click();
+  }
+  await expect(page.getByText("Avoid for this pet",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Submit this label for review"}).click();
+  await expect(page.getByText(/Couldn’t confirm submission/)).toBeVisible();
+  await expect(page.getByText(/Submitted for review/)).toHaveCount(0);
+  failedSubmission=false;
+  await page.getByRole("button",{name:"Retry label submission"}).click();
+  await expect(page.getByText(/Submitted for review/)).toBeVisible();
+  recalled=false;
+  productSpecies="cat";
+  await page.reload();
+  await expect(page.getByText(/does not match the selected pet/)).toBeVisible();
+  await expect(page.getByText("Score breakdown")).toHaveCount(0);
+});
+
 /** The score the app must show for these rows: the app's own function, on the same inputs. */
 function expectedScore(species: Species, events: EventRow[]) {
   const pet = PETS[species];

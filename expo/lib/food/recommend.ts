@@ -4,6 +4,7 @@
  * engine caps the recommendation regardless of how good the other scores are.
  */
 
+import { aafcoFit } from "./scoring";
 import type { AllergyConflict, PetContext, ProductBundle, Reason, Severity } from "./types";
 
 function cap(s: string): string {
@@ -90,7 +91,7 @@ export function alternativeReasons(bundle: ProductBundle, pet: PetContext): Reas
   if (first && first.category === "protein" && !/by-product/i.test(first.name))
     reasons.push({ text: `Named protein first (${first.name})`, severity: "good" });
   if (bundle.recalls.length === 0) reasons.push({ text: "No recalls on record", severity: "good" });
-  if (/meet the aafco/i.test(bundle.aafcoStatement ?? ""))
+  if (aafcoFit(bundle).fit === "good")
     reasons.push({ text: "AAFCO complete & balanced", severity: "good" });
   return reasons.slice(0, 3);
 }

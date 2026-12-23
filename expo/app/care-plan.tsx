@@ -32,7 +32,7 @@ export default function CarePlan(){
 
 function Journey({pet,start}:{pet:Pet;start?:string}){
   const router=useRouter();
-  const {timeline,timelineLoading,timelineFailed,retryTimeline,todayIso:today,addLog}=usePets();
+  const {routine,timeline,timelineLoading,timelineFailed,retryTimeline,todayIso:today,addLog}=usePets();
   const care=useCareWarning();
   const {runSave,saving,saveError}=useSaveAction();
   const [tab,setTab]=useState(start && sections.includes(start)?start:sections[0]);
@@ -48,7 +48,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
   const [reply,setReply]=useState("");
   const [feedback,setFeedback]=useState("");
   const logs=timeline.filter(e=>e.petId===pet.id);
-  const summary=careSummary(pet,logs,today);
+  const summary=careSummary(pet,logs,today,routine?.goals);
   const panel=readPanel(values);
   const detail=panel ? panelDetail(lab,panel) : "";
   const duplicate=logs.some(e=>e.title===labTitle && e.date===date && e.detail===detail);
@@ -78,7 +78,7 @@ function Journey({pet,start}:{pet:Pet;start?:string}){
       {!care.alert && <WellnessRoadmap pet={pet} logs={logs} today={today} hold={care.hold} review={()=>setTab("Interactions")}/>}
       <Card style={{gap:10}}>
         <Text style={Fonts.h3}>Healthy aging</Text>
-        <Text style={Fonts.body}>{pet.species==="cat"?"Cat":"Dog"} · {pet.breed} · {pet.ageYears} years</Text>
+        <Text style={Fonts.body}>{pet.species==="cat"?"Cat":"Dog"} · {pet.breed} · {pet.ageYears > 0 ? pet.ageYears + " years" : "Age unknown"}</Text>
         <Text style={Fonts.body}>Weight · {summary.weight}</Text>
         <Text style={Fonts.body}>Last visit logged · {summary.latestVisit??"No visit on file"}</Text>
         <Text style={Fonts.body}>{summary.days} of 7 days logged · {summary.open.length} open notes</Text>

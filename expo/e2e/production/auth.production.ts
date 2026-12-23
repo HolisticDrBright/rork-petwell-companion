@@ -8,7 +8,7 @@ test("production can sign in without anonymous auth and retains a failed cloud s
   const user = { id: "f0000000-0000-4000-8000-000000000001", email: "test@example.invalid", aud: "authenticated", role: "authenticated", email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem("petwell.onboarded.v1", "true"));
+  // Start with a clean install so goals must travel through sign-in.
   await page.route("https://petwell-test.supabase.co/**", async route => {
     const url = new URL(route.request().url());
     let body: unknown = [];
@@ -16,6 +16,10 @@ test("production can sign in without anonymous auth and retains a failed cloud s
     if (url.pathname === "/auth/v1/signup") { anonymousCalls++; status = 422; body = { msg: "Anonymous sign-ins disabled" }; }
     else if (url.pathname === "/auth/v1/token") body = { access_token: "test-session-token", token_type: "bearer", expires_in: 3600, refresh_token: "test-refresh", user };
     else if (url.pathname === "/auth/v1/user") body = user;
+    else if (url.pathname === "/rest/v1/pet_profiles" && route.request().method()==="PATCH") {
+      Object.assign(pets[0],route.request().postDataJSON());
+      body={id:pets[0].id};
+    }
     else if (url.pathname === "/rest/v1/pet_profiles") body = pets;
     else if (url.pathname.startsWith("/storage/v1/object/sign/pet-photos/")) {
       body = { signedURL: "/object/pet-photos/profile.jpg" };
@@ -30,13 +34,22 @@ test("production can sign in without anonymous auth and retains a failed cloud s
       else {
         const input = route.request().postDataJSON().input;
         expect(input.photo).toMatch(new RegExp(`^${user.id}/profile-.*\\.jpg$`));
-        body = { id: "f0000000-0000-4000-8000-000000000002", owner_id: user.id, name: input.name, species: input.species, photo_url: input.photo, age_years: 2, weight_lb: 20, status: "stable", status_note: "New", pet_conditions: [], pet_allergies: [] };
+        expect(input.ageYears).toBeUndefined();
+        expect(input.weightLb).toBeUndefined();
+        body = { id: "f0000000-0000-4000-8000-000000000002", owner_id: user.id, name: input.name, species: input.species, photo_url: input.photo, age_years: 0, weight_lb: 0, status: "stable", status_note: "New", pet_conditions: [], pet_allergies: [] };
         pets.push(body as Record<string, unknown>);
       }
     } else if (url.pathname === "/rest/v1/profiles") body = {};
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/");
+  const next=page.getByTestId("onboarding-cta");
+  await next.click();
+  const focus=page.getByRole("checkbox",{name:/Track digestion/});
+  await expect(focus).not.toBeChecked();
+  await focus.click();
+  await next.click();
+  await next.click();
   await page.getByRole("button", { name: "Sign in or create account" }).click();
   await page.getByPlaceholder("you@example.com").fill(user.email);
   await page.getByPlaceholder("Password", { exact: true }).fill("test-password");
@@ -44,6 +57,7 @@ test("production can sign in without anonymous auth and retains a failed cloud s
   await expect(page.getByRole("button", { name: /Add.*pet/i }).first()).toBeVisible();
   expect(anonymousCalls).toBe(0);
   await page.getByRole("button", { name: /Add.*pet/i }).first().click();
+  await expect(page.getByRole("checkbox",{name:/Track digestion/})).toBeChecked();
   await page.getByLabel("Name", { exact: true }).fill("Cloud Pet");
   const [picker] = await Promise.all([
     page.waitForEvent("filechooser"),
@@ -58,8 +72,22 @@ test("production can sign in without anonymous auth and retains a failed cloud s
   await page.getByTestId("add-pet-save").click();
   await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText("Cloud Pet");
   expect(uploads).toBe(1);
+  await expect(page.getByRole("button",{name:"Open weekly report",exact:true}).filter({visible:true}).first()).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("pet-switcher").filter({ visible: true }).first()).toContainText("Cloud Pet");
+  await expect(page.getByRole("button",{name:"Open weekly report",exact:true}).filter({visible:true}).first()).toBeVisible();
+  await page.goto("/health-history");
+  const age=page.getByLabel("Age (years)",{exact:true});
+  const weight=page.getByLabel("Weight (lb)",{exact:true});
+  await expect(age).toHaveValue("");
+  await expect(weight).toHaveValue("");
+  await age.fill("0.5");
+  await weight.fill("6.2");
+  await page.getByText("Save measurements",{exact:true}).click();
+  await expect(page.getByText("Measurements saved.")).toBeVisible();
+  await page.reload();
+  await expect(age).toHaveValue("0.5");
+  await expect(weight).toHaveValue("6.2");
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign in or create account" })).toBeVisible();

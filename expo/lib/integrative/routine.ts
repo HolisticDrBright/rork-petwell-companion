@@ -20,6 +20,7 @@ export interface Cost {
   days: string;
 }
 export interface Routine {
+  goals?: import("../wellnessFocus").Goal[];
   saved: string[];
   costs: Record<string, Cost>;
   labels: Label[];

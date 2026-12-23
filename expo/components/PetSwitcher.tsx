@@ -14,7 +14,7 @@ const STATUS_STYLE: Record<HealthStatus, { color: string; bg: string }> = {
 };
 
 function speciesAge(p: Pet): string {
-  return `${p.ageYears} yr ${p.breed}`;
+  return [p.ageYears > 0 ? p.ageYears + " yr" : "Age unknown", p.breed].filter(Boolean).join(" · ");
 }
 
 export const PetSwitcher = memo(function PetSwitcher({

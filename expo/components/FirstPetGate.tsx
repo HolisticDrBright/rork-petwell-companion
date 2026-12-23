@@ -1,3 +1,4 @@
+import { EmergencyHelp } from "@/components/EmergencyHelp";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { PawPrint, Plus, Settings, Sparkles } from "lucide-react-native";
@@ -58,6 +59,7 @@ export function FirstPetGate() {
           icon={<Plus size={18} color="#fff" />}
           onPress={() => router.push("/add-pet")}
         />
+        <EmergencyHelp />
         {canUseAuth && config.demoModeEnabled ? (
           <Pressable
             onPress={onTryDemo}

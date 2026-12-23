@@ -32,6 +32,7 @@ import { config } from "@/lib/config";
 import { trendsFromLogs } from "@/lib/health/trends";
 import { shouldShowDemoData } from "@/lib/dataMode";
 import { resolveSelectedPet } from "@/lib/pets/select";
+import { validGoals, type Goal } from "@/lib/wellnessFocus";
 import { clampAge, clampWeight } from "@/lib/petValidation";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -126,12 +127,14 @@ export const [PetProvider, usePets] = createContextHook(() => {
       return res;
     },
   });
+  const [pendingGoals, setPendingGoals] = useState<Goal[]>([]);
   const [authInfo, setAuthInfo] = useState(getAuthInfo);
   const previousIdentity = useRef(authInfo.userId);
   useEffect(() => {
     const sync = () => {
       const next = getAuthInfo();
       if (previousIdentity.current !== next.userId) {
+        if (previousIdentity.current) setPendingGoals([]);
         previousIdentity.current = next.userId;
         useTriage.getState().reset();
         clearCheckMemory();
@@ -324,7 +327,9 @@ export const [PetProvider, usePets] = createContextHook(() => {
   }, [remoteMode, queryClient, persist]);
 
   const addPet = useCallback(
-    async (input: NewPetInput): Promise<Pet | null> => {
+    async (input: NewPetInput, goals: Goal[] = []): Promise<Pet | null> => {
+      const withGoals = (prev: PersistedState, owner: string | null, id: string) =>
+        updateRoutine(prev.routines, owner, id, routine => ({...routine, goals:validGoals(goals)}));
       if (remoteMode) {
         const ownerId = getUserId();
         const pet = await petsService.createPet(input);
@@ -332,7 +337,9 @@ export const [PetProvider, usePets] = createContextHook(() => {
         queryClient.setQueryData(["pets", ownerId], (old: Pet[] = []) => [...old.filter(p => p.id !== pet.id), pet]);
         // Selection is a preference; a failed preference write must not report
         // the successfully-created cloud pet as a failed save.
-        await persist(prev => ({ ...prev, selectedPetId: pet.id })).catch(() => {});
+        await persist(prev => ({ ...prev, selectedPetId: pet.id, routines:withGoals(prev, ownerId, pet.id) }))
+          .catch(() => Alert.alert("Pet saved", "Couldn’t save preferences on this device. Choose goals again on Home."));
+        setPendingGoals([]);
         void queryClient.invalidateQueries({ queryKey: ["pets"] });
         return pet;
       }
@@ -358,7 +365,9 @@ export const [PetProvider, usePets] = createContextHook(() => {
         ...prev,
         extraPets: [...prev.extraPets, localPet],
         selectedPetId: localPet.id,
+        routines:withGoals(prev,null,localPet.id),
       }));
+      setPendingGoals([]);
       return localPet;
     },
     [remoteMode, queryClient, persist]
@@ -387,6 +396,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
   }, [queryClient]);
 
   const clearDeviceData = useCallback(async () => {
+    setPendingGoals([]);
     await clearRecurringAlerts();
     await writeQueue.current.catch(() => {});
     const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith("petwell."));
@@ -430,7 +440,8 @@ export const [PetProvider, usePets] = createContextHook(() => {
     [persist]
   );
 
-  const completeOnboarding = useCallback(async () => {
+  const completeOnboarding = useCallback(async (goals: string[] = []) => {
+    setPendingGoals(validGoals(goals));
     try {
       await AsyncStorage.setItem(ONBOARD_KEY, "true");
       // Publish the new value to the cache SYNCHRONOUSLY before anyone
@@ -493,6 +504,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
       premium: persisted.premium,
       setPremium,
       completeOnboarding,
+      pendingGoals,
       trends: derived.trends,
       insightCards: derived.insightCards,
       timeline,
@@ -540,6 +552,7 @@ export const [PetProvider, usePets] = createContextHook(() => {
       petId,
       setPremium,
       completeOnboarding,
+      pendingGoals,
       derived,
       deviceToday,
       timeline,

@@ -1,3 +1,4 @@
+import { METRIC_ERROR, METRIC_HINT, profileMetrics } from "@/lib/petValidation";
 import { scheduleKey, careScheduleService } from "@/services/careScheduleService";
 import { Stack } from "expo-router";
 import { Text, TextInput, View, Pressable } from "react-native";
@@ -18,6 +19,17 @@ export default function HistoryScreen() {
 }
 function History({pet,remote}:{pet:import("@/types/pet").Pet;remote:boolean}) {
   const query=useQueryClient();
+  const [age,setAge]=useState(pet.ageYears > 0 ? String(pet.ageYears) : "");
+  const [weight,setWeight]=useState(pet.weightLb > 0 ? String(pet.weightLb) : "");
+  const metrics=profileMetrics(age,weight);
+  const measurements=useSaveAction();
+  const [confirmed,setConfirmed]=useState(false);
+  const saveMeasurements=()=>measurements.runSave(async()=>{
+    if (!metrics.valid) return;
+    await petsService.updatePet(pet.id,{ageYears:metrics.ageYears ?? 0, weightLb:metrics.weightLb ?? 0});
+    await Promise.all([query.invalidateQueries({queryKey:["pets"]}),query.invalidateQueries({queryKey:["medical-id",pet.id]})]);
+    setConfirmed(true);
+  });
   const [sex,setSex]=useState(pet.sex);
   const [allergies,setAllergies]=useState("");
   const [meds,setMeds]=useState("");
@@ -45,6 +57,17 @@ function History({pet,remote}:{pet:import("@/types/pet").Pet;remote:boolean}) {
       <Text style={Fonts.small}>If an allergy or medication is only in earlier notes, add it below. Earlier notes are preserved. Check the list with your vet.</Text>
     </Card>
     {remote ? <>
+      <Card style={{gap:8}}>
+        <Text style={Fonts.h3}>Measurements</Text>
+        <Text style={Fonts.small}>{METRIC_HINT}</Text>
+        <Text style={Fonts.body}>Age (years)</Text>
+        <TextInput keyboardType="decimal-pad" editable={!measurements.saving} accessibilityLabel="Age (years)" placeholder="Unknown" style={style} value={age} onChangeText={v=>{setAge(v);setConfirmed(false)}}/>
+        <Text style={Fonts.body}>Weight (lb)</Text>
+        <TextInput keyboardType="decimal-pad" editable={!measurements.saving} accessibilityLabel="Weight (lb)" placeholder="Unknown" style={style} value={weight} onChangeText={v=>{setWeight(v);setConfirmed(false)}}/>
+        {!metrics.valid && <Text accessibilityRole="alert">{METRIC_ERROR}</Text>}
+        <PrimaryButton disabled={!metrics.valid || measurements.saving} label="Save measurements" onPress={saveMeasurements}/>
+        {(confirmed || measurements.saveError) && <Text accessibilityRole="alert">{measurements.saveError || "Measurements saved."}</Text>}
+      </Card>
       <Text style={Fonts.h3}>Sex</Text>
       <View style={{flexDirection:"row",gap:6}}>{(["unknown","female","male"] as const).map(v=>
         <Pressable key={v} disabled={saving} accessibilityRole="radio" accessibilityState={{checked:sex===v}} style={{padding:12,borderRadius:12,backgroundColor:v===sex?Colors.teal700:Colors.cream2}} onPress={()=>setSex(v)}>
