@@ -5,7 +5,7 @@ December 22, 2026, Pacific time. Supersedes the purchase and review-account note
 ## What is ready
 
 - The public release profile checks the correct store key, monthly offering, price and trial. It disables the two-person symptom photo preview. Checkout requires an eligible account on the server. Public enforcement remains off during testing.
-- The Apple reviewer signed in and could read Maple, a fictional dog with three example entries. This account can use store test transactions. No paid plan was granted.
+- The Apple reviewer signed in with one fictional dog and three example entries. Both reviewers have customer access without a trial or paid plan. Only the Apple account is also an approved checkout tester. On iOS the next release uses the server's appleReviewCheckout flag to keep the subscription sheet available during review. Build 16 predates this flow. Do not submit that build. Test switching accounts and refreshing access on the next iPhone candidate.
 - A separate Google reviewer signed in, read Clover and Fig and six fictional timeline entries, and refreshed access using the app's live service. The account has no administrator role, no paid plan, no requirement to purchase, and no private preview grant. Google confirmed the private review form was saved. The grant in private.store_review_access is bound to one account ID. It is removed on deletion. Recheck both reviewer logins before submission and after any deletion test.
 - Both photo endpoints route an uncertain exposure to emergency help without a plan, image or AI call. The public interface provides manual photo records and guided checks. The 33 draft guides show observation prompts, referral warnings and vet questions. Keep proposed actions out of user flows until reviewed.
 - Build 16 demonstrated the Individual trial, conversion and a subsequent paid-period test renewal. Petwell also refreshed the active test period. This account has no affiliate code. Its transactions must never accrue commission.
@@ -18,6 +18,12 @@ December 22, 2026, Pacific time. Supersedes the purchase and review-account note
 - The Petwell RevenueCat production webhook now includes Apple and Google. The deployed handler accepts only the three monthly products per store. A real RevenueCat test event returned HTTP 200 with no payment recorded. No payouts were created. Keep the store and product checks if adding other apps to this project.
 
 ## What the tests establish
+
+The December 22 (Pacific) verification covered sign-in, sample records and a live plan refresh for each store. Both accounts could add pets. Neither had a paid product or an administrator role. The Apple reviewer credentials were saved in the private App Review form. Manual release is selected. Only the United States is available on release. Public plan enforcement stays off while testing.
+
+The score service is deployed with a dedicated job token. GitHub runs the scheduler at 09:15 UTC daily on main. The [first manual run](https://github.com/HolisticDrBright/rork-petwell-companion/actions/runs/51214637996) completed without any qualifying scores saved. Missing or invalid job tokens were rejected. Check for one row per eligible pet per UTC date and model after sufficient logging. Urgent flags and linked follow-ups are included in score inputs. A lack of evidence must never create a score.
+
+All sixteen creator checks passed. The deployed issuer and approval function matched the local copies, including 25 percent for 12 months with a 30-day hold. A live referred transaction and refund were not tested in this pass. Confirm that the private affiliate files are included in any independent backend restore.
 
 The web checks exercised 55 production-mode scenarios with simulated services. An additional opt-in photo scenario was checked separately. The 16 database checks ran in a local PostgreSQL-compatible test environment. Simulated payments exercised all three tiers, trial exclusion, renewals, the 30-day hold, refunds and reversals. These tests did not exercise a real store refund or a referred store purchase. The live reviewer check used a dedicated account with fictional data.
 

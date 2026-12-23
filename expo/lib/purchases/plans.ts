@@ -6,6 +6,16 @@ export const PLAY_BASE_PLAN = "monthly";
 
 /** Policy guardrails. Always display the localized price and eligibility from the store. */
 export const TRIAL_DAYS = 14;
+
+// Reviewers don't have to buy. Keep Apple's test sheet available only for
+// the specific iOS review account authorized for sandbox transactions.
+export function mayShowCheckout(access: {enabled: boolean; reviewAccess?: boolean; appleReviewCheckout?: boolean}, os: string) {
+  if (access.reviewAccess === true) {
+    return os === "ios" && access.appleReviewCheckout === true;
+  }
+  return access.enabled === true;
+}
+
 export const HOUSEHOLD_PLANS = [
   { id:"individual", label:"Individual", pets:1, monthly:999 },
   { id:"family", label:"Family", pets:4, monthly:1499 },

@@ -2,7 +2,7 @@ import { requireUserId } from "@/lib/backend";
 import { supabase } from "@/lib/supabase";
 import { HOUSEHOLD_PLANS, productFor } from "@/lib/purchases/plans";
 
-export interface Access { enabled:boolean; product:string|null; owned:number; canAdd:boolean; reviewAccess?:boolean }
+export interface Access { enabled:boolean; product:string|null; owned:number; canAdd:boolean; reviewAccess?:boolean; appleReviewCheckout?:boolean }
 
 export async function checkHousehold():Promise<Access> {
   const id=requireUserId();

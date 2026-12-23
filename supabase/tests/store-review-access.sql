@@ -15,6 +15,7 @@ begin
   insert into private.store_review_access(user_id,store) values(reviewer,'google_play');
   decision:=public.verify_household_access(reviewer,null,null,clock_timestamp(),false);
   if decision->>'reviewAccess' is distinct from 'true' or decision->>'enabled' is distinct from 'false'
+    or decision->>'appleReviewCheckout' is distinct from 'false'
     or decision->>'canAdd' is distinct from 'true' or decision->>'product' is not null
     or public.household_ai_status(reviewer) is distinct from 'beta'
     then raise exception 'Reviewer would need to buy or has a fake subscription'; end if;
@@ -24,6 +25,19 @@ begin
     or public.household_ai_status(customer) is distinct from 'verify'
     then raise exception 'A regular account gained access'; end if;
   delete from private.store_review_access where user_id=reviewer;
+  insert into private.store_review_access(user_id,store) values(reviewer,'app_store');
+  if private.household_status(reviewer)->>'appleReviewCheckout' is distinct from 'false'
+    then raise exception 'A non-tester saw Apple checkout'; end if;
+  insert into private.household_testers(user_id) values(reviewer);
+  decision:=public.verify_household_access(reviewer,null,null,clock_timestamp(),false);
+  if decision->>'appleReviewCheckout' is distinct from 'true' or decision->>'reviewAccess' is distinct from 'true'
+    or decision->>'enabled' is distinct from 'false' or decision->>'canAdd' is distinct from 'true'
+    or decision->>'product' is not null or public.household_ai_status(reviewer) is distinct from 'beta'
+    then raise exception 'Apple reviewer cannot explore features and test checkout independently'; end if;
+  delete from private.store_review_access where user_id=reviewer;
+  if private.household_status(reviewer)->>'appleReviewCheckout' is distinct from 'false'
+    then raise exception 'A tester retained review checkout'; end if;
+  delete from private.household_testers where user_id=reviewer;
   if private.household_status(reviewer)->>'canAdd' is distinct from 'false'
     or public.household_ai_status(reviewer) is distinct from 'verify'
     then raise exception 'Revocation failed'; end if;

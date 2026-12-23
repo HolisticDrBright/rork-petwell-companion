@@ -5,7 +5,7 @@ import { AppState, Platform, Text, View } from "react-native";
 import { Card, PrimaryButton } from "@/components/ui";
 import Colors, { Fonts, Space } from "@/constants/colors";
 import { getAuthInfo, requireUserId } from "@/lib/backend";
-import { HOUSEHOLD_PLANS, TRIAL_DAYS, householdOfferReady, productFor, storeProductFor, playTrial } from "@/lib/purchases/plans";
+import { HOUSEHOLD_PLANS, TRIAL_DAYS, householdOfferReady, mayShowCheckout, productFor, storeProductFor, playTrial } from "@/lib/purchases/plans";
 import type { PurchasesPackage, TrialEligibilityByProduct } from "@/lib/purchases/types";
 import { useSubscription } from "@/providers/SubscriptionProvider";
 import { checkHousehold, type Access } from "@/services/householdAccess";
@@ -30,8 +30,8 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
   const valid=!!packages && householdOfferReady(packages.map(p=>p.product),play);
   const trialFor = (pkg: PurchasesPackage) => play
     ? playTrial(pkg.product) ?? "unknown" : trials[pkg.product.identifier] ?? "unknown";
-  const waiting = !!owner && (pendingOwner===owner || isPro) && !access?.product && !access?.reviewAccess;
-  const choosing = valid && access?.enabled && !access.product && !isPro && !waiting && !access.reviewAccess;
+  const waiting = !!owner && (pendingOwner===owner || isPro) && !access?.product && (!access?.reviewAccess || access.appleReviewCheckout === true);
+  const choosing = valid && !!access && mayShowCheckout(access, Platform.OS) && !access.product && !isPro && !waiting;
   const canTry = choosing && HOUSEHOLD_PLANS.some(tier => {
     const pkg=packages?.find(p=>p.product.identifier===storeProductFor(tier.id,play));
     return pkg && access.owned <= tier.pets && trialFor(pkg) !== "ineligible";
@@ -104,7 +104,7 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
       if(requireUserId()!==id)throw Error("Account changed");
       setAccess(latest);
       const tier=HOUSEHOLD_PLANS.find(p=>storeProductFor(p.id,play)===pkg.product.identifier);
-      if(!tier || !latest.enabled || latest.owned>tier.pets || latest.product || requireUserId()!==id) {
+      if(!tier || !mayShowCheckout(latest, Platform.OS) || latest.owned>tier.pets || latest.product || requireUserId()!==id) {
         setMessage("Your plan or pet count changed. Review your options again.");
         return;
       }
@@ -145,6 +145,7 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
       {access && <Text style={Fonts.bodySoft}>Pets you own · {access.owned}</Text>}
       {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier.split(":")[0]===access.product)?.product.priceString : undefined} />}
       {access?.reviewAccess === true && <Text style={Fonts.bodySoft}>Store review access is active. You can add pets and use all included features without a purchase or trial.</Text>}
+      {choosing && access.reviewAccess === true && <Text style={Fonts.bodySoft}>The Apple subscription options below are optional for review.</Text>}
       {(!valid || !access?.enabled) && !access?.product && access?.reviewAccess !== true && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
       {waiting && <Text style={Fonts.bodySoft}>We’re checking for your plan automatically. If it hasn’t appeared, refresh or restore. Don’t purchase again.</Text>}
       {from==="add-pet" && access?.canAdd && router.canGoBack() && <PrimaryButton label="Return to pet details" onPress={()=>router.back()}/>}

@@ -75,7 +75,7 @@ jobs:
       # Runs every check for a cat and for a dog. It was in `bun run test` but
       # not here, so nothing held the pack's species parity on a push.
       - name: Competitive upgrades (schedules, score, records, visit packages)
-        run: bun tests/competitive.test.ts
+        run: bun tests/competitive.test.ts && bun ../supabase/tests/health-snapshots.test.ts
 
       - name: Pet Medical ID (card, share link, printed QR code)
         run: bun tests/medicalId.test.ts
@@ -99,6 +99,7 @@ jobs:
         run: |
           bun tests/playHousehold.test.ts
           bun tests/storeRelease.test.ts
+          bun tests/nextRelease.test.ts
           bun tests/pathways.test.ts
           bun tests/visionWellness.test.ts
           bun tests/launchReadiness.test.ts

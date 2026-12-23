@@ -13,7 +13,7 @@ Deno.serve(async req => {
 
   try {
     const { after } = await req.json();
-    if (after !== null && after !== undefined && (typeof after !== "string" || !/^[0-9a-f-]{36}$/i.test(after))) {
+    if (after !== null && after !== undefined && (typeof after !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(after))) {
       return Response.json({ error: "Invalid cursor" }, { status: 400 });
     }
     const db = serviceClient();
@@ -29,7 +29,7 @@ Deno.serve(async req => {
     let saved = 0;
     for (const pet of pets ?? []) {
       const { data: logs, error: logError } = await db.from("timeline_events")
-        .select("category,event_date,title,detail,value").eq("pet_id", pet.id).eq("owner_id", pet.owner_id)
+        .select("category,event_date,title,detail,value,urgency,ref_id").eq("pet_id", pet.id).eq("owner_id", pet.owner_id)
         .gte("event_date", today.toISOString().slice(0, 10)).lte("event_date", date)
         .order("event_date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
       if (logError) throw logError;
@@ -45,6 +45,8 @@ Deno.serve(async req => {
         title: log.title,
         detail: log.detail ?? undefined,
         value: log.value ?? undefined,
+        urgency: log.urgency ?? undefined,
+        refId: log.ref_id ?? undefined,
       })), undefined, date);
       if (score.overall === null) continue;
       const { error: saveError } = await db.from("health_scores").upsert({

@@ -122,6 +122,14 @@ async function main() {
       if (screen.path === "/") {
         await page.getByTestId("home-status-line").filter({ hasText: "Buddy’s" })
           .waitFor({ state: "visible", timeout: 15000 });
+        // The feed can render before expo-image has fetched the portraits.
+        // An empty circle is not an acceptable first impression in the store.
+        await page.waitForFunction(() => {
+          const portraits = [...document.images].filter(img => img.currentSrc.includes("images.unsplash.com/"));
+          return portraits.length >= 2 && portraits.every(img =>
+            img.complete && img.naturalWidth > 0 && img.clientWidth > 0
+          );
+        }, undefined, { timeout: 20000 });
       }
       if (new URL(page.url()).pathname !== screen.path) {
         throw new Error(`Unexpected redirect on ${screen.path}. Check the demo export before capturing.`);

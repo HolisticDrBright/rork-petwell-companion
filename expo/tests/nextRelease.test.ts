@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 // @ts-expect-error Bun's test helpers are development-only.
 import {mock} from "bun:test";
 import {planStatus} from "../lib/purchases/status";
+import {mayShowCheckout} from "../lib/purchases/plans";
 import type {CustomerInfo} from "../lib/purchases/types";
 import {followUpAdvice, photoArea, repeatedTiming, roadmap} from "../lib/wellnessRoadmap";
 import type {TimelineEntry} from "../types/pet";
 import {aggregate, scorePhoto,validateCase, type PhotoCase} from "../scripts/photo-validation";
 import manifest from "../data/vision-golden-set/manifest.example.json";
+
+const reviewer = {enabled:false, reviewAccess:true, appleReviewCheckout:true};
+assert.equal(mayShowCheckout(reviewer, "ios"), true);
+assert.equal(mayShowCheckout(reviewer, "android"), false);
+assert.equal(mayShowCheckout({...reviewer, appleReviewCheckout:false}, "ios"), false);
+assert.equal(mayShowCheckout({...reviewer, reviewAccess:false}, "ios"), false);
+assert.equal(mayShowCheckout({enabled:false}, "ios"), false);
+assert.equal(mayShowCheckout({enabled:true}, "ios"), true);
+assert.equal(mayShowCheckout({enabled:true}, "android"), true);
+console.log("PASS Apple reviewer checkout, separate Google access and normal sales controls");
 
 const now = Date.parse("2026-12-01T12:00Z"), day=86400000;
 const product="petwell_family_monthly";
