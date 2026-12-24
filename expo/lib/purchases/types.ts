@@ -27,6 +27,8 @@ export interface PurchaseOutcome {
   isPro: boolean;
   /** The user backed out — not an error to surface loudly. */
   cancelled?: boolean;
+  /** Google Play has accepted a pending order. Wait for confirmation before retrying. */
+  pending?: boolean;
   error?: string;
 }
 

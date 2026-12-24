@@ -3,7 +3,7 @@ import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { getAuthInfo } from "@/lib/backend";
 import { ENTITLEMENT_ID, PRO_SALES_ENABLED, REVENUECAT_API_KEY, isPurchasesConfigured } from "@/lib/purchases/config";
-import { householdOfferReady, IOS_HOUSEHOLD_OFFERING, PLAY_HOUSEHOLD_OFFERING } from "@/lib/purchases/plans";
+import { householdOfferReady, IOS_HOUSEHOLD_OFFERING, PLAY_HOUSEHOLD_OFFERING, playTrial } from "@/lib/purchases/plans";
 import type { CustomerInfo, PurchaseOutcome, SubscriptionService, SubscriptionSnapshot, TrialEligibilityByProduct } from "@/lib/purchases/types";
 
 const play = Platform.OS === "android";
@@ -57,6 +57,9 @@ async function transaction(run:()=>Promise<CustomerInfo>):Promise<PurchaseOutcom
   } catch(e) {
     if(e instanceof ChangedOffer) return {ok:false,isPro:false,error:"Your store offer changed or could not be verified. No purchase started. Refresh your plan and check the price and trial again."};
     if((e as {userCancelled?:boolean})?.userCancelled) return {ok:false,isPro:false,cancelled:true};
+    if(play && (e as {code?:string})?.code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
+      return {ok:false,isPro:false,pending:true,error:"Payment pending in Google Play. Check your order there before trying again."};
+    }
     return {ok:false,isPro:false,error:"Couldn’t confirm this request. Check your store subscriptions or use Restore purchases."};
   } finally {buying=false;}
 }
@@ -144,9 +147,16 @@ export const subscriptionService:SubscriptionService={
       if(!match || !householdOfferReady(packages.map(p=>p.product),play) ||
         (play && match.product.defaultOption?.id!==pkg.product.defaultOption?.id) ||
           !await matches(owner,version))throw new ChangedOffer();
+      if (play) {
+        // Bind the request to the reviewed base plan or offer. A package-level
+        // purchase could let the native SDK choose a different default option.
+        const option=match.product.defaultOption;
+        if (!option || (shownTrial!==undefined && playTrial(match.product)!==shownTrial)) throw new ChangedOffer();
+        return (await Purchases.purchaseSubscriptionOption(option)).customerInfo;
+      }
       // The catalog can still show introductory pricing after an Apple account
       // loses eligibility. Recheck the offer that the person actually saw.
-      if(!play && shownTrial!==undefined) {
+      if(shownTrial!==undefined) {
         const id=match.product.identifier;
         const currentTrial=(await subscriptionService.getTrialEligibility([id]))[id] ?? "unknown";
         if(currentTrial!==shownTrial || !await matches(owner,version))throw new ChangedOffer();

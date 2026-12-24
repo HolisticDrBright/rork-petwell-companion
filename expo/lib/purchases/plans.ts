@@ -37,7 +37,8 @@ export function planForOwnedPets(owned:number) {
 /** Only call with the active entitlement's store product. Creator attribution
  * is intentionally absent. A complimentary offer uses the unlimited product. */
 export function capacityForProduct(activeProductId?:string) {
-  const found = HOUSEHOLD_PLANS.find(p=>productFor(p.id,"annual")===activeProductId || productFor(p.id,"monthly")===activeProductId);
+  const found = HOUSEHOLD_PLANS.find(p=>productFor(p.id,"annual")===activeProductId ||
+    productFor(p.id,"monthly")===activeProductId || storeProductFor(p.id,true)===activeProductId);
   return found?.pets ?? 0;
 }
 
@@ -58,19 +59,21 @@ interface StoreItem {
   } | null;
 }
 // Google returns the offer this account is eligible for, or the paid base plan.
-// Validate the exact option purchasePackage would select, including its renewal.
+// Validate the specific Play option and its renewal before passing it to the store.
 export function playTrial(item:StoreItem) {
   const o=item.defaultOption;
   if (!o || o.storeProductId!==item.identifier || o.productId+":"+PLAY_BASE_PLAN!==item.identifier) return null;
   const phases=o.pricingPhases;
   const renewal=phases[phases.length-1];
-  if (!renewal || renewal.recurrenceMode!==1 || renewal.billingPeriod.iso8601!=="P1M" ||
+  if (!renewal || renewal.recurrenceMode!==1 || (renewal.billingCycleCount??0)!==0 ||
+      renewal.billingPeriod.iso8601!=="P1M" ||
       renewal.price.currencyCode!=="USD" || renewal.price.amountMicros!==Math.round(item.price*1e6) ||
       renewal.price.formatted!==item.priceString) return null;
   if (o.isBasePlan) return o.id===PLAY_BASE_PLAN && phases.length===1 ? "ineligible" : null;
   const trial=phases[0];
   if (o.id!==PLAY_BASE_PLAN+":trial-14d" || phases.length!==2 ||
       trial.recurrenceMode!==2 || trial.billingCycleCount!==1 || trial.price.amountMicros!==0 ||
+      trial.price.currencyCode!==renewal.price.currencyCode ||
       !["P14D","P2W"].includes(trial.billingPeriod.iso8601)) return null;
   return "eligible";
 }

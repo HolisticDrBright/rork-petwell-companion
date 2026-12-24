@@ -40,6 +40,7 @@ import { usePets } from "@/providers/PetProvider";
 import { useSubscription } from "@/providers/SubscriptionProvider";
 import { PRO_SALES_ENABLED } from "@/lib/purchases/config";
 import { TRIAL_DAYS } from "@/lib/purchases/plans";
+import { subscriptionManagementURL } from "@/lib/purchases/status";
 import { DEFAULT_PRIVACY, privacyService, type PrivacyKey, type PrivacyPrefs } from "@/services";
 import { aiService } from "@/services/aiService";
 
@@ -59,9 +60,8 @@ export default function SettingsScreen() {
   const photoSetup = setup === "scan-photo" || setup === "vet-photo";
   const queryClient = useQueryClient();
   const { deviceData, mode, authEmail, isAuthenticated, canUseAuth, loadDemoProfile, clearDeviceData } = usePets();
-  const { isPro, isSupported, restore } = useSubscription();
-  const storeSubscriptions = Platform.OS === "ios" ? "https://apps.apple.com/account/subscriptions" :
-    Platform.OS === "android" ? "https://play.google.com/store/account/subscriptions" : null;
+  const { isPro, isSupported, restore, customerInfo, entitlementId } = useSubscription();
+  const storeSubscriptions = subscriptionManagementURL(Platform.OS, customerInfo?.entitlements.active[entitlementId]?.store);
 
   const [prefs, setPrefs] = useState<PrivacyPrefs>(DEFAULT_PRIVACY);
   const [prefsReady, setPrefsReady] = useState(false);

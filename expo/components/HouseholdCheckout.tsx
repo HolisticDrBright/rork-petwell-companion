@@ -110,9 +110,10 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
       }
       storeOpened=true;
       const result=await purchase(pkg,trialFor(pkg));
-      if(result.cancelled)return;
-      if(!result.ok){setMessage(result.error||"The store did not confirm this purchase.");return;}
       if(requireUserId()!==id)throw Error("Account changed");
+      if(result.cancelled)return;
+      if(result.pending)setPendingOwner(id);
+      if(!result.ok){setMessage(result.error||"The store did not confirm this purchase.");return;}
       setPendingOwner(id);
       ++request.current;
       const updated=await checkHousehold();
@@ -146,7 +147,10 @@ export function HouseholdCheckout({ children, revision=0 }: React.PropsWithChild
       {access?.product && <ActivePlan product={access.product} owned={access.owned} price={valid ? packages?.find(p=>p.product.identifier.split(":")[0]===access.product)?.product.priceString : undefined} />}
       {access?.reviewAccess === true && <Text style={Fonts.bodySoft}>Store review access is active. You can add pets and use all included features without a purchase or trial.</Text>}
       {choosing && access.reviewAccess === true && <Text style={Fonts.bodySoft}>The Apple subscription options below are optional for review.</Text>}
-      {(!valid || !access?.enabled) && !access?.product && access?.reviewAccess !== true && <Text style={Fonts.bodySoft}>{!ready || (owner && !access && !message)?"Checking availability…":"Plans are unavailable for this account right now."}</Text>}
+      {!waiting && (!valid || !access?.enabled) && !access?.product && access?.reviewAccess !== true && !message &&
+        <Text style={Fonts.bodySoft}>{!ready || (owner && !access) ? "Checking availability…" :
+          access?.enabled ? "We couldn’t verify the current plans with "+store+". Check your store account and connection, then refresh your plan." :
+          "Plans are unavailable for this account right now."}</Text>}
       {waiting && <Text style={Fonts.bodySoft}>We’re checking for your plan automatically. If it hasn’t appeared, refresh or restore. Don’t purchase again.</Text>}
       {from==="add-pet" && access?.canAdd && router.canGoBack() && <PrimaryButton label="Return to pet details" onPress={()=>router.back()}/>}
       {!!message && <Text accessibilityRole="alert" style={Fonts.bodySoft}>{message}</Text>}

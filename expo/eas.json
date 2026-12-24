@@ -42,6 +42,7 @@
         }
       },
       "android": {
+        "resourceClass": "medium",
         "buildType": "app-bundle",
         "env": {
           "EXPO_PUBLIC_PETWELL_ANDROID_CHECKOUT": "1",

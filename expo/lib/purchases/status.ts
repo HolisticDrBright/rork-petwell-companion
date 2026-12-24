@@ -1,6 +1,15 @@
 import type { CustomerInfo } from "./types";
 import { HOUSEHOLD_PLANS, productFor, storeProductFor } from "./plans";
 
+// A household can use a different platform from the one that billed it.
+export function subscriptionManagementURL(os: string, activeStore?: string | null) {
+  if (os !== "android" && os !== "ios") return null;
+  const apple = activeStore === "APP_STORE" || activeStore === "MAC_APP_STORE";
+  return apple || (os === "ios" && activeStore !== "PLAY_STORE")
+    ? "https://apps.apple.com/account/subscriptions"
+    : "https://play.google.com/store/account/subscriptions";
+}
+
 export function planStatus(product: string, owned: number, entitlement: CustomerInfo["entitlements"]["active"][string] | undefined, now = Date.now()) {
   const tier = HOUSEHOLD_PLANS.find(p => productFor(p.id, "monthly") === product);
   if (!tier) return null;
