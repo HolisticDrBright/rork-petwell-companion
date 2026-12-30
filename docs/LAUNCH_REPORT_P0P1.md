@@ -1,5 +1,7 @@
 # Petwell launch report — P0 and P1
 
+> Historical review of the November branch. For current support, store copy, build provenance and remaining tests, use the [release checks](STORE_RELEASE_CHECKS.md) and [store listing](STORE_LISTING.md). The current mailbox is info@getpetwell.app.
+
 **Date:** 2026-11-20
 **Build reviewed:** `fix/commercial-readiness-blockers` at `b56cc91` (draft PR #1; its `verify` and `e2e` checks were green at that commit). Codex added `4c046a2` while this report was being written. It changes two AI server files and nothing cited here, and it is merged into this branch.
 **Scope:** store metadata, public pages, high-risk content, and owner testing. App fixes, Supabase and the TestFlight build belong to Codex and were not touched.

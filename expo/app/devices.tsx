@@ -36,8 +36,7 @@ export default function DevicesScreen() {
         <Stack.Screen options={{ title: "Connected devices" }} />
         <Text style={styles.title}>Connected devices</Text>
         <Text style={styles.subtitle}>
-          Wearable syncing isn&apos;t available yet. When it is, a linked collar or tracker will bring activity, sleep,
-          and vitals into {"\n"}your pet&apos;s timeline.
+          Wearable syncing isn&apos;t available. You can log activity and other observations manually in Petwell.
         </Text>
       </ScrollView>
     );

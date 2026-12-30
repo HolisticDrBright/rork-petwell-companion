@@ -3,7 +3,7 @@ import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
 import {HOUSEHOLD_PLANS, priceUSD, TRIAL_DAYS} from "../lib/purchases/plans";
-import {PURCHASE_TERMS} from "../lib/legal/content";
+import {PRIVACY_POLICY, PURCHASE_TERMS} from "../lib/legal/content";
 import {PETWELL_SUPPORT_EMAIL} from "../lib/publicContact";
 const file=(path:string)=>readFileSync(fileURLToPath(new URL(path,import.meta.url).href),"utf8");
 const profiles=JSON.parse(file("../eas.json")).build;
@@ -59,3 +59,23 @@ for (const page of ["terms","support"]) {
   assert.doesNotMatch(html,/purchases are paused|do not require a subscription|24 months/i);
 }
 console.log("PASS US offer, access policy, website disclosures, production photo isolation");
+
+const policy = file("../../web-legal/privacy.html");
+assert.ok(policy.includes("Last updated " + PRIVACY_POLICY.lastUpdated));
+const paragraphs = PRIVACY_POLICY.sections.flatMap(section => section.paragraphs);
+for (const disclosure of [/Referral links and creator codes/, /RevenueCat uses your purchase history and country/]) {
+  assert.ok(paragraphs.some(p => disclosure.test(p)));
+  assert.match(policy, disclosure);
+}
+const listing = file("../../docs/STORE_LISTING.md");
+assert.ok(listing.includes(PETWELL_SUPPORT_EMAIL));
+assert.doesNotMatch(listing + policy, /support@petwell\.app/i);
+for (const section of ["2a", "2c", "8b"]) {
+  const body = listing.split("### " + section + ".")[1].split(/\n##/)[0];
+  const copy = body.split(/\r?\n/).filter(line => line.startsWith(">")).map(line => line.replace(/^> ?/, "")).join("\n");
+  assert.ok(copy.length <= 4000, section + " exceeds the store character limit");
+  assert.match(copy, /Trusted picks/);
+  assert.match(copy, /affiliate links/i);
+  if (section !== "8b") assert.doesNotMatch(copy, /wearables?|collar sync/i);
+}
+console.log("PASS privacy disclosures, public store descriptions and reviewer notes");

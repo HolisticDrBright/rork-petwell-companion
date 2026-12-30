@@ -286,10 +286,12 @@ export default function RecordsScreen() {
           <FolderOpen size={18} color={Colors.teal700} />
           <Text style={styles.quickText}>Upload doc</Text>
         </Pressable>
-        <Pressable style={styles.quickBtn} onPress={() => router.push("/devices")}>
-          <Bluetooth size={18} color={Colors.teal700} />
-          <Text style={styles.quickText}>Devices</Text>
-        </Pressable>
+        {shouldShowDemoData ? (
+          <Pressable accessibilityRole="button" style={styles.quickBtn} onPress={() => router.push("/devices")}>
+            <Bluetooth size={18} color={Colors.teal700} />
+            <Text style={styles.quickText}>Devices (preview)</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {busy ? <ActivityIndicator color={Colors.teal700} style={{ marginTop: Space.md }} /> : null}

@@ -251,6 +251,31 @@ for (const species of ["cat", "dog"] as const) {
   const pet = PETS[species];
   const second = PETS[other(species)];
 
+  test(species + " · production hides the Devices preview and shows the published privacy disclosures", async ({ page, context }) => {
+    const { serve } = standIn(species);
+    await serve(context);
+    await signIn(page, pet.name);
+    await page.getByText("Records", { exact: true }).first().click();
+    await expect(page).toHaveURL(/\/records$/);
+    await expect(page.getByText("Add record", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Devices( \(preview\))?$/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "Settings", exact: true }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/settings$/);
+    const privacy = page.getByText("Privacy policy", { exact: true });
+    await expect(privacy).toBeVisible();
+    await expect(page.getByText(/Connected devices/i)).toHaveCount(0);
+    await privacy.click();
+    await expect(page).toHaveURL(/\/privacy-policy$/);
+    await expect(page.getByText(/^Referral links and creator codes are optional/)).toBeVisible();
+    await expect(page.getByText(/^RevenueCat uses your purchase history and country/)).toBeVisible();
+
+    // An old link must not expose the sample device switches either.
+    await page.goto("/devices");
+    await expect(page.getByText(/Wearable syncing isn't available/)).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(0);
+    await expect(page.getByText("PREVIEW", { exact: true })).toHaveCount(0);
+  });
+
   test(`${species}: home is the pets, three shortcuts, the status line and the feed, and sells nothing`, async ({ page, context }) => {
     const { serve } = standIn(species);
     const errors: string[] = [];
@@ -531,7 +556,6 @@ for (const species of ["cat", "dog"] as const) {
     mine.history = [{ generated_at: "2026-11-24", overall: 93, confidence: "high" }];
     mine.checks = [{ id: "f0000000-0000-4000-8000-0000000000a1", urgency: "amber", created_at: "2026-11-30T10:00:00Z", symptom_sessions: { concern_label: "Skin / itching" } }];
     mine.occurrences = [{ schedule_id: "f0000000-0000-4000-8000-0000000000b2", kind: "meal", title: "Breakfast", instructions: null, amount: null, scheduled_at: "2026-12-01T08:00:00Z", completed_at: null }];
-    const score = expectedScore(species, mine.events);
     await serve(context);
 
     // Nothing can be read: the logs, the schedules, the symptom checks.
@@ -802,7 +826,9 @@ test("product comparison ignores merchant portals and gates vet-only products",a
     product_url:"https://drjudymorgan.com/products/"+name.toLowerCase()
   }))}));
   await signIn(page,PETS.dog.name);
-  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "All tools" }).click();
+  await page.getByRole("button", { name: "Trusted picks", exact: true }).click();
+  await expect(page).toHaveURL(/\/marketplace$/);
   for(const name of ["Alpha","Beta"]) await page.getByLabel("Compare "+name).click();
   await expect(page.getByText("Compare for Scout")).toBeVisible();
   await expect(page.getByText(/Batch certificate unverified/)).toHaveCount(2);

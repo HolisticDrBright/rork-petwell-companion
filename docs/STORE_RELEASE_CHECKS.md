@@ -1,6 +1,6 @@
 # Petwell US store release
 
-December 24, 2026, Pacific time. Android internal testing was updated on December 24. The Apple and reviewer checks below were last run on December 22. This record does not authorize public release.
+Updated December 30, 2026, Pacific time. The latest checks covered the archived iOS package, the release source and the four hosted pages. Android internal testing was updated on December 24. The Apple and reviewer account checks below were last run on December 22. This record does not authorize public release.
 
 ## What is ready
 
@@ -32,7 +32,25 @@ The web checks exercised 55 production-mode scenarios with simulated services. A
 
 All 33 release test files and TypeScript checks passed for the Android 3 candidate. The app now requests the specific Google Play option reviewed by the user, recognizes monthly base-plan IDs, shows pending orders and directs subscription management to the store that billed the account. On a phone, confirm that a changed price or withdrawn trial stops checkout. On failed refresh the app must clear stale plan details. No new iOS build was uploaded.
 
-The latest iOS artifact checked was 1.0.0 (16), built from 65dbb8d with the ios-checkout-test profile. It predates the final trial eligibility check, camera workflow and safety changes. Use a later approved release candidate for App Review.
+### iOS build 16
+
+**Internal checkout testing only.** Use a later approved release candidate for App Review. Build 16 predates the final trial eligibility check, camera workflow, reviewer access flow and safety changes.
+
+| Verified December 30, 2026 | Evidence |
+| --- | --- |
+| [Expo build record](https://expo.dev/accounts/holisticdrbright/projects/petwell-companion/builds/14d1628f-003e-4820-894f-c21cfa8a7c2c) | iOS 1.0.0 (16), `ios-checkout-test`, completed December 19 |
+| Git revision recorded by Expo | [65dbb8df0f93868a51b3581677c081118f57069f](https://github.com/HolisticDrBright/rork-petwell-companion/commit/65dbb8df0f93868a51b3581677c081118f57069f) on the history of `release/petwell-ios-commercial-20261216` |
+| Downloaded Expo IPA | `com.holisticdrbright.petwell`, 1.0.0 (16). SHA-256 `35023cb47cbe5a7de511d2483e2bd2585bd297589bbf0d14d745fb49c064d088` |
+| Policy bundled with 16 | December 19. Includes referral matching and the current support address. The December 22 purchase-history and country analytics paragraph is absent. |
+| Current public pages | Privacy, terms, support and account deletion returned HTTP 200. Their HTML matched the release export after normalizing line endings and excluding the host's appended script. The December 22 app policy and website use the same source. |
+
+The [remote version source](https://docs.expo.dev/build-reference/app-versions/) and auto-increment in `expo/eas.json` keep the build number out of `app.json`. For future uploads, record the Expo ID, Git SHA, build profile and native version here. Confirm the SHA is on the release line and check the archive itself. The recorded SHA alone cannot rule out local changes at build time.
+
+With a pet selected, build 16 exposes **Tools → Trusted picks** (`/marketplace`) and **Records → Devices** (`/devices`). Devices shows an unavailable message in production. Settings already hides that preview. The next release hides the Records shortcut as well. Keep wearable claims out of both public descriptions. See [store copy and reviewer notes](STORE_LISTING.md). Verify the paths on the actual submission candidate before release.
+
+The navigation checks passed with a fictional dog and cat in local production-mode browser exports of both the recorded revision and the updated release. The archived build's Records gear had no accessibility label, so that test used the control next to the pet switcher. The updated test locates Settings by name. The archive inspection and browser tests do not establish native iPhone behavior.
+
+### Android build checks
 
 The signed Android 3 bundle has the same upload certificate as build 2. Its final manifest removed coarse and precise location, overlay and broad storage reads with no new permissions. Storage writes stop at API 28. The camera and Play billing permissions remain. Google attached native debug symbols and reported one nonblocking warning about a missing deobfuscation file. The Expo template defaults to no release minification and the project has no override. If R8 is enabled later, retain that build's mapping file. Test taking photos and choosing individual images on Android 9 and a current phone.
 

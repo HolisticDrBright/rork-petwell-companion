@@ -2,7 +2,7 @@
 
 Store-listing copy and metadata for **Petwell** (iOS App Store + Google Play).
 
-**December 22, 2026 · US paid release candidate.** Use these descriptions after validating the store release. Build 16 is an internal checkout test. The private photo preview must stay out of store submissions.
+**December 30, 2026 · US paid release candidate.** Use these descriptions after validating the store release. [Build 16](STORE_RELEASE_CHECKS.md#ios-build-16) is an internal checkout test. The private photo preview must stay out of store submissions.
 
 Use https://www.getpetwell.app/ and info@getpetwell.app. Verify the four hosted pages in section 6 against the release, including the subscription terms. Confirm reviewer access and store credentials before submission.
 
@@ -41,7 +41,9 @@ Use plain text in both stores and verify US pricing at submission. Exclude exper
 > Answer guided questions about the signs you see. Review possible explanations, warning signs and questions to discuss with your veterinarian. Save a photo and notes to your pet’s timeline. The guided check uses your answers. A photo cannot rule out an emergency.
 >
 > Explore food and supplements
-> Look up foods, review ingredients and compare evidence for supplements. Check relevant cautions, record a diet change, and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
+> Open Tools and choose Trusted picks to compare ingredients, evidence and cautions for your pet. Product links open the seller’s site. Petwell may earn a commission through marked affiliate links at no extra cost to you.
+>
+> Record a diet change and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
 >
 > Keep a separate record for each pet
 > Log weight, medications, visits and reminders. Share a summary with your vet. Give another caregiver access to the records you choose.
@@ -79,7 +81,9 @@ Alternate (≤80): `Track your pet's health honestly: care, triage, records & fo
 > Answer guided questions about the signs you see. Review possible explanations, warning signs and questions to discuss with your veterinarian. Save a photo and notes to your pet’s timeline. The guided check uses your answers. A photo cannot rule out an emergency.
 >
 > Explore food and supplements
-> Look up foods, review ingredients and compare evidence for supplements. Check relevant cautions, record a diet change, and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
+> Open Tools and choose Trusted picks to compare ingredients, evidence and cautions for your pet. Product links open the seller’s site. Petwell may earn a commission through marked affiliate links at no extra cost to you.
+>
+> Record a diet change and follow appetite, stool and other observations over time. Talk to your veterinarian before changing treatment, food or supplements.
 >
 > Keep a separate record for each pet
 > Log weight, medications, visits and reminders. Share a summary with your vet. Give another caregiver access to the records you choose.
@@ -364,7 +368,9 @@ Google has a separate, non-admin reviewer with two fictional pets and six timeli
 >
 > **Privacy:** Users can export all data as JSON, delete stored scan photos, delete AI history, and delete their account in the app. We do not sell data, show ads or track users. Crash reporting runs with personal data stripped.
 >
-> **Food and supplement claims are intentionally conservative:** Petwell grades foods and supplements by the strength of public evidence and says "No public product-level COA found" when no independent lab report exists. It never labels a product "cleanest," "purest," or "safest." Store links that are affiliate links are labelled as such.
+> **Product comparisons** — With a pet selected, open Tools → Trusted picks. This marketplace compares physical products and displays cautions. An urgent concern can pause recommendations. Retail links open external sellers. Petwell labels affiliate links and does not sell or fulfill these products. The subscription is purchased separately through the app store.
+>
+> **Devices** — Petwell does not pair wearables or import collar data. The sample controls are for development only. A direct link to the retired Devices shortcut explains that syncing is unavailable.
 
 **Add this paragraph only if the telehealth entry is still in the submitted build**
 (report row P1-4 recommends removing the entry instead):
